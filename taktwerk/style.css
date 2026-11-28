@@ -174,6 +174,11 @@ header {
   color: #fffaf2;
 }
 
+.nav button.phase-locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
 .badge {
   display: inline-block;
   margin-left: 4px;
@@ -252,13 +257,45 @@ header {
   top: 56px;
   left: 12px;
   z-index: 12;
-  width: min(300px, calc(100vw - 24px));
+  width: min(312px, calc(100vw - 24px));
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-left: 4px solid var(--accent);
+  border-top: 2px solid var(--accent);
   border-radius: var(--radius);
   padding: 10px 12px;
   box-shadow: var(--shadow);
+}
+
+.auto-goal {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  background: var(--dark);
+  color: #f4efe3;
+  border-radius: 4px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.auto-goal[hidden] {
+  display: none;
+}
+
+.auto-goal strong {
+  color: #ffb178;
+}
+
+.auto-bar {
+  margin-top: 5px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.auto-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
 }
 
 .card-head {
@@ -278,6 +315,10 @@ header {
   font-size: 12px;
   font-weight: 700;
   color: var(--ink);
+}
+
+.hall-select[hidden] {
+  display: none;
 }
 
 .st-badge {
@@ -337,13 +378,30 @@ header {
   background: rgba(217, 93, 34, 0.14);
   color: var(--ink);
   font-weight: 700;
-  border-left: 3px solid var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(217, 93, 34, 0.35);
 }
 
 #steps li.done {
   color: var(--ok);
   text-decoration: line-through;
   opacity: 0.8;
+}
+
+.card-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-actions:empty {
+  display: none;
+}
+
+.card-actions button {
+  flex: 1;
+  font-size: 12px;
+  padding: 6px 9px;
 }
 
 .card-foot {
@@ -357,9 +415,19 @@ header {
   color: var(--muted);
 }
 
+.city-income {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #dff1e5;
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* City Summary Stats */
 .city-stats {
-  margin-top: 9px;
+  margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
   display: grid;
@@ -489,8 +557,32 @@ header {
   border-color: #fff4de;
 }
 
+.target.bolt {
+  border-color: #f0974c;
+}
+
+.target.weld {
+  border-color: #ffb84d;
+  background: rgba(34, 28, 22, 0.94);
+}
+
+.target.press {
+  border-color: #d95d22;
+  background: rgba(38, 24, 20, 0.94);
+}
+
+.target.spray {
+  border-color: #c96ef0;
+  background: rgba(29, 23, 38, 0.94);
+}
+
 .target.drag {
   border-color: #54c4dc;
+}
+
+.target.wire {
+  border-color: #f5cc45;
+  background: rgba(28, 30, 20, 0.94);
 }
 
 .target.test {
@@ -594,8 +686,7 @@ header {
   padding: 7px 14px;
   background: var(--dark);
   color: #fff4de;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-left: 4px solid var(--accent);
+  border: 1px solid rgba(217, 93, 34, 0.65);
   border-radius: var(--radius);
   font-size: 13px;
   font-weight: 700;
@@ -806,11 +897,13 @@ footer button:hover:not(:disabled) {
 }
 
 .panel-card.highlight {
-  border-left: 4px solid var(--accent);
+  border-color: rgba(217, 93, 34, 0.45);
+  box-shadow: inset 0 2px 0 0 var(--accent);
 }
 
 .panel-card.done {
-  border-left: 4px solid var(--ok);
+  border-color: rgba(38, 125, 73, 0.42);
+  box-shadow: inset 0 2px 0 0 var(--ok);
 }
 
 .card-top {
@@ -1000,6 +1093,220 @@ footer button:hover:not(:disabled) {
   color: var(--bad);
 }
 
+/* First-Person Tool Hotbar */
+.tool-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 46px;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  gap: 5px;
+  padding: 5px 7px;
+  background: rgba(24, 34, 31, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.tool-slot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #dbe3de;
+}
+
+.tool-slot:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #fff;
+}
+
+.tool-slot.active {
+  background: var(--accent);
+  border-color: #ffd7b5;
+  color: #fffaf2;
+}
+
+.tool-slot kbd {
+  display: inline-block;
+  min-width: 16px;
+  text-align: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+/* Supply Chain Ticker */
+.supply-ticker {
+  position: fixed;
+  top: 56px;
+  right: 12px;
+  z-index: 12;
+  display: flex;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(24, 34, 31, 0.92);
+  color: #eef1ea;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.supply-ticker[hidden] {
+  display: none;
+}
+
+.supply-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.supply-item i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.supply-item.low {
+  color: #ff9c6e;
+}
+
+/* Station Jump Row & Wear Meter */
+.station-jump-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.station-jump-row button {
+  padding: 2px 0;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+.station-jump-row button.active {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: #fff4de;
+}
+
+.station-jump-row button.fault {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+
+.wear-row {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.wear-row[hidden] {
+  display: none;
+}
+
+.wear-bar {
+  margin-top: 3px;
+  height: 4px;
+  background: var(--surface-2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.wear-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+.wear-row.warn .wear-bar i { background: var(--warn); }
+.wear-row.bad .wear-bar i { background: var(--bad); }
+
+/* Fault Alert Header Button */
+.fault-alert-btn {
+  background: var(--bad);
+  border-color: #ff998f;
+  color: #fff;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.fault-alert-btn:hover:not(:disabled) {
+  background: #a52d21;
+  border-color: #fff;
+  color: #fff;
+}
+
+.fault-alert-btn[hidden] {
+  display: none;
+}
+
+/* 3D Repair Target */
+.target.repair {
+  background: rgba(189, 55, 42, 0.94);
+  border-color: #ffd57a;
+  color: #fff;
+}
+
+/* Walkable Interaction Prompt Bar */
+.prompt-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 98px;
+  transform: translateX(-50%);
+  z-index: 16;
+  padding: 9px 16px;
+  background: rgba(24, 34, 31, 0.95);
+  color: #fff6e5;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: var(--shadow);
+}
+
+.prompt-bar[hidden] {
+  display: none;
+}
+
+/* Test Track Speedometer */
+.track-speed-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.track-speed-row strong {
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--dark);
+}
+
+.track-speed-row span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
 /* Help List */
 .help-grid {
   display: grid;
@@ -1013,7 +1320,8 @@ footer button:hover:not(:disabled) {
     padding: 6px 8px;
     gap: 6px;
   }
-  .tier-label {
+  .tier-label,
+  .supply-ticker {
     display: none;
   }
   .nav {
@@ -1026,6 +1334,15 @@ footer button:hover:not(:disabled) {
     width: min(260px, calc(100vw - 16px));
     left: 8px;
     padding: 8px 10px;
+  }
+  .tool-bar {
+    bottom: 44px;
+    gap: 3px;
+    padding: 4px;
+  }
+  .tool-slot {
+    padding: 4px 6px;
+    font-size: 11px;
   }
   #notice {
     top: 94px;

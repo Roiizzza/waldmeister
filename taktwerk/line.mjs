@@ -1,8 +1,12 @@
 import {
-  SPAN, GAP, DISPATCH, HALLS, BUILDINGS, RESEARCH, PAINTS, PERSONAL, STATION_UP, CITY_TIERS
+  SPAN, GAP, DISPATCH, HALLS, BUILDINGS, ALL_HALLS, RESEARCH, PAINTS, PERSONAL, STATION_UP, CITY_TIERS,
+  TOOLS, SUPPLY_ITEMS, SUPPLY_CONSUMERS, FAULT_TYPES, CUSTOM_DRIVES, CUSTOM_TRIMS, PRICE_STRATEGIES, LOAN_OFFERS, VEHICLE_DRIVE_SPECS
 } from './data.mjs';
 
-export { SPAN, GAP, DISPATCH, HALLS, BUILDINGS, RESEARCH, PAINTS, PERSONAL, STATION_UP, CITY_TIERS };
+export {
+  SPAN, GAP, DISPATCH, HALLS, BUILDINGS, ALL_HALLS, RESEARCH, PAINTS, PERSONAL, STATION_UP, CITY_TIERS,
+  TOOLS, SUPPLY_ITEMS, SUPPLY_CONSUMERS, FAULT_TYPES, CUSTOM_DRIVES, CUSTOM_TRIMS, PRICE_STRATEGIES, LOAN_OFFERS, VEHICLE_DRIVE_SPECS
+};
 export const specs = HALLS[0].specs;
 export const personal = PERSONAL;
 export const stationUp = STATION_UP;
@@ -27,7 +31,10 @@ function makeStation(i) {
     run: null,
     idle: 0,
     lastCycle: 0,
-    cycleStart: 0
+    cycleStart: 0,
+    wear: 0,
+    fault: null,
+    repairProgress: 0
   };
 }
 
@@ -35,6 +42,7 @@ export class AssemblyLine {
   constructor(hallDef, city) {
     this.def = hallDef;
     this.id = hallDef.id;
+    this.isBuilding = BUILDINGS.some(b => b.id === hallDef.id);
     this.specs = hallDef.specs;
     this.city = city;
     this.unlocked = hallDef.unlockCost === 0;
@@ -66,7 +74,7 @@ export class AssemblyLine {
 
   feed() {
     if (!this.unlocked) return;
-    if (!this.parts.some(p => p.x < GAP - 0.001)) this.make(0, -3.8);
+    if (!this.parts.some(p => p.x < GAP - 0.001)) this.make(0, -GAP);
   }
 
   validProgram(i, p) {
@@ -102,9 +110,19 @@ export class AssemblyLine {
       s.reserve = bounded(legacyModern ? old.reserve : i < 3 ? old.stock : 0, 1e10);
       s.programTime = Number.isFinite(old.programTime) ? Math.max(0, old.programTime) : 0;
       s.lastCycle = Number.isFinite(old.lastCycle) ? Math.max(0, old.lastCycle) : 0;
+      s.wear = Number.isFinite(old.wear) ? Math.max(0, Math.min(100, old.wear)) : 0;
+      s.fault = (old.fault && FAULT_TYPES.some(f => f.id === old.fault)) ? old.fault : null;
+      s.repairProgress = 0;
       if (legacyModern && this.validProgram(i, old.program)) {
         s.program = old.program;
         s.auto = s.robot && !!old.auto;
+      } else if (legacyModern && s.robot && old.program && old.auto) {
+        // Gracefully migrate previously automated stations whose op layout was upgraded
+        const avgWait = Array.isArray(old.program) && old.program.length
+          ? Math.max(0.05, Math.min(0.6, old.program.reduce((a, c) => a + (Number(c?.wait) || 0.1), 0) / old.program.length))
+          : 0.1;
+        s.program = this.specs[i].ops.map((_, j) => ({ j, wait: avgWait }));
+        s.auto = true;
       }
       if (!legacyModern && s.robot && old.program?.length === 3) {
         s.program = this.specs[i].ops.map((_, j) => ({
@@ -122,7 +140,7 @@ export class AssemblyLine {
     if (legacyModern && Array.isArray(v.parts)) {
       for (const a of v.parts) {
         if (!Number.isInteger(a.at) || a.at < 0 || a.at > 4 || !Number.isFinite(a.x)) continue;
-        const p = this.make(a.at, Math.min(a.at * SPAN, Math.max(-4, a.x)));
+        const p = this.make(a.at, Math.min(a.at * SPAN, Math.max(-GAP - 0.5, a.x)));
         if (Number.isSafeInteger(a.id) && a.id > 0) {
           p.id = a.id;
           this.serial = Math.max(this.serial, a.id);
@@ -146,7 +164,7 @@ export class AssemblyLine {
       shipped: this.shipped,
       sales: this.sales,
       parts: this.parts,
-      states: this.stations.map(({ run, idle, cycleStart, ...s }) => s)
+      states: this.stations.map(({ run, idle, cycleStart, repairProgress, ...s }) => s)
     };
   }
 
@@ -177,6 +195,7 @@ export class AssemblyLine {
   status(i) {
     const s = this.stations[i];
     if (!s.open) return 'locked';
+    if (s.fault) return 'fault';
     if (this.record?.i === i) return 'recording';
     const p = this.dock(i);
     if (p && p.work.every(n => n >= 1) && this.blocked(i)) return 'blocked';
@@ -205,44 +224,105 @@ export class AssemblyLine {
     const s = this.stations[i];
     const cityMult = this.city.valueMultiplier(this.paint, i === 3);
     const precMult = precision > 0 ? 1 + precision * (this.city.research.laserGauge ? 0.22 : 0.12) : 1;
+    const lvMult = this.isBuilding ? 1 + Math.max(0, (this.city.buildings[this.id] || 1) - 1) * 0.35 : 1;
+    const certMult = this.city.certifiedHalls[this.id] ? 1.15 : 1;
+    const customMult = this.city.customModelValueMult(this.id);
+    const supplyMult = this.city.supplyValueMult(this.id);
     return Math.round(
       this.specs[i].pay *
       (1 + s.quality * 0.30) *
       (1 + (manual ? this.city.player.bonus * 0.12 : 0)) *
       cityMult *
-      precMult
+      precMult *
+      lvMult *
+      certMult *
+      customMult *
+      supplyMult
     );
   }
 
   teach(i) {
     const s = this.stations[i];
+    if (!this.unlocked || !s.open || !s.robot || this.record || s.run) return false;
     const p = this.dock(i);
-    if (!this.unlocked || !s.robot || !p || p.work.some(Boolean) || this.record || s.run) return false;
+    if (p && p.work.some(Boolean)) {
+      p.work = zeroOps(this.def, i);
+      p.manual = false;
+      p.precision = 0;
+    }
     s.auto = false;
     this.record = { i, cues: [], last: this.city.time, start: this.city.time };
     this.city.changed++;
     return true;
   }
 
-  begin(i, j, who = 'player') {
+  cancelTeach() {
+    if (!this.record) return false;
+    const s = this.stations[this.record.i];
+    if (s) s.run = null;
+    this.record = null;
+    this.city.changed++;
+    return true;
+  }
+
+  begin(i, j, who = 'player', toolMatched = false) {
     const s = this.stations[i];
     const p = this.dock(i);
-    if (!this.unlocked || !s.open || !p || s.run || !this.available(i, p).includes(j) || (who === 'player' && s.auto)) return false;
+    if (!this.unlocked || !s.open || s.fault || !p || s.run || !this.available(i, p).includes(j) || (who === 'player' && s.auto)) return false;
     const pwr = who === 'player' ? 1 : this.city.powerEfficiency();
     const whoSpeed = who === 'player'
-      ? 1 + this.city.player.skill * 0.17
+      ? (1 + this.city.player.skill * 0.17) * (toolMatched ? 1.12 : 1)
       : who === 'worker'
         ? (0.60 + s.staff * 0.17) * this.city.teamSpeedMult()
         : this.city.robotSpeedMult();
-    const speed = (1 + s.tool * 0.2) * whoSpeed * pwr;
+    const customTakt = this.city.customModelTaktMult(this.id);
+    const supplyTakt = this.city.supplyTaktMult(this.id);
+    const speed = (1 + s.tool * 0.2) * whoSpeed * pwr * customTakt * supplyTakt;
     if (!p.work.some(Boolean)) s.cycleStart = this.city.time;
+    const isRec = this.record?.i === i;
+    if (isRec && this.record.cues.length === 0) {
+      this.record.start = this.city.time;
+      this.record.last = this.city.time;
+    }
     s.run = {
       j,
       who,
       seconds: this.specs[i].ops[j].seconds / Math.max(0.25, speed),
       drag: 0,
-      wait: this.record?.i === i ? Math.max(0, this.city.time - this.record.last) : 0
+      wait: isRec ? (this.record.cues.length === 0 ? 0.1 : Math.max(0.05, this.city.time - this.record.last)) : 0
     };
+    return true;
+  }
+
+  repairStation(i, amount = 1) {
+    const s = this.stations[i];
+    if (!s || (!s.fault && s.wear < 15)) return false;
+    s.repairProgress = Math.min(1, (s.repairProgress || 0) + amount);
+    if (s.repairProgress >= 1) {
+      const hadFault = !!s.fault;
+      s.fault = null;
+      s.wear = 0;
+      s.repairProgress = 0;
+      s.run = null;
+      if (hadFault) {
+        this.city.reputation += 0.5;
+        this.city.money += Math.round(this.specs[i].pay * 0.35);
+      }
+      this.city.changed++;
+      return 'done';
+    }
+    return 'progress';
+  }
+
+  triggerFault(i, faultId = null) {
+    const s = this.stations[i];
+    if (!s || !s.open || s.fault) return false;
+    const def = faultId ? FAULT_TYPES.find(f => f.id === faultId) : FAULT_TYPES[Math.floor(Math.random() * FAULT_TYPES.length)];
+    s.fault = def ? def.id : FAULT_TYPES[0].id;
+    s.wear = Math.max(s.wear, 85);
+    s.run = null;
+    s.repairProgress = 0;
+    this.city.changed++;
     return true;
   }
 
@@ -259,7 +339,9 @@ export class AssemblyLine {
     const mid = (lo + hi) * 0.5;
     const pass = kind === 'test' && r.reading >= lo && r.reading <= hi;
     const perfect = pass && Math.abs(r.reading - mid) <= 0.045;
-    if ((fitValid && kind === 'fit') || pass) {
+    const isDragKind = kind === 'fit' || kind === 'wire';
+    const ok = (fitValid && isDragKind) || pass;
+    if (ok) {
       if (perfect) {
         const p = this.dock(i);
         if (p) p.precision = (p.precision || 0) + 1;
@@ -269,7 +351,7 @@ export class AssemblyLine {
     } else {
       s.run = null;
     }
-    return { pass, perfect };
+    return { pass: ok, perfect, kind };
   }
 
   completeOp(i) {
@@ -358,13 +440,40 @@ export class AssemblyLine {
       if (i < 3 && this.city.buildings.logistik >= 2 && this.blocked(i) && !this.stations[i + 1].open) {
         this.sellSpare(i);
       }
+      // Station wear & automatic maintenance team repair
+      if (s.fault) {
+        if (this.city.maintenanceTeam > 0) {
+          const autoRate = 0.08 * this.city.maintenanceTeam;
+          s.repairProgress = (s.repairProgress || 0) + dt * autoRate;
+          if (s.repairProgress >= 1) {
+            s.fault = null;
+            s.wear = 10;
+            s.repairProgress = 0;
+            this.city.changed++;
+            events.push({ hall: this.id, type: 'autoRepaired', i });
+          }
+        }
+        return;
+      }
+      if (s.open && s.auto && this.city.maintenanceTeam > 0 && s.wear > 0) {
+        s.wear = Math.max(0, s.wear - dt * 0.55 * this.city.maintenanceTeam);
+      }
       const p = this.dock(i);
       if (!s.open || !p) return;
       if (p.work.every(n => n >= 1)) {
         if (this.blocked(i)) return;
         const pay = this.reward(i, p.manual, p.precision);
-        this.city.money += pay;
+        this.city.addRevenue(pay);
         s.made++;
+        // Gradual wear on automated stations (only once player has >= 2 automated stations)
+        if (s.auto && !p.manual && this.city.totalAutoRobots() >= 2) {
+          const wearRate = Math.max(1.2, 6.2 - this.city.maintenanceTeam * 1.8);
+          s.wear = Math.min(100, (s.wear || 0) + wearRate);
+          if (s.wear >= 84 && this.city.maintenanceTeam < 3 && Math.random() < (this.city.maintenanceTeam === 0 ? 0.16 : 0.06)) {
+            this.triggerFault(i);
+            events.push({ hall: this.id, type: 'fault', i, fault: s.fault });
+          }
+        }
         if (s.cycleStart > 0) {
           const cyc = Math.max(0.5, this.city.time - s.cycleStart);
           s.lastCycle = s.lastCycle ? s.lastCycle * 0.55 + cyc * 0.45 : cyc;
@@ -395,8 +504,9 @@ export class AssemblyLine {
       }
       const r = s.run;
       if (!r || (r.who === 'player' && !play)) return;
-      if (r.who === 'player' && this.specs[i].ops[r.j].kind === 'fit') return;
-      if (r.who === 'player' && this.specs[i].ops[r.j].kind === 'test') {
+      const opKind = this.specs[i].ops[r.j].kind;
+      if (r.who === 'player' && (opKind === 'fit' || opKind === 'wire')) return;
+      if (r.who === 'player' && opKind === 'test') {
         r.elapsed = (r.elapsed || 0) + dt;
         r.reading = 1 - Math.abs((r.elapsed / (r.seconds * 1.65)) % 2 - 1);
         return;
@@ -416,6 +526,7 @@ export class CitySim {
     this.time = 0;
     this.changed = 0;
     this.simSpeed = 1;
+    this.cityUnlocked = false;
     this.activeHallId = HALLS[0].id;
     this.player = { pace: 0, skill: 0, bonus: 0 };
     this.buildings = Object.fromEntries(BUILDINGS.map(b => [b.id, 0]));
@@ -426,11 +537,226 @@ export class CitySim {
     this.contractSeq = 1;
     this.cityVehicles = [];
 
-    this.halls = HALLS.map(h => new AssemblyLine(h, this));
+    // New Conglomerate Simulator state
+    this.stock = { steel: 24, paint: 20, battery: 12, chips: 10 };
+    this.maintenanceTeam = 0; // 0..3
+    this.loanDebt = 0;
+    this.revenueLog = []; // { t, amount } for live EUR/min HQ telemetry
+    this.certifiedHalls = {}; // { hallId: true } from Test Track
+    this.testRecords = {};    // { hallId: { bestLap, topKmh } }
+    this.customModel = {
+      name: 'Taktwerk GT-1',
+      baseHall: 'kompakt',
+      drive: 'v8',
+      trim: 'serie',
+      paint: 'sage',
+      priceStrategy: 'balanced'
+    };
+
+    this.halls = ALL_HALLS.map(h => new AssemblyLine(h, this));
+    this.vehicleHalls = this.halls.filter(h => !h.isBuilding);
+    this.buildingHalls = this.halls.filter(h => h.isBuilding);
     this.hallMap = Object.fromEntries(this.halls.map(h => [h.id, h]));
 
     if (saved) this.load(saved);
+    for (const b of BUILDINGS) {
+      if ((this.buildings[b.id] || 0) > 0 && !this.hallMap[b.id].unlocked) {
+        this.hallMap[b.id].unlocked = true;
+        this.hallMap[b.id].feed();
+      }
+    }
+    if (this.isFirstLineAutomated()) this.cityUnlocked = true;
     this.ensureContracts();
+  }
+
+  firstLineAutoCount() {
+    return this.halls[0].stations.filter(s => s.open && s.robot && s.program && s.auto).length;
+  }
+
+  isFirstLineAutomated() {
+    return this.firstLineAutoCount() >= 4;
+  }
+
+  campusAutoStats() {
+    let activeRobots = 0;
+    let totalSlots = 0;
+    let openHalls = 0;
+    for (const h of this.halls) {
+      if (!h.unlocked) continue;
+      openHalls++;
+      totalSlots += 4;
+      activeRobots += h.stations.filter(s => s.open && s.robot && s.program && s.auto).length;
+    }
+    return { activeRobots, totalSlots, openHalls };
+  }
+
+  totalAutoRobots() {
+    let n = 0;
+    for (const h of this.halls) {
+      if (h.unlocked) n += h.stations.filter(s => s.open && s.robot && s.auto).length;
+    }
+    return n;
+  }
+
+  activeFaults() {
+    const list = [];
+    for (const h of this.halls) {
+      if (!h.unlocked) continue;
+      h.stations.forEach((s, i) => {
+        if (s.fault) list.push({ hallId: h.id, hallName: h.def.short, code: h.def.code, i, fault: s.fault });
+      });
+    }
+    return list;
+  }
+
+  // ---- Supply Chain Helpers ----
+  supplyStatusFor(hallId) {
+    const recipe = SUPPLY_CONSUMERS[hallId];
+    if (!recipe || !this.cityUnlocked) return { active: false, supplied: true, missing: [] };
+    const missing = [];
+    let anyOwnedProducer = false;
+    for (const [k, qty] of Object.entries(recipe)) {
+      const item = SUPPLY_ITEMS.find(x => x.id === k);
+      if (item && (this.buildings[item.producer] || 0) > 0) anyOwnedProducer = true;
+      if ((this.stock[k] || 0) < qty) missing.push(k);
+    }
+    return { active: true, supplied: missing.length === 0, ownChain: anyOwnedProducer && missing.length === 0, missing };
+  }
+
+  supplyValueMult(hallId) {
+    const st = this.supplyStatusFor(hallId);
+    if (!st.active) return 1;
+    if (st.ownChain) return 1.28; // +28% margin from in-house supply chain!
+    if (st.supplied) return 1.12;
+    return 0.90; // emergency spot-buy fallback (never hard-locks!)
+  }
+
+  supplyTaktMult(hallId) {
+    const st = this.supplyStatusFor(hallId);
+    if (!st.active) return 1;
+    return st.ownChain ? 1.15 : st.supplied ? 1.05 : 0.94;
+  }
+
+  orderSupply(id) {
+    const item = SUPPLY_ITEMS.find(x => x.id === id);
+    if (!item) return false;
+    const cost = Math.ceil(item.batchCost * this.costDiscount());
+    if (this.money < cost) return false;
+    this.money -= cost;
+    this.stock[id] = Math.min(999, (this.stock[id] || 0) + item.batchQty);
+    this.changed++;
+    return true;
+  }
+
+  // ---- Custom Flagship Model & HQ Finance ----
+  customModelValueMult(hallId) {
+    if (this.customModel.baseHall !== hallId) return 1;
+    const drv = CUSTOM_DRIVES.find(d => d.id === this.customModel.drive) || CUSTOM_DRIVES[0];
+    const trm = CUSTOM_TRIMS.find(t => t.id === this.customModel.trim) || CUSTOM_TRIMS[0];
+    const prc = PRICE_STRATEGIES.find(p => p.id === this.customModel.priceStrategy) || PRICE_STRATEGIES[1];
+    return drv.valMult * trm.valMult * prc.valMult;
+  }
+
+  customModelTaktMult(hallId) {
+    if (this.customModel.baseHall !== hallId) return 1;
+    const trm = CUSTOM_TRIMS.find(t => t.id === this.customModel.trim) || CUSTOM_TRIMS[0];
+    const prc = PRICE_STRATEGIES.find(p => p.id === this.customModel.priceStrategy) || PRICE_STRATEGIES[1];
+    return trm.taktMult * prc.taktMult;
+  }
+
+  setCustomModel(patch) {
+    if (!patch || typeof patch !== 'object') return false;
+    if (typeof patch.name === 'string') {
+      const cleaned = patch.name.trim().slice(0, 26);
+      if (cleaned) this.customModel.name = cleaned;
+    }
+    if (patch.baseHall && HALLS.some(h => h.id === patch.baseHall) && this.hallMap[patch.baseHall]?.unlocked) {
+      this.customModel.baseHall = patch.baseHall;
+    }
+    if (patch.drive && CUSTOM_DRIVES.some(d => d.id === patch.drive)) this.customModel.drive = patch.drive;
+    if (patch.trim && CUSTOM_TRIMS.some(t => t.id === patch.trim)) this.customModel.trim = patch.trim;
+    if (patch.priceStrategy && PRICE_STRATEGIES.some(p => p.id === patch.priceStrategy)) this.customModel.priceStrategy = patch.priceStrategy;
+    if (patch.paint && PAINTS.some(p => p.id === patch.paint)) {
+      this.customModel.paint = patch.paint;
+      const base = this.hallMap[this.customModel.baseHall];
+      if (base && this.unlockedPaints[patch.paint]) base.paint = patch.paint;
+    }
+    this.changed++;
+    return true;
+  }
+
+  maintenancePrice() {
+    return Math.ceil(1600 * (2.6 ** this.maintenanceTeam) * this.costDiscount());
+  }
+
+  buyMaintenance() {
+    if (this.maintenanceTeam >= 3) return false;
+    const cost = this.maintenancePrice();
+    if (this.money < cost) return false;
+    this.money -= cost;
+    this.maintenanceTeam++;
+    this.changed++;
+    return true;
+  }
+
+  takeLoan(offerId) {
+    const offer = LOAN_OFFERS.find(l => l.id === offerId);
+    if (!offer || this.loanDebt > 500000) return false;
+    this.money += offer.amount;
+    this.loanDebt += offer.repay;
+    this.changed++;
+    return true;
+  }
+
+  repayLoan(amount) {
+    const pay = Math.min(this.loanDebt, Math.floor(this.money), Math.max(0, Math.floor(amount)));
+    if (pay <= 0) return false;
+    this.money -= pay;
+    this.loanDebt -= pay;
+    this.changed++;
+    return true;
+  }
+
+  addRevenue(amount) {
+    if (amount <= 0) return;
+    let net = amount;
+    if (this.loanDebt > 0) {
+      const garnish = Math.min(this.loanDebt, Math.ceil(amount * 0.2));
+      this.loanDebt -= garnish;
+      net -= garnish;
+    }
+    this.money += net;
+    this.revenueLog.push({ t: this.time, amount: net });
+    if (this.revenueLog.length > 120) this.revenueLog.shift();
+  }
+
+  revenuePerMinute() {
+    const cutoff = this.time - 60;
+    let sum = 0;
+    for (let i = this.revenueLog.length - 1; i >= 0; i--) {
+      if (this.revenueLog[i].t < cutoff) break;
+      sum += this.revenueLog[i].amount;
+    }
+    const span = Math.min(60, Math.max(10, this.time));
+    return Math.round((sum / span) * 60);
+  }
+
+  completeTestLap(hallId, lapTimeSec, topKmh) {
+    const h = this.hallMap[hallId];
+    if (!h || !h.unlocked) return null;
+    const firstCert = !this.certifiedHalls[hallId];
+    this.certifiedHalls[hallId] = true;
+    const prev = this.testRecords[hallId] || { bestLap: Infinity, topKmh: 0 };
+    const isRecord = lapTimeSec < prev.bestLap;
+    this.testRecords[hallId] = {
+      bestLap: Number(Math.min(prev.bestLap, lapTimeSec).toFixed(1)),
+      topKmh: Math.max(prev.topKmh, Math.round(topKmh))
+    };
+    const cashBonus = Math.round(h.specs[3].pay * (firstCert ? 3.5 : 1.2));
+    this.addRevenue(cashBonus);
+    this.reputation += firstCert ? 5 : 1.5;
+    this.changed++;
+    return { firstCert, isRecord, cashBonus };
   }
 
   get activeHall() {
@@ -463,10 +789,9 @@ export class CitySim {
     let mw = 0;
     for (const h of this.halls) {
       if (!h.unlocked) continue;
-      mw += h.def.power;
+      mw += h.def.power || 0;
       mw += h.stations.filter(s => s.robot).length * 0.5;
     }
-    mw += Object.values(this.buildings).reduce((a, lv) => a + (lv > 0 ? lv * 0.5 : 0), 0) - this.buildings.kraftwerk * 0.5;
     if (this.research.smartCity) mw *= 0.75;
     return Math.round(mw * 10) / 10;
   }
@@ -565,7 +890,13 @@ export class CitySim {
     if (this.money < cost) return false;
     this.money -= cost;
     this.buildings[id] = lv + 1;
+    const hall = this.hallMap[id];
+    if (hall && !hall.unlocked) {
+      hall.unlocked = true;
+      hall.feed();
+    }
     this.reputation += 2;
+    this.ensureContracts();
     this.changed++;
     return true;
   }
@@ -634,10 +965,15 @@ export class CitySim {
   copyBlueprint(fromHallId, stationIdx, toHallId) {
     if (!this.research.blueprints) return false;
     const src = this.hallMap[fromHallId]?.stations[stationIdx];
-    const dst = this.hallMap[toHallId]?.stations[stationIdx];
+    const dstHall = this.hallMap[toHallId];
+    const dst = dstHall?.stations[stationIdx];
     if (!src?.program || !dst?.open || !dst?.robot) return false;
-    dst.program = src.program.map(c => ({ j: c.j, wait: c.wait }));
-    dst.programTime = src.programTime;
+    const avgWait = src.program.length
+      ? Math.max(0.05, Math.min(0.6, src.program.reduce((a, c) => a + (Number(c.wait) || 0.1), 0) / src.program.length))
+      : 0.1;
+    const dstOps = dstHall.specs[stationIdx].ops;
+    dst.program = dstOps.map((_, j) => ({ j, wait: avgWait }));
+    dst.programTime = Number(Math.max(1.2, dstOps.reduce((a, o) => a + o.seconds, 0) * 0.72).toFixed(1));
     dst.auto = true;
     dst.run = null;
     dst.idle = 0;
@@ -674,10 +1010,26 @@ export class CitySim {
 
   onVehicleShipped(hallId, paint) {
     let bonus = 0;
+    // Physical supply chain production & consumption
+    if (hallId === 'presswerk') this.stock.steel = Math.min(999, (this.stock.steel || 0) + 3);
+    else if (hallId === 'lackiererei') this.stock.paint = Math.min(999, (this.stock.paint || 0) + 3);
+    else if (hallId === 'batteriewerk') this.stock.battery = Math.min(999, (this.stock.battery || 0) + 2);
+    else if (hallId === 'akademie') this.stock.chips = Math.min(999, (this.stock.chips || 0) + 2);
+    else if (hallId === 'logistik') {
+      this.stock.steel = Math.min(999, (this.stock.steel || 0) + 2);
+      this.stock.paint = Math.min(999, (this.stock.paint || 0) + 2);
+      this.stock.battery = Math.min(999, (this.stock.battery || 0) + 1);
+      this.stock.chips = Math.min(999, (this.stock.chips || 0) + 1);
+    } else if (this.cityUnlocked && SUPPLY_CONSUMERS[hallId]) {
+      for (const [k, qty] of Object.entries(SUPPLY_CONSUMERS[hallId])) {
+        if ((this.stock[k] || 0) >= qty) this.stock[k] -= qty;
+      }
+    }
+
     // Wohnviertel passive city revenue per shipped vehicle
     if (this.buildings.wohnviertel > 0) {
       const cityTax = Math.round(this.hallMap[hallId].specs[3].pay * 0.12 * this.buildings.wohnviertel);
-      this.money += cityTax;
+      this.addRevenue(cityTax);
       bonus += cityTax;
     }
     this.reputation += 0.25;
@@ -687,7 +1039,7 @@ export class CitySim {
       if (c.paint && c.paint !== paint) continue;
       c.progress++;
       if (c.progress >= c.target) {
-        this.money += c.reward;
+        this.addRevenue(c.reward);
         this.reputation += c.rep;
         this.contractsDone++;
         bonus += c.reward;
@@ -708,6 +1060,11 @@ export class CitySim {
       if (!hall.unlocked) continue;
       const ev = hall.advance(step, play && hall.id === this.activeHallId);
       for (const e of ev) allEvents.push(e);
+    }
+    if (!this.cityUnlocked && this.isFirstLineAutomated()) {
+      this.cityUnlocked = true;
+      this.changed++;
+      allEvents.push({ type: 'cityUnlocked' });
     }
     return allEvents;
   }
@@ -736,6 +1093,16 @@ export class CitySim {
       if (Array.isArray(v.contracts)) {
         this.contracts = v.contracts.filter(c => c && this.hallMap[c.hallId] && c.target > 0).slice(0, 3);
       }
+      if (v.stock && typeof v.stock === 'object') {
+        for (const it of SUPPLY_ITEMS) this.stock[it.id] = bounded(v.stock[it.id] ?? this.stock[it.id], 999);
+      }
+      this.maintenanceTeam = bounded(v.maintenanceTeam, 3);
+      this.loanDebt = bounded(v.loanDebt, 1e12);
+      if (v.certifiedHalls && typeof v.certifiedHalls === 'object') this.certifiedHalls = { ...v.certifiedHalls };
+      if (v.testRecords && typeof v.testRecords === 'object') this.testRecords = { ...v.testRecords };
+      if (v.customModel && typeof v.customModel === 'object') this.setCustomModel(v.customModel);
+      const hasExpansion = Object.values(this.buildings).some(lv => lv > 0) || this.halls.filter(h => h.unlocked).length > 1;
+      this.cityUnlocked = !!v.cityUnlocked || hasExpansion || this.isFirstLineAutomated();
       return;
     }
     // Legacy v1 / v2 migration into Werk I (kompakt)
@@ -745,6 +1112,7 @@ export class CitySim {
       const modern = v.version === 2;
       this.halls[0].loadData(v, modern);
       this.reputation = Math.floor(this.halls[0].shipped * 0.5);
+      this.cityUnlocked = this.isFirstLineAutomated();
     }
   }
 
@@ -754,6 +1122,7 @@ export class CitySim {
       money: Math.floor(this.money),
       reputation: Math.round(this.reputation * 10) / 10,
       simSpeed: this.simSpeed,
+      cityUnlocked: this.cityUnlocked,
       activeHallId: this.activeHallId,
       player: this.player,
       buildings: this.buildings,
@@ -762,6 +1131,12 @@ export class CitySim {
       contracts: this.contracts,
       contractsDone: this.contractsDone,
       contractSeq: this.contractSeq,
+      stock: this.stock,
+      maintenanceTeam: this.maintenanceTeam,
+      loanDebt: this.loanDebt,
+      certifiedHalls: this.certifiedHalls,
+      testRecords: this.testRecords,
+      customModel: this.customModel,
       halls: Object.fromEntries(this.halls.map(h => [h.id, h.snapshot()]))
     };
   }
@@ -781,8 +1156,14 @@ export class CitySim {
     this.changed++;
   }
 
+  adminUnlockCity() {
+    this.cityUnlocked = true;
+    this.changed++;
+  }
+
   adminUnlockAllHalls() {
-    for (const h of this.halls) {
+    this.cityUnlocked = true;
+    for (const h of this.vehicleHalls) {
       h.unlocked = true;
       h.stations.forEach(s => { s.open = true; });
       h.feed();
@@ -792,14 +1173,22 @@ export class CitySim {
   }
 
   adminBuildAllCity(maxLevel = false) {
+    this.cityUnlocked = true;
     for (const b of BUILDINGS) {
       this.buildings[b.id] = maxLevel ? b.max : Math.max(1, this.buildings[b.id]);
+      const h = this.hallMap[b.id];
+      if (h) {
+        h.unlocked = true;
+        h.feed();
+      }
     }
     for (const p of PAINTS) this.unlockedPaints[p.id] = true;
+    this.ensureContracts();
     this.changed++;
   }
 
   adminUnlockResearch() {
+    this.cityUnlocked = true;
     for (const r of RESEARCH) this.research[r.id] = true;
     this.changed++;
   }
@@ -820,10 +1209,12 @@ export class CitySim {
       h.automateStation(i);
     });
     h.feed();
+    if (this.isFirstLineAutomated()) this.cityUnlocked = true;
     this.changed++;
   }
 
   adminSandboxFullCity() {
+    this.cityUnlocked = true;
     this.adminAddMoney(500000);
     this.adminBuildAllCity(true);
     this.adminUnlockResearch();

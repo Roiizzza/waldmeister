@@ -1965,6 +1965,38 @@
    "art": "neu",
    "text": "Ausbau zur 3D-Industriestadt: 5 Fahrzeug-Werkhallen, 7 Stadt- & Zuliefergebäude, 3D-Übersichtskarte mit Verkehr & Güterzug, Flottenaufträge, Forschung, Lackierstraße, Werkstatt-Sound und Admin-Menü (F9) für Geld & Spielstand.",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-11-28",
+   "zeit": "07:49",
+   "spiel": "taktwerk",
+   "art": "besser",
+   "text": "Zwei-Phasen-Fortschritt: Start am kleinen Autoband in First-Person mit direkter Roboter-Programmierung an der Station; nach Vollautomatisierung (4/4) öffnet sich die Industriestadt mit 7 Gewerbe-Standbeinen (laufendes €/Min-Einkommen) und weiteren Fahrzeugwerken.",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-11-28",
+   "zeit": "07:59",
+   "spiel": "taktwerk",
+   "art": "neu",
+   "text": "Alle 12 Werke & Anlagen (Kraftwerk, Presswerk, Lackiererei, Werkssiedlung, Akademie, Bahnhof, Batteriewerk + 5 Fahrzeugwerke) sind jetzt in First-Person begehbar: eigene Förderbänder mit 3D-Werkstücken, erst selbst arbeiten, dann Roboterarme kaufen und programmieren.",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-11-28",
+   "zeit": "08:25",
+   "spiel": "taktwerk",
+   "art": "besser",
+   "text": "Echter 1:1 First-Person-Maßstab, 7 eigene Arbeitsmechaniken, individuelle Aufgaben & 3D-Bauteile für alle 12 Werke sowie erweiterte Industriestadt-Karte",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-11-28",
+   "zeit": "09:15",
+   "spiel": "taktwerk",
+   "art": "neu",
+   "text": "Frei begehbares 3D-Werksgelände mit E-Karren, physische Lieferketten & Werks-LKW, Konzern-HQ & Showroom mit Modell-Konfigurator, Cockpit-Teststrecke, Wartung/Störungen und 5 First-Person-Werkzeuge",
+   "von": "Codex"
   }
  ]
 }

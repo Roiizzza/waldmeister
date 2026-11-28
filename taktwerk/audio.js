@@ -6,6 +6,10 @@ export class SoundEngine {
     this.noiseBuf = null;
     this.lastWrench = 0;
     this.lastWeld = 0;
+    this.lastPress = 0;
+    this.lastSpray = 0;
+    this.lastRepair = 0;
+    this.lastEngine = 0;
   }
 
   unlock() {
@@ -65,6 +69,11 @@ export class SoundEngine {
     this.tone(420, 0.045, 'triangle', 0.022, 540);
   }
 
+  toolSwap() {
+    this.tone(310, 0.05, 'triangle', 0.02, 470);
+    this.noise(0.03, 2400, 3, 0.012);
+  }
+
   wrench(nowMs) {
     if (!this.ready() || nowMs - this.lastWrench < 85) return;
     this.lastWrench = nowMs;
@@ -79,9 +88,60 @@ export class SoundEngine {
     this.tone(110 + Math.random() * 40, 0.05, 'sawtooth', 0.012);
   }
 
+  press(nowMs) {
+    if (!this.ready() || nowMs - this.lastPress < 130) return;
+    this.lastPress = nowMs;
+    this.tone(92, 0.11, 'sine', 0.04, 54);
+    this.noise(0.08, 650, 1.8, 0.024);
+  }
+
+  spray(nowMs) {
+    if (!this.ready() || nowMs - this.lastSpray < 75) return;
+    this.lastSpray = nowMs;
+    this.noise(0.085, 4200 + Math.random() * 900, 0.8, 0.024);
+  }
+
+  repair(nowMs) {
+    if (!this.ready() || nowMs - this.lastRepair < 110) return;
+    this.lastRepair = nowMs;
+    this.tone(340, 0.06, 'triangle', 0.022, 480);
+    this.noise(0.04, 2100, 2.6, 0.018);
+  }
+
+  alarm() {
+    this.tone(540, 0.14, 'sawtooth', 0.024, 420);
+    this.tone(420, 0.14, 'sawtooth', 0.024, 540, 0.16);
+  }
+
+  checkpoint() {
+    this.tone(660, 0.08, 'triangle', 0.03, 880);
+    this.tone(990, 0.12, 'triangle', 0.028, 1180, 0.07);
+  }
+
+  horn() {
+    this.tone(360, 0.16, 'sawtooth', 0.025, 355);
+    this.tone(450, 0.16, 'sawtooth', 0.022, 445);
+  }
+
+  engine(nowMs, speedNorm = 0.2, isElectric = false) {
+    if (!this.ready() || nowMs - this.lastEngine < 95) return;
+    this.lastEngine = nowMs;
+    const s = Math.max(0, Math.min(1, speedNorm));
+    if (isElectric) {
+      this.tone(260 + s * 620, 0.09, 'sine', 0.011 + s * 0.012, 270 + s * 640);
+    } else {
+      this.tone(56 + s * 118, 0.095, 'sawtooth', 0.014 + s * 0.016, 52 + s * 112);
+    }
+  }
+
   fit() {
     this.tone(175, 0.09, 'sine', 0.045, 78);
     this.tone(520, 0.07, 'triangle', 0.028, 640, 0.035);
+  }
+
+  wire() {
+    this.tone(680, 0.045, 'triangle', 0.026, 980);
+    this.tone(410, 0.06, 'sine', 0.022, 520, 0.04);
   }
 
   testPass(perfect = false) {
