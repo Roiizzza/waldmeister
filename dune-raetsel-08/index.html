@@ -18,7 +18,7 @@ function control(x,z,label,act){const o=box(x,.8,z,1.4,1.6,1.4,bronze,true);plaq
 const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=420;const ctx=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);const screen=new T.Mesh(new T.PlaneGeometry(19,6.65),new T.MeshBasicMaterial({map:tex}));screen.position.set(0,4,-15.43);scene.add(screen);
 function heading(title){ctx.fillStyle='#e7c68b';ctx.fillRect(0,0,1200,420);ctx.fillStyle='#51381e';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.fillText(title,600,48)}
 function line(s,y){ctx.fillStyle='#51381e';ctx.font='bold 30px sans-serif';ctx.textAlign='center';ctx.fillText(s,600,y)}
-const size=5, cells=[0,24,12], goal=[4,20,22], blocks=new Set([6,8,16,18]), dirs=[[0,-1],[1,0],[0,1],[-1,0]], colors=[0xffad39,0x55ddff,0xb6ed79], pieces=[];const pos=id=>[-4.8+(id%5)*2.4,-3.8+Math.floor(id/5)*2.4];let selected=0;
+const size=5, cells=[0,24,12], goal=[13,2,9], blocks=new Set([6,8,16,18]), dirs=[[0,-1],[1,0],[0,1],[-1,0]], colors=[0xffad39,0x55ddff,0xb6ed79], pieces=[];const pos=id=>[-4.8+(id%5)*2.4,-3.8+Math.floor(id/5)*2.4];let selected=0;
 for(let id=0;id<25;id++){const [x,z]=pos(id);box(x,.04,z,2.28,.08,2.28,id%2?stone:dark);if(blocks.has(id))box(x,.55,z,2.1,1.1,2.1,stone,true)}
 goal.forEach((id,i)=>{const [x,z]=pos(id);box(x,.12,z,1.8,.12,1.8,new T.MeshBasicMaterial({color:colors[i]}))});
 cells.forEach((id,i)=>{const [x,z]=pos(id);const o=new T.Mesh(new T.SphereGeometry(.55,24,16),new T.MeshStandardMaterial({color:colors[i],metalness:.7,roughness:.22}));o.position.set(x,.65,z);scene.add(o);pieces.push(o);o.userData={label:'E · Kugel '+(i+1)+' auswählen',act:()=>{selected=i;update()}};targets.push(o)});
