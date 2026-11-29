@@ -50,143 +50,138 @@ footer{margin-top:28px;color:var(--mute);font-size:14px}
 .empty{color:var(--mute);padding:12px 0}
 @media (max-width:480px){.ent{grid-template-columns:1fr}.ent .m{grid-column:1}}
 </style>
-</head>
+<style>
+[hidden]{display:none!important}body{padding:clamp(16px,3vw,34px);background:#151412}main{max-width:1320px}h1{font-size:clamp(32px,5vw,48px)}.sub{margin-bottom:18px}.searchbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 12px}.searchbar label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.searchbar input{flex:1;min-width:170px;max-width:460px;background:#24211d;border:1px solid #6b5b40;border-radius:8px;color:var(--ink);font:inherit;padding:10px 13px}.searchbar input:focus{outline:2px solid var(--amber);outline-offset:2px}#game-count{font-size:14px;color:var(--mute)}.chips button,.chips a{font:inherit;font-weight:700;color:var(--ink);background:#24211d;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none}.chips button[aria-pressed=true]{background:var(--amber);color:#20180c;border-color:var(--amber)}.chips button[aria-pressed=true] span{color:inherit}.chips button:focus-visible,.dune-link:focus-visible{outline:2px solid var(--amber);outline-offset:3px}.cat{margin-top:24px}.cath{font-size:23px}.catlead{font-size:14px;margin-bottom:10px}.grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}a.card{border-radius:9px;min-width:0;background:#24211d}a.card .pic{aspect-ratio:16/9;overflow:hidden}.pic>span{font-size:clamp(15px,2.1vw,25px)!important;line-height:1.04!important;letter-spacing:0!important;overflow-wrap:anywhere;max-width:95%}.pic>span span{font-size:10px!important;letter-spacing:.03em!important}.body{padding:10px 11px;gap:5px}.body h2{font:700 17px/1.15 'Alegreya Sans',system-ui,sans-serif;overflow-wrap:anywhere}.body p{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}.tag{font-size:10px;line-height:1.2;letter-spacing:.035em;padding-top:5px;overflow-wrap:anywhere}#dune-card{border-color:#b9861c}#dune-card .tag{font-weight:800}#dune-auswahl{width:min(520px,calc(100% - 24px));max-height:90dvh;overflow:auto;background:#201c16;color:var(--ink);border:1px solid #a87b38;border-radius:15px;padding:20px;box-shadow:0 20px 70px #0009}#dune-auswahl::backdrop{background:#090806c9;backdrop-filter:blur(4px)}#dune-auswahl h2{font-size:25px;color:var(--amber);margin:0 34px 5px 0}#dune-auswahl h3{font-size:15px;margin:17px 0 8px;color:var(--mute)}#dune-auswahl p{font-size:14px}.dune-close{position:absolute;top:12px;right:12px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer;font:inherit}.dune-link{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#2c251b;margin:6px 0}.dune-link:hover{border-color:var(--amber)}.dune-link>span:nth-child(2){flex:1;min-width:0}.dune-link strong,.dune-link small{display:block}.dune-link small{color:var(--mute);font-size:13px}.dune-link .num{font-weight:800;color:var(--amber);min-width:30px;text-align:center}.dune-main{background:#e5b34f;color:#241a0b;border-color:#e5b34f}.dune-main small{color:#493718}.dune-main .num{color:#493718}#no-games{padding:24px 0;color:var(--mute)}@media(min-width:1200px){.grid{grid-template-columns:repeat(6,minmax(0,1fr))}}@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.body{padding:8px}.body h2{font-size:16px}.body p{font-size:12px}.catlead{font-size:13px}.chips{gap:5px}.chips button,.chips a{font-size:13px;padding:6px 9px}.pic>span{font-size:18px!important}}
+</style></head>
 <body>
 <main>
   <h1>Spielwiese</h1>
-  <p class="sub">Wähle ein Spiel. Jedes speichert seinen Fortschritt für sich.</p>
-  <nav class="chips" aria-label="Kategorien"><a href="#mobile">📱 Handy-Spiele <span>9</span></a><a href="#welten">🌿 Botanika-Welten <span>5</span></a><a href="#desktop">🖥️ Desktop-Spiele <span>17</span></a><a href="#log">Änderungsprotokoll</a></nav>
+  <p class="sub">26 Spiele und Welten · Wähle dein nächstes Spiel.</p>
+  <div class="searchbar"><label for="game-search">Spiele suchen</label><input id="game-search" type="search" placeholder="Name, Genre oder Spielmechanik …" autocomplete="off"><span id="game-count" aria-live="polite">26 Spiele</span></div><nav class="chips" aria-label="Kategorien"><button type="button" data-filter="all" aria-pressed="true">Alle <span>26</span></button><button type="button" data-filter="desktop" aria-pressed="false">Desktop <span>12</span></button><button type="button" data-filter="mobile" aria-pressed="false">Handy <span>9</span></button><button type="button" data-filter="welten" aria-pressed="false">Botanika <span>5</span></button><a href="#log">Änderungsprotokoll</a></nav>
+  <section class="cat" id="desktop">
+    <h2 class="cath">🖥️ Desktop-Spiele</h2>
+    <p class="catlead">Mit Tastatur &amp; Maus am Computer gedacht; die meisten laufen zusätzlich mit Touch auf dem Handy.</p>
+    <div class="grid">
+<a class="card" href="#dune-auswahl" id="dune-card" aria-haspopup="dialog">
+      <div class="pic" style="background-image:url(img/wuestensauger.jpg)"></div>
+      <div class="body"><h2>Wüstensauger</h2><p>Hauptspiel und fünf separate Rätselkammern.</p><span class="tag">6 Spielmodi · Auswahl öffnen ›</span></div>
+    </a>
+<a class="card" href="bohrinsel/">
+      <div class="pic" style="background-image:url(img/bohrinsel.jpg)"></div>
+      <div class="body"><h2>Bohrinsel</h2><p>Ölplattform ausbauen: bohren, fördern, Tanker beladen, Personal einstellen, Plattform erweitern.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
+    </a>
+<a class="card" href="goldwaescher/">
+      <div class="pic" style="background-image:url(img/goldwaescher.jpg)"></div>
+      <div class="body"><h2>Goldwäscher</h2><p>Kiesbänke am Fluss finden, Gold waschen und beim Händler verkaufen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
+    </a>
+<a class="card" href="hafenmeister/">
+      <div class="pic" style="background-image:url(img/hafenmeister.jpg)"></div>
+      <div class="body"><h2>Hafenmeister</h2><p>Schiffe entladen, Lager füllen, Kran und Hafenarbeiter anheuern, Containerterminal bauen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
+    </a>
+<a class="card" href="hanf-imperium/">
+      <div class="pic" style="background:radial-gradient(circle at 80% 20%,#fff6c0 0 8%,transparent 26%),repeating-linear-gradient(100deg,#6a4a2e 0 14px,#4f8a34 14px 26px),linear-gradient(#a9d6ff,#a9d6ff);background-size:auto,100% 55%,100% 100%;background-position:0 0,0 100%,0 0;background-repeat:no-repeat;display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(26px,5vw,40px)/1 'Segoe UI',system-ui,sans-serif;text-align:center;color:#8fd65a;text-shadow:0 3px 0 #0e1a0c,0 0 18px #0e1a0c">HANF-<span style="color:#ffe27a">IMPERIUM</span><br><span style="font-size:12px;letter-spacing:.2em;color:#f2fbe8">PLANTAGEN-SIMULATOR</span></span></div>
+      <div class="body"><h2>Hanf-Imperium</h2><p>Plantagen-Simulator in 3D: Start mit einer Growbox in der Garage, ernten, trocknen, Hasch und Rosin herstellen, verkaufen und ausbauen bis zur 3 km langen Plantage mit Indoor-Halle, Personal, Robotern, Traktoren, Mähdreschern und LKWs. Selbst rauchen inklusive.</p><span class="tag">Neu · 3D · Ich-Perspektive · PC · ab 18</span></div>
+    </a>
+<a class="card" href="meeresreiniger/">
+      <div class="pic" style="background-image:url(img/meeresreiniger.jpg)"></div>
+      <div class="body"><h2>Meeresreiniger</h2><p>Verschmutzte Bucht sauber saugen, Funde und Wracks bergen, Tauchboote, Drohnen und Taucher einsetzen.</p><span class="tag">Neu · 3D · Tastatur &amp; Maus, Touch</span></div>
+    </a>
+<a class="card" href="minenschicht/">
+      <div class="pic" style="background-image:url(img/minenschicht.jpg)"></div>
+      <div class="body"><h2>Minenschicht</h2><p>3D-Bergbau: dem Stollen folgen, Erz abbauen, Werkzeug verbessern.</p><span class="tag">3D · Tastatur &amp; Maus, Querformat-Touch</span></div>
+    </a>
+<a class="card" href="nachtschicht/">
+      <div class="pic" style="background:linear-gradient(160deg,#111f32 0%,#090e18 55%,#512435 100%);display:flex;align-items:center;justify-content:center"><span style="color:#f2ce65;font:700 30px/1.2 system-ui,sans-serif;letter-spacing:3px;text-align:center">NACHTSCHICHT<br><span style="color:#ed718c;font-size:40px;text-shadow:0 0 22px #ed718c88">03:17</span></span></div>
+      <div class="body"><h2>Nachtschicht 03:17</h2><p>Drei Nächte Tankstellen-Horror: Kunden bedienen, Wechselgeld zählen, draußen arbeiten und Anomalien aufdecken.</p><span class="tag">Neu · Horror · 3D · Maus &amp; Tastatur, Touch</span></div>
+    </a>
+<a class="card" href="skytamer/">
+      <div class="pic" style="background-image:url(skytamer/cover.svg)"></div>
+      <div class="body"><h2>SKYTAMER</h2><p>Himmelsinsel-Survival mit Äther-Menü und Skillbaum: Tiere betäuben und zähmen, Begleiter befehligen, Brücken und Lager bauen und mit Enterhaken und Falken den Himmel erkunden.</p><span class="tag">Update 0.4 · Zähmen · Skillbaum · Sky-Survival · PC &amp; Touch</span></div>
+    </a>
+<a class="card" href="steinbruch/">
+      <div class="pic" style="background-image:url(img/steinbruch.jpg)"></div>
+      <div class="body"><h2>Steinbruch-Baron</h2><p>Berg Schicht für Schicht abtragen, Dumper fahren, Steinmetz und Werkstatt aufbauen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
+    </a>
+<a class="card" href="sternenschmied/">
+      <div class="pic" style="background-image:url(img/sternenschmied.jpg)"></div>
+      <div class="body"><h2>Sternenschmied</h2><p>Action-Rollenspiel auf fünf Himmelsinseln: Splitter sammeln und verschmelzen, Wächter besiegen, Ausrüstung schmieden.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
+    </a>
+<a class="card" href="waldmeister/">
+      <div class="pic" style="background-image:url(img/waldmeister.jpg)"></div>
+      <div class="body"><h2>Waldmeister</h2><p>Holzfäller-Simulator: Bäume fällen, Sägewerk bauen, Fuhrpark aufbauen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
+    </a>
+</div>
+  </section>
   <section class="cat" id="mobile">
     <h2 class="cath">📱 Handy-Spiele</h2>
     <p class="catlead">Fürs Handy gebaut: Touch-Steuerung im Hoch- oder Querformat. Einige Spiele unterstützen zusätzlich Tastatur und Maus.</p>
     <div class="grid">
-    <a class="card" href="taktwerk/">
-      <div class="pic" style="background-image:url(taktwerk/werkhalle.webp)"></div>
-      <div class="body"><h2>Taktwerk</h2><p>Starte mit deinem ersten V8 am Band, lerne Roboter an und baue fünf Fahrzeugwerke, Kraftwerk, Lackierstraße, Bahnhof und Werkssiedlung zur 3D-Industriestadt aus.</p><span class="tag">Update · 3D · Industriestadt · Touch &amp; Tastatur</span></div>
-    </a>
-    <a class="card" href="klonwerk/">
-      <div class="pic" style="background-image:url(klonwerk/hafen.webp)"></div>
-      <div class="body"><h2>Klonwerk</h2><p>Arbeite am Hafen, zeichne deine Wege auf und bring deinen Klonen bei, Kisten zu liefern und Metall zu pressen.</p><span class="tag">3D · Aufbauspiel · Touch &amp; Tastatur</span></div>
-    </a>
-    <a class="card" href="botanika/">
-      <div class="pic" style="background:radial-gradient(circle at 35% 40%,#f6b4db 0 10%,transparent 11%),radial-gradient(circle at 68% 30%,#c5a0ee 0 9%,transparent 10%),linear-gradient(150deg,#86c5ad,#4b8f8f 55%,#efc3ad);display:flex;align-items:center;justify-content:center"><span style="font:700 clamp(27px,6vw,42px)/1 Georgia,serif;color:#fff5db;text-shadow:0 3px 6px #324b55">✦ Botanika ✦</span></div>
-      <div class="body"><h2>Botanika</h2><p>Ernte Sternblüten, bediene Kunden und baue deinen magischen Garten mit neuen Beeten, Kassen und Helfern aus.</p><span class="tag">Neu · 3D · Ein Daumen · Hochformat</span></div>
-    </a>
-    <a class="card" href="urwild/">
-      <div class="pic" style="background-image:url(urwild/cover.svg)"></div>
-      <div class="body"><h2>URWILD</h2><p>Deine Dino-Survival-Insel: sammeln, herstellen, bauen, Dinosaurier zähmen, ausrüsten und reiten. Mit kurzem Einstieg und eigenem Spielstand.</p><span class="tag">Neu · 3D · Handy im Querformat · auch PC</span></div>
-    </a>
-    <a class="card" href="turm-auf-raedern/?v=2">
-      <div class="pic" style="background-image:url(turm-auf-raedern/cover.svg?v=2)"></div>
-      <div class="body"><h2>Turm auf Rädern</h2><p>Die Eisenkarawane 2.0: drei Startfestungen, frei kombinierbare Geschütze, 24 Gefechte in vier Regionen und ein Boss mit zwei Kampfphasen.</p><span class="tag">Version 2.0 · 3D · Ein Daumen · Hochformat</span></div>
-    </a>
-    <a class="card" href="magnet-mech/">
-      <div class="pic" style="background:radial-gradient(ellipse at 60% 65%,#367985 0%,#263b50 35%,#152332 75%);display:flex;align-items:center;justify-content:center"><span style="font:900 34px/.95 system-ui,sans-serif;letter-spacing:-1px;text-align:center;color:#e6f0f4;text-shadow:0 4px 0 #0a1522">MAGNET<br><span style="color:#ffb34f;font-size:48px">MECH</span><br><span style="font-size:10px;letter-spacing:3px;color:#7de3f3">SCHROTT WIRD ZUR WAFFE</span></span></div>
-      <div class="body"><h2>Magnet Mech</h2><p>Mobiler Arena-Survivor: Schrottschild aufbauen, Magnetkräfte kombinieren und den Junk Magnetron besiegen.</p><span class="tag">Neu · 3D · Ein-Daumen-Steuerung · Hochformat</span></div>
-    </a>
-    <a class="card" href="arkhero/">
+<a class="card" href="arkhero/">
       <div class="pic" style="background-image:url(img/arkhero.jpg)"></div>
       <div class="body"><h2>Arkhero</h2><p>Handy-Shooter mit Kampfdrohne: Level-Pfad mit 30 Leveln und wechselnden Maps, Endlos-Modus, Talente, Schmiede und Tagesaufgaben.</p><span class="tag">Neu · 3D · nur Handy (Hochformat)</span></div>
     </a>
-    <a class="card" href="tiefenrausch/">
+<a class="card" href="botanika/">
+      <div class="pic" style="background:radial-gradient(circle at 35% 40%,#f6b4db 0 10%,transparent 11%),radial-gradient(circle at 68% 30%,#c5a0ee 0 9%,transparent 10%),linear-gradient(150deg,#86c5ad,#4b8f8f 55%,#efc3ad);display:flex;align-items:center;justify-content:center"><span style="font:700 clamp(27px,6vw,42px)/1 Georgia,serif;color:#fff5db;text-shadow:0 3px 6px #324b55">✦ Botanika ✦</span></div>
+      <div class="body"><h2>Botanika</h2><p>Ernte Sternblüten, bediene Kunden und baue deinen magischen Garten mit neuen Beeten, Kassen und Helfern aus.</p><span class="tag">Neu · 3D · Ein Daumen · Hochformat</span></div>
+    </a>
+<a class="card" href="klonwerk/">
+      <div class="pic" style="background-image:url(klonwerk/hafen.webp)"></div>
+      <div class="body"><h2>Klonwerk</h2><p>Arbeite am Hafen, zeichne deine Wege auf und bring deinen Klonen bei, Kisten zu liefern und Metall zu pressen.</p><span class="tag">3D · Aufbauspiel · Touch &amp; Tastatur</span></div>
+    </a>
+<a class="card" href="magnet-mech/">
+      <div class="pic" style="background:radial-gradient(ellipse at 60% 65%,#367985 0%,#263b50 35%,#152332 75%);display:flex;align-items:center;justify-content:center"><span style="font:900 34px/.95 system-ui,sans-serif;letter-spacing:-1px;text-align:center;color:#e6f0f4;text-shadow:0 4px 0 #0a1522">MAGNET<br><span style="color:#ffb34f;font-size:48px">MECH</span><br><span style="font-size:10px;letter-spacing:3px;color:#7de3f3">SCHROTT WIRD ZUR WAFFE</span></span></div>
+      <div class="body"><h2>Magnet Mech</h2><p>Mobiler Arena-Survivor: Schrottschild aufbauen, Magnetkräfte kombinieren und den Junk Magnetron besiegen.</p><span class="tag">Neu · 3D · Ein-Daumen-Steuerung · Hochformat</span></div>
+    </a>
+<a class="card" href="taktwerk/">
+      <div class="pic" style="background-image:url(taktwerk/werkhalle.webp)"></div>
+      <div class="body"><h2>Taktwerk</h2><p>Starte mit deinem ersten V8 am Band, lerne Roboter an und baue fünf Fahrzeugwerke, Kraftwerk, Lackierstraße, Bahnhof und Werkssiedlung zur 3D-Industriestadt aus.</p><span class="tag">Update · 3D · Industriestadt · Touch &amp; Tastatur</span></div>
+    </a>
+<a class="card" href="tiefenrausch/">
       <div class="pic" style="background-image:url(img/tiefenrausch.jpg);background-position:center 30%"></div>
       <div class="body"><h2>Tiefenrausch</h2><p>Tauchen, Beute sammeln und mit der Tiefe die Gewinne steigern.</p><span class="tag">3D · nur Handy (Hochformat)</span></div>
     </a>
-    <a class="card" href="zeitschleife/">
+<a class="card" href="turm-auf-raedern/?v=2">
+      <div class="pic" style="background-image:url(turm-auf-raedern/cover.svg?v=2)"></div>
+      <div class="body"><h2>Turm auf Rädern</h2><p>Die Eisenkarawane 2.0: drei Startfestungen, frei kombinierbare Geschütze, 24 Gefechte in vier Regionen und ein Boss mit zwei Kampfphasen.</p><span class="tag">Version 2.0 · 3D · Ein Daumen · Hochformat</span></div>
+    </a>
+<a class="card" href="urwild/">
+      <div class="pic" style="background-image:url(urwild/cover.svg)"></div>
+      <div class="body"><h2>URWILD</h2><p>Deine Dino-Survival-Insel: sammeln, herstellen, bauen, Dinosaurier zähmen, ausrüsten und reiten. Mit kurzem Einstieg und eigenem Spielstand.</p><span class="tag">Neu · 3D · Handy im Querformat · auch PC</span></div>
+    </a>
+<a class="card" href="zeitschleife/">
       <div class="pic" style="background:radial-gradient(circle at 50% 45%,#2b3a8c 0%,#12163a 60%,#0b0d1c 100%);display:flex;align-items:center;justify-content:center"><span style="color:#7cf0d8;font:800 30px/1.2 system-ui,sans-serif;letter-spacing:5px;text-align:center;text-shadow:0 0 18px #7cf0d8">ZEIT<br>SCHLEIFE</span></div>
       <div class="body"><h2>Zeitschleife</h2><p>Rätsel mit Schatten: Spule die Zeit zurück, dein altes Ich hält Platten gedrückt und öffnet dir die Türen zum Ausgang.</p><span class="tag">Neu · Rätsel · 22 Level · nur Handy (Hochformat)</span></div>
     </a>
-    </div>
+</div>
   </section>
   <section class="cat" id="welten">
     <h2 class="cath">🌿 Botanika-Welten</h2>
     <p class="catlead">Dieselben Spielregeln wie <a href="botanika/" style="color:var(--amber)">Botanika</a> (ernten, Kunden bedienen, Felder im Spiel bezahlen, Helfer, Werkbank), jede Welt mit eigenem Thema und Design. Es kommen nach und nach weitere dazu.</p>
     <div class="grid">
-    <a class="card" href="perlenbucht/">
-      <div class="pic" style="background:radial-gradient(circle at 25% 30%,#7ff4de55 0 12%,transparent 13%),radial-gradient(circle at 72% 62%,#ffffff33 0 6%,transparent 7%),linear-gradient(170deg,#1d6a78,#0a3445 70%,#03101a);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(26px,6vw,40px)/1.05 system-ui,sans-serif;text-align:center;color:#e8fbff;text-shadow:0 3px 10px #03101a">🫧 Perlenbucht<br><span style="font-size:13px;letter-spacing:.2em;color:#2ee6c8">TIEFSEE-KANTINE</span></span></div>
-      <div class="body"><h2>Perlenbucht</h2><p>Botanika unter Wasser: Perlen, Garnelen, Hummer und Kristalle ernten, Fische bedienen, Perlenketten fertigen und die Bucht mit Krabben ausbauen.</p><span class="tag">Neu · Welt 1 · 2D · Ein Daumen · Hochformat</span></div>
-    </a>
-    <a class="card" href="zuckerhain/">
-      <div class="pic" style="background:radial-gradient(circle at 20% 30%,#fff 0 7%,transparent 8%),radial-gradient(circle at 80% 70%,#ffcf3d 0 6%,transparent 7%),linear-gradient(160deg,#ffc4de,#ff8fc0 55%,#96e3c6);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(26px,6vw,40px)/1.05 ui-rounded,'Trebuchet MS',system-ui,sans-serif;text-align:center;color:#fff;text-shadow:0 3px 0 #d6307f">🍭 Zuckerhain<br><span style="font-size:13px;letter-spacing:.2em">SÜSSE BACKSTUBE</span></span></div>
-      <div class="body"><h2>Zuckerhain</h2><p>Botanika als Süßwarenparadies: Lollis, Bonbons, Cupcakes und Donuts ernten, Tierkunden bedienen, Torten backen und den Hain mit Eichhörnchen und Zuckerfee ausbauen.</p><span class="tag">Neu · Welt 2 · 2D · Ein Daumen · Hochformat</span></div>
-    </a>
-    <a class="card" href="vulkanschmiede/">
-      <div class="pic" style="background:radial-gradient(circle at 70% 85%,#ff8a2acc 0 14%,transparent 40%),radial-gradient(circle at 25% 30%,#ffd36a55 0 6%,transparent 7%),linear-gradient(170deg,#3a2420,#1a0c0a 70%,#140806);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(24px,5.5vw,38px)/1.05 'Trebuchet MS',system-ui,sans-serif;text-align:center;color:#ffd36a;text-shadow:0 0 14px #ff5a1a,0 3px 0 #2a0e04">🌋 Vulkanschmiede<br><span style="font-size:12px;letter-spacing:.2em;color:#ff8a2a">GLÜHENDE WERKSTATT</span></span></div>
-      <div class="body"><h2>Vulkanschmiede</h2><p>Botanika im Vulkan: Kohle, Eisenerz, Rubine und Dracheneier abbauen, Zwerge und Kobolde bedienen, an der Amboss-Schmiede Schwerter fertigen und die Mine mit Salamandern und Glut-Drache ausbauen.</p><span class="tag">Neu · Welt 3 · 2D · Ein Daumen · Hochformat</span></div>
-    </a>
-    <a class="card" href="weltraum-gewaechshaus/">
-      <div class="pic" style="background:radial-gradient(circle at 78% 22%,#c48aff 0 13%,transparent 14%),radial-gradient(circle at 20% 70%,#4fe0ff55 0 10%,transparent 30%),radial-gradient(1px 1px at 30% 20%,#fff 50%,transparent),radial-gradient(1px 1px at 60% 80%,#fff 50%,transparent),linear-gradient(160deg,#141a3a,#05060f 70%);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(22px,5vw,34px)/1.05 ui-rounded,system-ui,sans-serif;text-align:center;color:#eaf6ff;text-shadow:0 0 16px #4fe0ff">🪐 Weltraum-<br>Gewächshaus<br><span style="font-size:12px;letter-spacing:.2em;color:#4fe0ff">ORBIT-FARM · 3D</span></span></div>
-      <div class="body"><h2>Weltraum-Gewächshaus</h2><p>Die erste Botanika-Welt in 3D: Leuchtbeeren, Mondmelonen, Plasmablüten und Nebelpilze auf einer Raumstation ernten, Aliens bedienen, im Bio-Labor Kapseln brauen, Erntedrohnen und Chef-Roboter freischalten.</p><span class="tag">Neu · Welt 4 · 3D · Ein Daumen · Hochformat</span></div>
-    </a>
-    <a class="card" href="cannabis-gewaechshaus/">
+<a class="card" href="cannabis-gewaechshaus/">
       <div class="pic" style="background:radial-gradient(circle at 75% 25%,#fff6c0 0 9%,transparent 30%),radial-gradient(circle at 25% 80%,#8fd65a66 0 18%,transparent 40%),linear-gradient(165deg,#a9d6ff,#5a9a3a 55%,#2f5a24);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(22px,5vw,34px)/1.05 ui-rounded,system-ui,sans-serif;text-align:center;color:#fff;text-shadow:0 3px 0 #2f5a24,0 0 14px #2f5a24">🌿 Cannabis-<br>Gewächshaus<br><span style="font-size:12px;letter-spacing:.2em;color:#e8ffd0">PLANTAGE · 3D</span></span></div>
       <div class="body"><h2>Cannabis-Gewächshaus</h2><p>Botanika als Anbauverein in 3D: Lemon Haze, Purple Kush, Blue Dream und Gold OG in Hochbeeten ziehen, Mitglieder an der Ausgabe versorgen, im Trockenraum Aroma-Gläser abfüllen, Helfer und Meisterzüchterin einstellen.</p><span class="tag">Neu · Welt 5 · 3D · ab 18 · Hochformat</span></div>
     </a>
-    </div>
-  </section>
-  <section class="cat" id="desktop">
-    <h2 class="cath">🖥️ Desktop-Spiele</h2>
-    <p class="catlead">Mit Tastatur &amp; Maus am Computer gedacht; die meisten laufen zusätzlich mit Touch auf dem Handy.</p>
-    <div class="grid">
-    <a class="card" href="hanf-imperium/">
-      <div class="pic" style="background:radial-gradient(circle at 80% 20%,#fff6c0 0 8%,transparent 26%),repeating-linear-gradient(100deg,#6a4a2e 0 14px,#4f8a34 14px 26px),linear-gradient(#a9d6ff,#a9d6ff);background-size:auto,100% 55%,100% 100%;background-position:0 0,0 100%,0 0;background-repeat:no-repeat;display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(26px,5vw,40px)/1 'Segoe UI',system-ui,sans-serif;text-align:center;color:#8fd65a;text-shadow:0 3px 0 #0e1a0c,0 0 18px #0e1a0c">HANF-<span style="color:#ffe27a">IMPERIUM</span><br><span style="font-size:12px;letter-spacing:.2em;color:#f2fbe8">PLANTAGEN-SIMULATOR</span></span></div>
-      <div class="body"><h2>Hanf-Imperium</h2><p>Plantagen-Simulator in 3D: Start mit einer Growbox in der Garage, ernten, trocknen, Hasch und Rosin herstellen, verkaufen und ausbauen bis zur 3 km langen Plantage mit Indoor-Halle, Personal, Robotern, Traktoren, Mähdreschern und LKWs. Selbst rauchen inklusive.</p><span class="tag">Neu · 3D · Ich-Perspektive · PC · ab 18</span></div>
+<a class="card" href="perlenbucht/">
+      <div class="pic" style="background:radial-gradient(circle at 25% 30%,#7ff4de55 0 12%,transparent 13%),radial-gradient(circle at 72% 62%,#ffffff33 0 6%,transparent 7%),linear-gradient(170deg,#1d6a78,#0a3445 70%,#03101a);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(26px,6vw,40px)/1.05 system-ui,sans-serif;text-align:center;color:#e8fbff;text-shadow:0 3px 10px #03101a">🫧 Perlenbucht<br><span style="font-size:13px;letter-spacing:.2em;color:#2ee6c8">TIEFSEE-KANTINE</span></span></div>
+      <div class="body"><h2>Perlenbucht</h2><p>Botanika unter Wasser: Perlen, Garnelen, Hummer und Kristalle ernten, Fische bedienen, Perlenketten fertigen und die Bucht mit Krabben ausbauen.</p><span class="tag">Neu · Welt 1 · 2D · Ein Daumen · Hochformat</span></div>
     </a>
-    <a class="card" href="skytamer/">
-      <div class="pic" style="background-image:url(skytamer/cover.svg)"></div>
-      <div class="body"><h2>SKYTAMER</h2><p>Himmelsinsel-Survival mit Äther-Menü und Skillbaum: Tiere betäuben und zähmen, Begleiter befehligen, Brücken und Lager bauen und mit Enterhaken und Falken den Himmel erkunden.</p><span class="tag">Update 0.4 · Zähmen · Skillbaum · Sky-Survival · PC &amp; Touch</span></div>
+<a class="card" href="vulkanschmiede/">
+      <div class="pic" style="background:radial-gradient(circle at 70% 85%,#ff8a2acc 0 14%,transparent 40%),radial-gradient(circle at 25% 30%,#ffd36a55 0 6%,transparent 7%),linear-gradient(170deg,#3a2420,#1a0c0a 70%,#140806);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(24px,5.5vw,38px)/1.05 'Trebuchet MS',system-ui,sans-serif;text-align:center;color:#ffd36a;text-shadow:0 0 14px #ff5a1a,0 3px 0 #2a0e04">🌋 Vulkanschmiede<br><span style="font-size:12px;letter-spacing:.2em;color:#ff8a2a">GLÜHENDE WERKSTATT</span></span></div>
+      <div class="body"><h2>Vulkanschmiede</h2><p>Botanika im Vulkan: Kohle, Eisenerz, Rubine und Dracheneier abbauen, Zwerge und Kobolde bedienen, an der Amboss-Schmiede Schwerter fertigen und die Mine mit Salamandern und Glut-Drache ausbauen.</p><span class="tag">Neu · Welt 3 · 2D · Ein Daumen · Hochformat</span></div>
     </a>
-    <a class="card" href="nachtschicht/">
-      <div class="pic" style="background:linear-gradient(160deg,#111f32 0%,#090e18 55%,#512435 100%);display:flex;align-items:center;justify-content:center"><span style="color:#f2ce65;font:700 30px/1.2 system-ui,sans-serif;letter-spacing:3px;text-align:center">NACHTSCHICHT<br><span style="color:#ed718c;font-size:40px;text-shadow:0 0 22px #ed718c88">03:17</span></span></div>
-      <div class="body"><h2>Nachtschicht 03:17</h2><p>Drei Nächte Tankstellen-Horror: Kunden bedienen, Wechselgeld zählen, draußen arbeiten und Anomalien aufdecken.</p><span class="tag">Neu · Horror · 3D · Maus &amp; Tastatur, Touch</span></div>
+<a class="card" href="weltraum-gewaechshaus/">
+      <div class="pic" style="background:radial-gradient(circle at 78% 22%,#c48aff 0 13%,transparent 14%),radial-gradient(circle at 20% 70%,#4fe0ff55 0 10%,transparent 30%),radial-gradient(1px 1px at 30% 20%,#fff 50%,transparent),radial-gradient(1px 1px at 60% 80%,#fff 50%,transparent),linear-gradient(160deg,#141a3a,#05060f 70%);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(22px,5vw,34px)/1.05 ui-rounded,system-ui,sans-serif;text-align:center;color:#eaf6ff;text-shadow:0 0 16px #4fe0ff">🪐 Weltraum-<br>Gewächshaus<br><span style="font-size:12px;letter-spacing:.2em;color:#4fe0ff">ORBIT-FARM · 3D</span></span></div>
+      <div class="body"><h2>Weltraum-Gewächshaus</h2><p>Die erste Botanika-Welt in 3D: Leuchtbeeren, Mondmelonen, Plasmablüten und Nebelpilze auf einer Raumstation ernten, Aliens bedienen, im Bio-Labor Kapseln brauen, Erntedrohnen und Chef-Roboter freischalten.</p><span class="tag">Neu · Welt 4 · 3D · Ein Daumen · Hochformat</span></div>
     </a>
-    <a class="card" href="wuestensauger/">
-      <div class="pic" style="background-image:url(img/wuestensauger.jpg)"></div>
-      <div class="body"><h2>Wüstensauger</h2><p>Riesige Wüste leer saugen, Sand verkaufen, Fahrzeuge mit Fahrern und Saugroboter einsetzen.</p><span class="tag">★ Hauptspiel · 3D · Tastatur &amp; Maus, Touch</span></div>
+<a class="card" href="zuckerhain/">
+      <div class="pic" style="background:radial-gradient(circle at 20% 30%,#fff 0 7%,transparent 8%),radial-gradient(circle at 80% 70%,#ffcf3d 0 6%,transparent 7%),linear-gradient(160deg,#ffc4de,#ff8fc0 55%,#96e3c6);display:flex;align-items:center;justify-content:center"><span style="font:900 clamp(26px,6vw,40px)/1.05 ui-rounded,'Trebuchet MS',system-ui,sans-serif;text-align:center;color:#fff;text-shadow:0 3px 0 #d6307f">🍭 Zuckerhain<br><span style="font-size:13px;letter-spacing:.2em">SÜSSE BACKSTUBE</span></span></div>
+      <div class="body"><h2>Zuckerhain</h2><p>Botanika als Süßwarenparadies: Lollis, Bonbons, Cupcakes und Donuts ernten, Tierkunden bedienen, Torten backen und den Hain mit Eichhörnchen und Zuckerfee ausbauen.</p><span class="tag">Neu · Welt 2 · 2D · Ein Daumen · Hochformat</span></div>
     </a>
-    <a class="card" href="dune-raetsel/">
-      <div class="pic" style="background:radial-gradient(ellipse,#b9861c,#251c13 65%);display:grid;place-items:center"><span style="color:#f2c14e;font:bold 28px Georgia">DUNE HOOVER · 01</span></div>
-      <div class="body"><h2>Wüstensauger – Rätselkammern</h2><p>Separate First-Person-Testkammern. Rätsel 01: Das Energiegrab – Sand absaugen, Hinweise finden und Stromversorgung rekonstruieren.</p><span class="tag">Rätsel-Labor · Three.js · Desktop</span></div>
-    </a>
-    <a class="card" href="dune-raetsel-02/"><div class="pic" style="background:radial-gradient(ellipse,#c19a55,#21180f 72%);display:grid;place-items:center"><span style="color:#f2c14e;font:bold 28px Georgia">DUNE HOOVER · 02</span></div><div class="body"><h2>Die Schattenkammer</h2><p>Vier gekoppelte Drehwerke, verschüttete Tafeln und ein Licht­siegel.</p><span class="tag">Wüstensauger · Rätsel 02 · First Person</span></div></a><a class="card" href="dune-raetsel-03/"><div class="pic" style="background:radial-gradient(ellipse,#ad8a50,#21180f 72%);display:grid;place-items:center"><span style="color:#f2c14e;font:bold 28px Georgia">DUNE HOOVER · 03</span></div><div class="body"><h2>Kammer der Lasten</h2><p>Neun Gewichte, drei Lastplatten und gekoppelte Zeiger. Verschüttete Regeln entschlüsseln.</p><span class="tag">Wüstensauger · Rätsel 03 · First Person</span></div></a>
-<a class="card" href="dune-raetsel-04/"><div class="pic" style="background:radial-gradient(ellipse,#ad8a50,#21180f 72%);display:grid;place-items:center"><span style="color:#f2c14e;font:bold 28px Georgia">DUNE HOOVER · 04</span></div><div class="body"><h2>Kammer der Echos</h2><p>Vier Echo-Glocken, fünf Töne und ein verschüttetes Klangrätsel.</p><span class="tag">Wüstensauger · Rätsel 04 · First Person</span></div></a>
-<a class="card" href="dune-raetsel-05/"><div class="pic" style="background:linear-gradient(145deg,#21180f 25%,#b77a2d 48%,#55bbd6 51%,#21180f 75%);display:grid;place-items:center"><span style="color:#f2c14e;font:bold 28px Georgia;text-shadow:0 2px 6px #000">DUNE HOOVER · 05</span></div><div class="body"><h2>Kammer der Spiegel</h2><p>Sechs gekoppelte Spiegel, zwei Lichtstrahlen und drei verschüttete Tafeln.</p><span class="tag">Wüstensauger · Rätsel 05 · First Person</span></div></a>
-    <a class="card" href="meeresreiniger/">
-      <div class="pic" style="background-image:url(img/meeresreiniger.jpg)"></div>
-      <div class="body"><h2>Meeresreiniger</h2><p>Verschmutzte Bucht sauber saugen, Funde und Wracks bergen, Tauchboote, Drohnen und Taucher einsetzen.</p><span class="tag">Neu · 3D · Tastatur &amp; Maus, Touch</span></div>
-    </a>
-    <a class="card" href="waldmeister/">
-      <div class="pic" style="background-image:url(img/waldmeister.jpg)"></div>
-      <div class="body"><h2>Waldmeister</h2><p>Holzfäller-Simulator: Bäume fällen, Sägewerk bauen, Fuhrpark aufbauen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
-    </a>
-    <a class="card" href="goldwaescher/">
-      <div class="pic" style="background-image:url(img/goldwaescher.jpg)"></div>
-      <div class="body"><h2>Goldwäscher</h2><p>Kiesbänke am Fluss finden, Gold waschen und beim Händler verkaufen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
-    </a>
-    <a class="card" href="minenschicht/">
-      <div class="pic" style="background-image:url(img/minenschicht.jpg)"></div>
-      <div class="body"><h2>Minenschicht</h2><p>3D-Bergbau: dem Stollen folgen, Erz abbauen, Werkzeug verbessern.</p><span class="tag">3D · Tastatur &amp; Maus, Querformat-Touch</span></div>
-    </a>
-    <a class="card" href="steinbruch/">
-      <div class="pic" style="background-image:url(img/steinbruch.jpg)"></div>
-      <div class="body"><h2>Steinbruch-Baron</h2><p>Berg Schicht für Schicht abtragen, Dumper fahren, Steinmetz und Werkstatt aufbauen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
-    </a>
-    <a class="card" href="hafenmeister/">
-      <div class="pic" style="background-image:url(img/hafenmeister.jpg)"></div>
-      <div class="body"><h2>Hafenmeister</h2><p>Schiffe entladen, Lager füllen, Kran und Hafenarbeiter anheuern, Containerterminal bauen.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
-    </a>
-    <a class="card" href="bohrinsel/">
-      <div class="pic" style="background-image:url(img/bohrinsel.jpg)"></div>
-      <div class="body"><h2>Bohrinsel</h2><p>Ölplattform ausbauen: bohren, fördern, Tanker beladen, Personal einstellen, Plattform erweitern.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
-    </a>
-    <a class="card" href="sternenschmied/">
-      <div class="pic" style="background-image:url(img/sternenschmied.jpg)"></div>
-      <div class="body"><h2>Sternenschmied</h2><p>Action-Rollenspiel auf fünf Himmelsinseln: Splitter sammeln und verschmelzen, Wächter besiegen, Ausrüstung schmieden.</p><span class="tag">3D · Tastatur &amp; Maus, Touch</span></div>
-    </a>
-    </div>
+</div>
   </section>
 
-  <section class="log" id="log">
+  <p id="no-games" hidden>Keine passenden Spiele gefunden.</p><dialog id="dune-auswahl" aria-labelledby="dune-title"><button type="button" class="dune-close" aria-label="Schließen">×</button><h2 id="dune-title">Wüstensauger</h2><p>Wähle zwischen Hauptspiel und eigenständigen Rätselkammern.</p><a class="dune-link dune-main" href="wuestensauger/"><span class="num">▶</span><span><strong>Hauptspiel starten</strong><small>Wüste, Fahrzeuge, Upgrades und Sandhandel</small></span><span aria-hidden="true">›</span></a><h3>Rätselkammern · 5</h3><a class="dune-link" href="dune-raetsel-02/"><span class="num">01</span><span><strong>Das Energiegrab</strong><small>Stromversorgung rekonstruieren</small></span><span aria-hidden="true">›</span></a><a class="dune-link" href="dune-raetsel-03/"><span class="num">02</span><span><strong>Die Schattenkammer</strong><small>Gekoppelte Schatten ausrichten</small></span><span aria-hidden="true">›</span></a><a class="dune-link" href="dune-raetsel-04/"><span class="num">03</span><span><strong>Kammer der Lasten</strong><small>Gewichte und Lastplatten verteilen</small></span><span aria-hidden="true">›</span></a><a class="dune-link" href="dune-raetsel-05/"><span class="num">04</span><span><strong>Kammer der Echos</strong><small>Tonfolgen entschlüsseln</small></span><span aria-hidden="true">›</span></a><a class="dune-link" href="dune-raetsel/"><span class="num">05</span><span><strong>Kammer der Spiegel</strong><small>Lichtstrahlen über Spiegel leiten</small></span><span aria-hidden="true">›</span></a></dialog><section class="log" id="log">
     <h2>Änderungsprotokoll</h2>
     <p class="lead">Was neu ist, was verbessert wurde und welche Fehler behoben sind – mit Name, wer es gemacht hat.</p>
     <div class="tabs" role="group" aria-label="Ansicht"><button type="button" id="tabP" aria-pressed="true">Protokoll</button><button type="button" id="tabV" aria-pressed="false">Verlauf (alle Änderungen)</button></div>
@@ -228,7 +223,9 @@ function get(u,k){return fetch(u,{cache:'no-cache'}).then(function(r){if(!r.ok)t
 Promise.all([get('changelog.json','p'),get('verlauf.json','v')]).then(function(){games();people();render()});
 })();
 </script>
-</body>
+<script>
+(()=>{const dialog=document.getElementById('dune-auswahl'),card=document.getElementById('dune-card');card.addEventListener('click',e=>{e.preventDefault();dialog.showModal()});dialog.querySelector('.dune-close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()}});dialog.addEventListener('close',()=>card.focus());const input=document.getElementById('game-search'),buttons=[...document.querySelectorAll('[data-filter]')],sections=[...document.querySelectorAll('section.cat')];let filter='all';const normalize=s=>s.toLocaleLowerCase('de').normalize('NFD').replace(/[\u0300-\u036f]/g,'');function render(){const q=normalize(input.value.trim());let count=0;sections.forEach(sec=>{let n=0;sec.querySelectorAll('a.card').forEach(c=>{const hay=normalize(c.textContent+(c===card?' '+dialog.textContent:''));const visible=(filter==='all'||filter===sec.id)&&q.split(/\s+/).every(t=>hay.includes(t));c.hidden=!visible;if(visible)n++});sec.hidden=!n;count+=n});document.getElementById('game-count').textContent=count+' von 26 Spielen';document.getElementById('no-games').hidden=!!count}buttons.forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()}));input.addEventListener('input',render);render()})();
+</script></body>
 </html>
 
 
