@@ -1,0 +1,365 @@
+/* Level 2: Wiederbegrünung — HUD, Saatgut-Leiste, Tag/Nacht, Werkstatt & Übergang */
+:root {
+  --l2-green: #5ad47a;
+  --l2-green2: #248046;
+  --l2-water: #48b8f0;
+  --l2-water2: #1c6da8;
+  --l2-oc: #7ef0a6;
+}
+
+body.level2 {
+  --amber: #7ef0a6;
+  --amber2: #2c8a56;
+  --line: rgba(126, 240, 166, 0.28);
+}
+
+body.level2 .chip b {
+  color: var(--l2-oc);
+}
+
+body.level2 .chip.w b {
+  color: var(--l2-water);
+}
+
+body.level2 .gauge i {
+  background: linear-gradient(90deg, var(--l2-water2), var(--l2-water));
+}
+
+body.level2 .gauge.full i {
+  background: linear-gradient(90deg, #c8503a, #ff8a5c);
+}
+
+body.level2 .gauge.l2-sow i {
+  background: linear-gradient(90deg, var(--l2-green2), var(--l2-green));
+}
+
+body.level2 .pri {
+  background: linear-gradient(180deg, #86f2ab, #3bb86c);
+  color: #0b2416;
+  box-shadow: 0 3px 0 #1c6339;
+}
+
+body.level2 .pri:hover {
+  background: linear-gradient(180deg, #a2f7bf, #4cc97d);
+}
+
+body.level2 .tabs button.on {
+  background: var(--l2-green);
+  color: #0b2416;
+  border-color: var(--l2-green);
+}
+
+body.level2 .toast {
+  border-color: var(--l2-green2);
+  color: var(--l2-oc);
+}
+
+body.level2 #bAct {
+  background: rgba(28, 128, 190, 0.82);
+}
+
+/* Tag/Nacht-Anzeige & Modus-Schalter */
+.l2-time-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.l2-time-chip .l2-sun {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.l2-time-chip.night b {
+  color: #a6c4ff !important;
+}
+
+.l2-mode-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(72, 184, 240, 0.22);
+  color: #8ee0ff;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.l2-mode-pill.sow {
+  background: rgba(90, 212, 122, 0.24);
+  color: #9df7b5;
+}
+
+/* Saatgut-Hotbar unten (über der Gauge) */
+.l2-hotbar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 5px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  background: rgba(14, 24, 22, 0.86);
+  border: 1px solid rgba(126, 240, 166, 0.28);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+  z-index: 6;
+  max-width: min(94vw, 760px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.l2-hotbar::-webkit-scrollbar {
+  display: none;
+}
+
+.l2-seed-slot {
+  position: relative;
+  min-width: 56px;
+  padding: 5px 6px 4px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  flex: 0 0 auto;
+  touch-action: manipulation;
+}
+
+.l2-seed-slot .l2-k {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  font-size: 9px;
+  color: var(--mute);
+  font-style: normal;
+}
+
+.l2-seed-slot .l2-ic {
+  font-size: 17px;
+  line-height: 1.1;
+}
+
+.l2-seed-slot .l2-nm {
+  font-size: 10px;
+  max-width: 58px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.l2-seed-slot .l2-cnt {
+  font-size: 10px;
+  color: var(--l2-oc);
+  font-variant-numeric: tabular-nums;
+}
+
+.l2-seed-slot.on {
+  border-color: var(--l2-green);
+  background: rgba(44, 138, 86, 0.42);
+  box-shadow: 0 0 12px rgba(90, 212, 122, 0.35);
+}
+
+.l2-seed-slot.locked {
+  opacity: 0.35;
+  filter: grayscale(0.8);
+}
+
+.l2-seed-slot.water-slot.on {
+  border-color: var(--l2-water);
+  background: rgba(28, 109, 168, 0.48);
+  box-shadow: 0 0 12px rgba(72, 184, 240, 0.35);
+}
+
+/* Zusätzlicher Touch-Knopf für Säen / Modus */
+#bSow {
+  right: max(122px, calc(env(safe-area-inset-right, 0px) + 122px));
+  bottom: calc(182px + env(safe-area-inset-bottom, 0px));
+  width: 62px;
+  height: 62px;
+  font-size: 11px;
+  background: rgba(44, 138, 86, 0.8);
+}
+
+/* Übergangs-Overlay (Kamerafahrt) */
+#l2Cin {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 28px 20px;
+}
+
+.l2-cin-bar {
+  width: min(640px, 92vw);
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: rgba(11, 20, 18, 0.84);
+  border: 1px solid rgba(126, 240, 166, 0.35);
+  text-align: center;
+  backdrop-filter: blur(10px);
+}
+
+.l2-cin-bar h2 {
+  margin: 0 0 4px;
+  font-family: var(--f-d);
+  font-size: 28px;
+  color: var(--l2-oc);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.l2-cin-bar p {
+  margin: 0;
+  color: #e4efe8;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#l2CinSkip {
+  pointer-events: auto;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(16, 24, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* Händler-Übergangsauftrag (Level 1 -> Level 2) */
+.l2-quest-box {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(36, 128, 70, 0.34), rgba(20, 48, 38, 0.72));
+  border: 2px solid #7ef0a6;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+}
+
+.l2-quest-box h3 {
+  margin: 0 0 6px;
+  font-family: var(--f-d);
+  font-size: 26px;
+  color: #9ff8be;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.l2-quest-box p {
+  margin: 0 0 12px;
+  color: #effaf2;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* Euro-Tausch-Box im Level-2-Shop */
+.l2-exchange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  border-radius: 10px;
+  background: rgba(72, 184, 240, 0.12);
+  border: 1px solid rgba(72, 184, 240, 0.35);
+}
+
+.l2-exchange h4 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  color: #9de2ff;
+}
+
+.l2-exchange small {
+  color: var(--mute);
+  font-size: 12px;
+}
+
+/* Level-2-Admin-Sektion */
+.adm .l2-adm-sep {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(126, 240, 166, 0.35);
+  color: #7ef0a6;
+}
+
+.adm button[data-l2] {
+  border-color: rgba(126, 240, 166, 0.32);
+  background: rgba(36, 128, 70, 0.16);
+}
+
+.adm button[data-l2]:hover {
+  border-color: #7ef0a6;
+  background: rgba(36, 128, 70, 0.32);
+}
+
+/* Ernte-/Werkstatt-Karten */
+.l2-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(126, 240, 166, 0.18);
+  color: #8df5b2;
+}
+
+.l2-badge.warn {
+  background: rgba(255, 166, 92, 0.2);
+  color: #ffb87a;
+}
+
+.l2-badge.water {
+  background: rgba(72, 184, 240, 0.2);
+  color: #8ad8ff;
+}
+
+body.level2 .tut {
+  border-color: rgba(126, 240, 166, 0.65);
+  bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+}
+
+body.level2 .tut .tutH {
+  color: var(--l2-oc);
+}
+
+body.level2 .tut .tutF #tutNext {
+  background: var(--l2-green);
+  color: #0b2416;
+  border-color: var(--l2-green);
+}
+
+@media (max-width: 700px), (max-height: 550px) {
+  .l2-hotbar {
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+    padding: 3px 4px;
+    gap: 3px;
+  }
+  .l2-seed-slot {
+    min-width: 48px;
+    padding: 3px 4px;
+  }
+  .l2-seed-slot .l2-ic {
+    font-size: 14px;
+  }
+  .l2-seed-slot .l2-nm {
+    font-size: 9px;
+    max-width: 48px;
+  }
+  body.level2 .tut {
+    bottom: calc(165px + env(safe-area-inset-bottom, 0px));
+  }
+}

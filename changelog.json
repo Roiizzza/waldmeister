@@ -1997,6 +1997,14 @@
    "art": "neu",
    "text": "Frei begehbares 3D-Werksgelände mit E-Karren, physische Lieferketten & Werks-LKW, Konzern-HQ & Showroom mit Modell-Konfigurator, Cockpit-Teststrecke, Wartung/Störungen und 5 First-Person-Werkzeuge",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-11-29",
+   "zeit": "10:43",
+   "spiel": "wuestensauger",
+   "art": "neu",
+   "text": "Level 2: Wiederbegrünung mit Übergangsmission, Wassersystem, Landwirtschaft, Bäumen, Tag-Nacht-Zyklus, Werkstatt-Umbau, Automatisierung und Admin-Tools ergänzt",
+   "von": "Codex"
   }
  ]
 }
