@@ -27,7 +27,8 @@
   "hanf-imperium": "Hanf-Imperium",
   "klonwerk": "Klonwerk",
   "taktwerk": "Taktwerk",
-  "avalanche": "Avalanche"
+  "avalanche": "Avalanche",
+  "ion-breakout": "ION BREAKOUT"
  },
  "eintraege": [
   {
@@ -2026,6 +2027,13 @@
    "spiel": "avalanche",
    "art": "besser",
    "text": "V3 nach Videovorlage: echtes abfallendes Alpengelände mit Höhenprofil, tiefe Verfolgerkamera, dynamische Schatten, Giebeldächer, natürliche Schneelandschaft und Äste, dezenteres HUD.",
+   "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-02",
+   "spiel": "ion-breakout",
+   "art": "neu",
+   "text": "Sci-Fi-Jetpack-Runner mit vier Sektoren, Laserbarrieren, Drohnen, Raketen, Ion Dash, Missionen, Werkstatt und 30 permanenten Upgrade-Stufen.",
    "von": "ChatGPT"
   }
  ]
