@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Tempel des Kristalls</title>
+<style>
+:root{--bg:#0b0d18;--panel:#171b32;--fg:#eef0ff;--mut:#9aa3c7;--acc:#7c9cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
+#app{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#hud{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 6px;font-size:15px;gap:8px;white-space:nowrap}
+#hud b{font-weight:600}
+#obj{background:#1b2040;border-left:4px solid #fbbf24;border-radius:8px;padding:5px 10px;margin:0 2px 6px;font-size:13px;line-height:1.3;color:#ffe7a3;min-height:36px;display:flex;align-items:center}
+#stage{position:relative;flex:1;min-height:0;display:flex;justify-content:center;align-items:center;touch-action:none}
+canvas{border-radius:10px;box-shadow:0 0 0 2px #262d52;touch-action:none}
+#banner{position:absolute;top:44%;left:50%;transform:translateX(-50%);background:#000b;padding:6px 16px;border-radius:20px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .4s;letter-spacing:.03em;white-space:nowrap}
+#banner.on{opacity:1}
+#toast{position:absolute;left:50%;top:52px;transform:translateX(-50%);width:min(92%,420px);background:#000d;border:2px solid #3b4a8f;border-radius:12px;padding:10px 14px;text-align:center;display:none;pointer-events:none}
+#toast.on{display:block}
+#ctrl{display:flex;justify-content:space-between;align-items:center;padding:8px 6px 0}
+#pad{position:relative;width:158px;height:158px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#1b2142 0 38%,#232a52 39% 100%);border:2px solid #2f3769;touch-action:none}
+#pad i{position:absolute;font-style:normal;font-size:22px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#9aa3c7}
+#pad i.on{background:#3b4a8f;color:#fff}
+#pad .u{left:57px;top:6px}#pad .d{left:57px;bottom:6px}#pad .l{left:6px;top:57px}#pad .r{right:6px;top:57px}
+#right{display:flex;flex-direction:column;align-items:center;gap:10px}
+#abtn{width:96px;height:96px;border-radius:50%;background:#7c9cff;color:#0b1030;font-weight:800;font-size:30px;border:0;touch-action:none}
+#abtn:active{background:#a8bcff}
+#mini{display:flex;gap:8px}
+.pb{border:0;border-radius:12px;background:#222a52;color:var(--fg);font-size:20px;width:50px;height:44px;touch-action:manipulation}
+.pb:active{background:#3b4a8f}
+.ov{position:fixed;inset:0;background:#000c;display:none;place-items:center;padding:20px;z-index:9;touch-action:auto;overflow:auto}
+.ov.on{display:grid}
+.ov>div{background:var(--panel);border-radius:18px;padding:22px;max-width:380px;width:100%;display:grid;gap:12px;text-align:center}
+.ov h2{margin:0;font-size:24px}
+.ov p{margin:0;color:#cdd3f5;text-align:left}
+.ov .pri{background:var(--acc);color:#0b1030;font-weight:800;border:0;border-radius:12px;padding:14px;font-size:17px}
+.ov .sec{background:#262d52;color:var(--fg);border:0;border-radius:12px;padding:12px;font-size:16px}
+.clue{background:#0f1226;border-left:4px solid #fbbf24;border-radius:8px;padding:8px 10px;text-align:left;color:#ffe7a3;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"><span id="hearts"></span><b id="room"></b><span id="inv"></span></div>
+  <div id="obj"></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="banner"></div>
+    <div id="toast"></div>
+  </div>
+  <div id="ctrl">
+    <div id="pad">
+      <i class="u" data-d="up">▲</i><i class="l" data-d="left">◀</i><i class="r" data-d="right">▶</i><i class="d" data-d="down">▼</i>
+    </div>
+    <div id="right">
+      <button id="abtn" aria-label="Aktion">A</button>
+      <div id="mini">
+        <button class="pb" id="ubtn" aria-label="Rückgängig">↶</button>
+        <button class="pb" id="rbtn" aria-label="Raum zurücksetzen">↺</button>
+        <button class="pb" id="jbtn" aria-label="Notizen">📜</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ov on" id="intro"><div>
+  <h2>Tempel des Kristalls</h2>
+  <p>9 Räume voller Rätsel. Am Ende liegt der Kristall.</p>
+  <p><b>Steuerung:</b> Zieh den Daumen im Kreis links oder wische direkt auf dem Spielfeld. <b>A</b> (oder Tippen aufs Spielfeld) liest Tafeln, drückt Schalter und schlägt zu. <b>↶</b> nimmt den letzten Zug zurück. <b>↺</b> setzt den Raum neu auf. <b>📜</b> zeigt Notizen.</p>
+  <button class="pri" id="go">Los geht's</button>
+</div></div>
+<div class="ov" id="win"><div>
+  <h2>💎 Kristall gefunden!</h2>
+  <p id="winTxt"></p>
+  <button class="pri" id="again">Nochmal spielen</button>
+</div></div>
+<div class="ov" id="jour"><div>
+  <h2>📜 Notizen</h2>
+  <div id="jlist"></div>
+  <button class="sec" id="jclose">Schließen</button>
+</div></div>
+
+<script src="logic.js"></script>
+<script src="rooms.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

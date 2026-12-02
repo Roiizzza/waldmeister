@@ -28,7 +28,8 @@
   "klonwerk": "Klonwerk",
   "taktwerk": "Taktwerk",
   "avalanche": "Avalanche",
-  "ion-breakout": "ION BREAKOUT"
+  "ion-breakout": "ION BREAKOUT",
+  "tempel-des-kristalls": "Tempel des Kristalls"
  },
  "eintraege": [
   {
@@ -2063,6 +2064,14 @@
    "art": "besser",
    "text": "V4: freie Daumensteuerung, stärker herauszoomende Wachstumskamera, 4.800 m, 42–64 m breiter Korridor, Schnee-Rampen mit Sprüngen und erweiterte Stadt mit Straßennetz, Hochhäusern und neuen Sammelobjekten.",
    "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-02",
+   "zeit": "21:53",
+   "spiel": "tempel-des-kristalls",
+   "art": "neu",
+   "text": "Neues Rätsel-Abenteuer: 9 Räume mit Blockschieben, Eis, Wasser, bröckelndem Boden, Farbbarrieren und Schalterfolgen, mit Joystick, Wischen und Rückgängig-Knopf.",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
 }
