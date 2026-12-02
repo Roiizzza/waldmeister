@@ -29,7 +29,8 @@
   "taktwerk": "Taktwerk",
   "avalanche": "Avalanche",
   "ion-breakout": "ION BREAKOUT",
-  "tempel-des-kristalls": "Tempel des Kristalls"
+  "tempel-des-kristalls": "Tempel des Kristalls",
+  "schrottkran": "Schrottkran"
  },
  "eintraege": [
   {
@@ -2072,6 +2073,14 @@
    "art": "neu",
    "text": "Neues Rätsel-Abenteuer: 9 Räume mit Blockschieben, Eis, Wasser, bröckelndem Boden, Farbbarrieren und Schalterfolgen, mit Joystick, Wischen und Rückgängig-Knopf.",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-02",
+   "zeit": "21:48",
+   "spiel": "schrottkran",
+   "art": "neu",
+   "text": "Fünf Bergungsaufträge mit Magnetkran, Felgen-Sortierpuzzle und eigener Werkstatt.",
+   "von": "Codex"
   }
  ]
 }
