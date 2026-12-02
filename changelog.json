@@ -2049,6 +2049,13 @@
    "art": "besser",
    "text": "Unterbrechende Modul-Auswahl entfernt: Zufallsmodule werden während des Flugs automatisch aktiviert, ohne Pause oder Eingabeverlust. Fluchttore und permanente Upgrades bleiben erhalten.",
    "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-02",
+   "spiel": "ion-breakout",
+   "art": "besser",
+   "text": "Fluchttor-Auswahl entfernt: automatische Kontrollpunkte alle 300 m sichern Fracht und Chips, erhöhen den Multiplikator und unterbrechen weder Flug noch Eingabe.",
+   "von": "ChatGPT"
   }
  ]
 }
