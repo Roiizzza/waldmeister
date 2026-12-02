@@ -2042,6 +2042,13 @@
    "art": "besser",
    "text": "Core Heist 2.0: Fluchttore mit Beutemultiplikator, 10 zufällige Module, Reaktorkerne, Wächter-Bosskämpfe und 12 weitere permanente Basis-Upgrades. Bestehende Spielstände bleiben erhalten.",
    "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-02",
+   "spiel": "ion-breakout",
+   "art": "besser",
+   "text": "Unterbrechende Modul-Auswahl entfernt: Zufallsmodule werden während des Flugs automatisch aktiviert, ohne Pause oder Eingabeverlust. Fluchttore und permanente Upgrades bleiben erhalten.",
+   "von": "ChatGPT"
   }
  ]
 }
