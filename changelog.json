@@ -30,7 +30,8 @@
   "avalanche": "Avalanche",
   "ion-breakout": "ION BREAKOUT",
   "tempel-des-kristalls": "Tempel des Kristalls",
-  "schrottkran": "Schrottkran"
+  "schrottkran": "Schrottkran",
+  "vollgas": "Vollgas"
  },
  "eintraege": [
   {
@@ -2080,6 +2081,14 @@
    "spiel": "schrottkran",
    "art": "neu",
    "text": "Fünf Bergungsaufträge mit Magnetkran, Felgen-Sortierpuzzle und eigener Werkstatt.",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-12-02",
+   "zeit": "22:10",
+   "spiel": "vollgas",
+   "art": "neu",
+   "text": "Motorrad-Weitsprung mit ausbaubarer Rampe und vier Flugmodulen.",
    "von": "Codex"
   }
  ]
