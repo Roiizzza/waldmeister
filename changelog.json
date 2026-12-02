@@ -26,7 +26,8 @@
   "cannabis-gewaechshaus": "Cannabis-Gewächshaus",
   "hanf-imperium": "Hanf-Imperium",
   "klonwerk": "Klonwerk",
-  "taktwerk": "Taktwerk"
+  "taktwerk": "Taktwerk",
+  "avalanche": "Avalanche"
  },
  "eintraege": [
   {
@@ -2005,6 +2006,13 @@
    "art": "neu",
    "text": "Level 2: Wiederbegrünung mit Übergangsmission, Wassersystem, Landwirtschaft, Bäumen, Tag-Nacht-Zyklus, Werkstatt-Umbau, Automatisierung und Admin-Tools ergänzt",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-12-02",
+   "spiel": "avalanche",
+   "art": "neu",
+   "text": "3D-One-Tap-Spiel mit Schneeball-Wachstum, drei Streckenabschnitten, Hindernissen, Münzen, permanenten Upgrades und lokalem Rekord.",
+   "von": "ChatGPT"
   }
  ]
 }
