@@ -30,8 +30,7 @@
   "avalanche": "Avalanche",
   "ion-breakout": "ION BREAKOUT",
   "tempel-des-kristalls": "Tempel des Kristalls",
-  "schrottkran": "Schrottkran",
-  "vollgas": "Vollgas"
+  "schrottkran": "Schrottkran"
  },
  "eintraege": [
   {
@@ -2085,24 +2084,18 @@
   },
   {
    "datum": "2026-12-02",
-   "zeit": "22:10",
-   "spiel": "vollgas",
-   "art": "neu",
-   "text": "Motorrad-Weitsprung mit ausbaubarer Rampe und vier Flugmodulen.",
-   "von": "Codex"
-  },
-  {
-   "datum": "2026-12-02",
-   "spiel": "vollgas",
-   "art": "update",
-   "text": "Hof-Parcours mit befahrbarem Scheunendach, Folgeabsprüngen, zwei Rekorden und drei Werkstattaufträgen.",
+   "zeit": "22:51",
+   "spiel": "tempel-des-kristalls",
+   "art": "besser",
+   "text": "Auf 12 geprüfte Räume erweitert, Barrieren-Labyrinth glitchfrei neu gebaut, Softlocks behoben, Tempel-Grafik mit Licht/Partikeln/Sound, Auto-Save, Live-Minikarte, gestufte Tipps, Smart-Aktion, Statistiken sowie adaptives Desktop- und Mobil-Layout ergänzt.",
    "von": "Codex"
   },
   {
    "datum": "2026-12-03",
-   "spiel": "vollgas",
-   "art": "update",
-   "text": "Motocross-Hof mit Güterwagen und Magnetkran, Landefederung, Trainingsstarts, Geistern, Setup-Speichern, 15 Medaillen und Serienmoped-Challenge.",
+   "zeit": "00:43",
+   "spiel": "tempel-des-kristalls",
+   "art": "besser",
+   "text": "Lichtspiegel, Runen-Teleporter, 3-Phasen-Kristallwächter-Bosskampf, Sterne-Wertung, 5 geheime Relikte mit Kammer des Lichts, Tages-Rätsel-Modus, Minikarten-Schnellreise, Zelda-Raumgleiten, Fackellicht und prozedurale Zonen-Musik ergänzt",
    "von": "Codex"
   }
  ]
