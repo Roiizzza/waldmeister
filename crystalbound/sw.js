@@ -1,5 +1,5 @@
-const CACHE = 'crystalbound-release-v1';
-const ASSETS = ['./','./index.html','./style.css','./logic.js','./rewind.js','./rooms.js','./daily.js','./audio.js','./fx.js','./main.js','./cover.svg','./icon.svg','./manifest.webmanifest','./echo.html','./echo.css','./echo-engine.js','./echo-levels.js','./echo.js'];
+const CACHE = 'crystalbound-release-v2';
+const ASSETS = ['./','./index.html','./style.css','./logic.js','./rewind.js','./rooms.js','./daily.js','./audio.js','./diorama.js','./temple-view.webp','./ashlar.webp','./main.js','./cover.svg','./icon.svg','./manifest.webmanifest','./echo.html','./echo.css','./echo-engine.js','./echo-levels.js','./echo.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('crystalbound-release-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch', e => {

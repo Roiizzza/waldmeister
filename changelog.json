@@ -2122,6 +2122,14 @@
    "art": "neu",
    "text": "Eigenständiges Rätsel-Abenteuer mit 100 Kampagnenkammern, zehn neuen Echokammern und getrenntem Spielstand.",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-12-03",
+   "zeit": "07:24",
+   "spiel": "crystalbound",
+   "art": "besser",
+   "text": "Diorama-Grafik mit schräger Kamera, modellierten Kristallen und Steinblöcken, Fackellicht sowie neuem Portal-Startbild und HUD.",
+   "von": "Codex"
   }
  ]
 }

@@ -21,7 +21,7 @@
   function draw(){
     const frag=document.createDocumentFragment(), at=map.tiles[state.p];
     for(let i=0;i<map.tiles.length;i++){
-      const c=map.tiles[i], node=document.createElement('span');node.dataset.tile=i;node.className='tile';const rune=c.toLowerCase();
+      const c=map.tiles[i], node=document.createElement('span');node.dataset.tile=i;node.className='tile';node.style.setProperty('--tx',i%4);node.style.setProperty('--ty',Math.floor(i/map.w)%4);const rune=c.toLowerCase();
       if(c==='#')node.classList.add('wall');
       if(c==='P'){node.classList.add('portal');node.textContent='◎';}
       if(c==='X'){node.classList.add('exit');node.textContent='♜';}

@@ -38,3 +38,16 @@ footer{color:#b0c6c2;font-size:12px;max-width:61ch;margin:12px auto 0;text-align
 dialog{background:#162b33;color:var(--ink);border:1px solid var(--edge);border-radius:14px;padding:20px;max-width:calc(100vw - 24px)}
 dialog::backdrop{background:#030b15b5}
 dialog form{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Match the campaign's lapis-and-brass frames; keep every grid cell readable. */
+body{background:linear-gradient(180deg,#07152572,#081221ef 68%),url('temple-view.webp') center top/cover fixed}
+.brand{padding-inline:7px;border-color:#c3a87c9b;background:#0b1c2bc9}
+.game{background:linear-gradient(155deg,#102439f2,#0a192af5);border-color:#a68b66;box-shadow:0 16px 70px #0009,inset 0 0 36px #69c4f110}
+#board{border-color:#c6a674;box-shadow:0 6px 22px #000a,0 0 0 4px #0e202e}
+.tile{background:linear-gradient(145deg,#4a657179,#123246d9),url('ashlar.webp') calc(var(--tx,0) * 25%) calc(var(--ty,0) * 25%)/400% 400%;border-color:#152631}
+.tile:nth-child(odd){filter:brightness(.91)}
+.tile.wall{background:linear-gradient(164deg,#81939883 0 48%,#315565a2 49% 53%,#051626c8 55%),url('ashlar.webp') center/390% 390%;border-color:#13242c;box-shadow:inset 0 1px #bcd4d491,0 2px 3px #030c15}
+.tile.box::after{background:linear-gradient(145deg,#b3a582 0 31%,#6a5a43 35%,#9c7858 61%);border:1px solid #ffd92699;box-shadow:inset 0 0 0 2px #503f34a4,0 3px 4px #03101b}
+.tile.player::after{background:linear-gradient(#dd6772 0 39%,#8c3049 40% 66%,#d1a26d 67% 77%,#502b35 78%);border-color:#FFE2A6;box-shadow:0 2px 4px #000,0 0 6px #ffc0846c}
+select,button{background:linear-gradient(#27455e,#162940);border-color:#9c845e;color:#ffe8b7}
+.primary{color:#fff3dc;background:linear-gradient(145deg,#366f7f,#1e415b);border-color:#9ff4f8;box-shadow:inset 0 0 10px #6edcf940}

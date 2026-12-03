@@ -17,7 +17,7 @@
 <div id="app">
   <!-- Kompakte Mobile Top Bar (kein unteres HUD, kein Steuerungsknüppel!) -->
   <header id="m-top">
-    <div class="cb-brand"><img src="icon.svg" alt=""> <span>CRYSTALBOUND</span><span class="cb-brand-edition">THE FORGOTTEN TEMPLE</span></div>
+    <div class="cb-brand"><img src="icon.svg" alt=""> <span>CRYSTALBOUND</span><span id="m-progress" class="cb-brand-edition" aria-label="Sterne, Relikte und Züge"></span></div>
     <div id="m-hud">
       <div class="hud-group">
         <span id="m-hearts" aria-label="Leben"></span>
@@ -43,7 +43,11 @@
   <!-- Hauptbereich: Mobil Vollbild-Spielfeld / Desktop 2-Spalten -->
   <div id="main-grid">
     <div id="stage">
-      <canvas id="cv"></canvas>
+      <canvas id="cv" aria-label="Tempel-Spielfeld"></canvas>
+      <div id="scene-hud" aria-label="Fortschritt">
+        <div class="scene-name"><img src="icon.svg" alt=""><div><small id="s-chapter"></small><strong id="s-room"></strong></div></div>
+        <div class="scene-stats"><span id="s-stars" title="Sterne"></span><span id="s-relics" title="Relikte"></span><span><b id="s-steps"></b><small>Züge</small></span></div>
+      </div>
       <div id="boss-bar">
         <div class="boss-head">
           <span id="boss-name">💎 Kristallwächter</span>
@@ -147,7 +151,7 @@
 <!-- Start / Title Overlay -->
 <div class="ov on" id="intro">
   <div class="modal">
-    <img src="cover.svg" class="cb-intro-art" alt="">
+    <div class="cb-intro-seal" aria-hidden="true">◆</div>
     <div class="cb-eyebrow">DVGN WORKS · PUZZLE ADVENTURE</div>
     <h2 class="cb-title">Crystalbound</h2>
     <div class="cb-subtitle">THE FORGOTTEN TEMPLE</div>
@@ -288,7 +292,7 @@
 <!-- 10-Kapitel / 100-Level Auswahlkarte -->
 <div class="ov" id="map-ov">
   <div class="modal map-modal">
-    <h2>🗺️ 10 Kapitel · 100 Level</h2>
+    <h2>Karte des Tempels</h2>
     <p id="map-ov-sub" style="text-align:center;font-size:12.5px;color:#98a4cc;"></p>
     <div class="chap-tabs" id="m-chap-tabs"></div>
     <div class="chap-banner" id="m-chap-banner"></div>
@@ -331,7 +335,7 @@
 <script src="rooms.js"></script>
 <script src="daily.js"></script>
 <script src="audio.js"></script>
-<script src="fx.js"></script>
+<script src="diorama.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
