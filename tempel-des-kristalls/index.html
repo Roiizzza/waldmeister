@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#080b16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>Tempel des Kristalls</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -45,6 +51,12 @@
         <div class="boss-track"><div id="boss-fill"></div></div>
       </div>
       <div id="banner"></div>
+      <div id="chap-splash" aria-hidden="true">
+        <div class="cs-icon" id="cs-icon">❄️</div>
+        <div class="cs-sub" id="cs-sub">KAPITEL 1</div>
+        <div class="cs-title" id="cs-title">Vorhalle & Eis</div>
+        <div class="cs-tag" id="cs-tag">Grundlagen & Rutsch-Rätsel</div>
+      </div>
       <div id="toast"></div>
     </div>
 
@@ -97,6 +109,7 @@
           <div style="display:flex;gap:5px;">
             <button class="icon-btn" id="d-music-btn" title="Tempelmusik umschalten (K)" aria-label="Musik">🎵</button>
             <button class="icon-btn" id="d-mute-btn" title="Soundeffekte umschalten (M)" aria-label="Effekte">🔊</button>
+            <button class="icon-btn" id="d-settings-btn" title="Optionen, Barrierefreiheit & Spielstand-Code" aria-label="Optionen">⚙️</button>
           </div>
         </div>
         <div class="btn-row">
@@ -201,10 +214,50 @@
       <button class="btn" id="m-stats-btn">🏆 Statistik</button>
     </div>
     <button class="btn gold" id="m-daily-btn" style="min-height:42px;">📅 Tages-Rätsel spielen</button>
+    <button class="btn" id="m-settings-btn" style="min-height:40px;">⚙️ Optionen & Spielstand-Transfer</button>
     <div class="btn-row">
       <button class="btn ghost" id="m-new-btn">Neues Spiel</button>
       <button class="btn pri" id="menu-close">Weiter spielen</button>
     </div>
+  </div>
+</div>
+
+<!-- Einstellungen, Barrierefreiheit & Spielstand-Transfer Overlay -->
+<div class="ov" id="settings-ov">
+  <div class="modal">
+    <h2>⚙️ Optionen & Transfer</h2>
+
+    <div class="opt-section">
+      <span class="card-title">Daumen-Wisch-Empfindlichkeit</span>
+      <div class="seg-group" role="group" aria-label="Wisch-Empfindlichkeit">
+        <button class="seg-btn" id="sens-fine" data-sens="fine">Fein</button>
+        <button class="seg-btn" id="sens-medium" data-sens="medium">Mittel</button>
+        <button class="seg-btn" id="sens-wide" data-sens="wide">Weit</button>
+      </div>
+    </div>
+
+    <div class="opt-section">
+      <span class="card-title">Barrierefreiheit & Effekte</span>
+      <div class="btn-row">
+        <button class="btn" id="opt-colorblind">👁️ Farbenblind-Symbole: Aus</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="opt-reduced-motion">✨ Reduzierte Effekte: Aus</button>
+      </div>
+    </div>
+
+    <div class="opt-section transfer-box">
+      <span class="card-title">Spielstand-Transfer (Handy ↔ PC)</span>
+      <p style="font-size:12px;color:#98a4cc;">Erzeuge einen Code zum Sichern oder füge einen gespeicherten Code hier ein.</p>
+      <textarea id="transfer-code" rows="3" placeholder="TDK4-... Code hier einfügen oder oben erzeugen" spellcheck="false" autocomplete="off"></textarea>
+      <div class="btn-row">
+        <button class="btn gold" id="btn-export-save">📋 Code kopieren</button>
+        <button class="btn pri" id="btn-import-save">📥 Code laden</button>
+      </div>
+      <div class="transfer-status" id="transfer-status"></div>
+    </div>
+
+    <button class="btn" id="settings-close">Schließen</button>
   </div>
 </div>
 
@@ -269,6 +322,7 @@
 <script src="rooms.js"></script>
 <script src="daily.js"></script>
 <script src="audio.js"></script>
+<script src="fx.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

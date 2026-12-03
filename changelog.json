@@ -2105,6 +2105,14 @@
    "art": "besser",
    "text": "Mobile Vollbild-Optimierung ohne Steuerungsknüppel und ohne unteres HUD, Ausbau auf 100 lösbarkeitsgeprüfte Level in 10 Themen-Kapiteln mit 10 Bosskämpfen, Einbahn-Pfeilfeldern, Bomben und sprengbaren Riss-Wänden",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-12-03",
+   "zeit": "02:00",
+   "spiel": "tempel-des-kristalls",
+   "art": "besser",
+   "text": "Visuelles und technisches Update: 2.5D-Schatten & Offscreen-Kachel-Caching, Retina-HiDPI, Kapitel-Wetter-Effekte, 10 individuelle Boss-Silhouetten, Ziel-Indikator mit Kontext-Symbol, Hitstop & Druckwellen, Input-Buffering, einstellbare Wisch-Empfindlichkeit, Farbenblind-Modus, Spielstand-Transfer-Code und Offline-PWA",
+   "von": "Codex"
   }
  ]
 }

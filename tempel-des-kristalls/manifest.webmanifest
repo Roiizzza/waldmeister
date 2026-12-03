@@ -1,0 +1,20 @@
+{
+  "name": "Tempel des Kristalls",
+  "short_name": "Kristalltempel",
+  "description": "100 lösbarkeitsgeprüfte Rätsel-Level in 10 Themen-Kapiteln mit Bosskämpfen, Lichtspiegeln, Portalen und Tages-Rätsel.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#080b16",
+  "theme_color": "#080b16",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

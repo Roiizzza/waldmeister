@@ -820,3 +820,113 @@ kbd {
   font-weight: 700;
   font-size: 13px;
 }
+
+/* ---------- Kapitel-Einblendung (nicht blockierend) ---------- */
+#chap-splash {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%) scale(0.92);
+  min-width: min(86%, 300px);
+  padding: 14px 20px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 0%, rgba(36, 52, 108, 0.94), rgba(10, 14, 30, 0.94));
+  border: 1.5px solid rgba(103, 232, 249, 0.55);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 28px rgba(103, 232, 249, 0.2);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  z-index: 6;
+}
+#chap-splash.on {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+#chap-splash .cs-icon { font-size: 30px; line-height: 1.1; margin-bottom: 3px; }
+#chap-splash .cs-sub {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--cyan);
+}
+#chap-splash .cs-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff7dc;
+  margin-top: 2px;
+}
+#chap-splash .cs-tag {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* ---------- Optionen & Spielstand-Transfer ---------- */
+.opt-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: rgba(12, 16, 34, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 11px;
+}
+
+.seg-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.seg-btn {
+  min-height: 36px;
+  border-radius: 9px;
+  background: #141b38;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 12.5px;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.seg-btn:hover { border-color: var(--border-hi); color: var(--fg); }
+.seg-btn.active {
+  background: linear-gradient(135deg, #253878, #1c2c61);
+  border-color: var(--cyan);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(103, 232, 249, 0.25);
+}
+
+.btn.toggled {
+  background: #173430;
+  border-color: var(--green);
+  color: #d1fae5;
+}
+
+#transfer-code {
+  width: 100%;
+  background: #090d1e;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: #cfe4ff;
+  font: 11.5px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 8px 9px;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: auto;
+}
+#transfer-code:focus {
+  outline: none;
+  border-color: var(--cyan);
+}
+
+.transfer-status {
+  font-size: 12px;
+  min-height: 16px;
+  color: var(--cyan);
+  text-align: center;
+}
+.transfer-status.err { color: var(--red); }
+.transfer-status.ok { color: var(--green); }
+
