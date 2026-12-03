@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101820"><title>Crystalbound · Die Echokammern</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="echo.css"></head>
+<body><main>
+<header class="brand"><a href="./" aria-label="Zurück zu Crystalbound">‹ Kampagne</a><span><img src="icon.svg" alt=""> CRYSTALBOUND</span></header>
+<section class="game" aria-label="Echokammern">
+ <div class="top"><div><p class="eyebrow">DIE ECHOKAMMERN</p><h1 id="name"></h1></div>
+ <label for="rooms"><span>Kammer</span><select id="rooms"></select></label></div>
+ <div class="huds"><span id="moves"></span><span id="gems"></span><span id="echo-hud"></span></div>
+ <div id="board" aria-label="Spielfeld" tabindex="0"></div>
+ <div id="note" role="status" aria-live="polite"></div>
+ <div class="controls"><div class="pad" aria-label="Richtung">
+ <button data-dir="up" aria-label="Hoch">↑</button><button data-dir="left" aria-label="Links">←</button><button data-dir="down" aria-label="Runter">↓</button><button data-dir="right" aria-label="Rechts">→</button></div>
+ <div class="actions"><button id="echo" class="primary">Echo setzen · E</button><button id="undo">Rückgängig</button><button id="reset">Neustart</button><button id="hint">Tipp</button></div></div>
+ <footer>Wischen, antippen oder mit WASD spielen. Ein Echo bleibt auf einer Buchstabenplatte und öffnet das passende Tor. Steine halten weitere Platten.</footer>
+</section>
+<dialog id="victory"><p class="eyebrow">SIEGEL GEBROCHEN</p><h2 id="victory-title"></h2><p id="result"></p><form method="dialog"><button class="primary" id="next" value="next">Nächste Kammer</button><button value="close">Karte ansehen</button></form></dialog>
+</main><script src="echo-engine.js"></script><script src="echo-levels.js"></script><script src="echo.js"></script></body></html>

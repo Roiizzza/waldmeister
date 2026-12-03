@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#101520">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Crystalbound: The Forgotten Temple</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <!-- Kompakte Mobile Top Bar (kein unteres HUD, kein Steuerungsknüppel!) -->
+  <header id="m-top">
+    <div class="cb-brand"><img src="icon.svg" alt=""> <span>CRYSTALBOUND</span><span class="cb-brand-edition">THE FORGOTTEN TEMPLE</span></div>
+    <div id="m-hud">
+      <div class="hud-group">
+        <span id="m-hearts" aria-label="Leben"></span>
+        <button id="m-lvl-chip" class="lvl-chip" aria-label="Level wählen" title="Kapitel & Level wählen">
+          <span id="m-room">L1 · Vorhalle</span>
+        </button>
+      </div>
+      <div class="hud-group">
+        <span id="m-inv"></span>
+        <button class="icon-btn" id="m-undo-btn" aria-label="Rückgängig" title="Rückgängig">↶</button>
+        <button class="icon-btn" id="m-reset-btn" aria-label="Level zurücksetzen" title="Reset">↺</button>
+        <button class="icon-btn" id="m-map-btn" aria-label="Kapitel & 100 Level" title="Levelkarte">🗺️</button>
+        <button class="icon-btn" id="m-hint-btn" aria-label="Tipp anzeigen" title="Tipp">💡</button>
+        <button class="icon-btn" id="m-menu-btn" aria-label="Menü & Einstellungen" title="Menü">☰</button>
+      </div>
+    </div>
+    <div id="m-obj-bar">
+      <div id="m-obj"></div>
+      <button class="btn ghost" id="m-exit-daily" style="display:none;flex:0 0 auto;min-height:24px;padding:2px 8px;font-size:11px;">Kampagne</button>
+    </div>
+  </header>
+
+  <!-- Hauptbereich: Mobil Vollbild-Spielfeld / Desktop 2-Spalten -->
+  <div id="main-grid">
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="boss-bar">
+        <div class="boss-head">
+          <span id="boss-name">💎 Kristallwächter</span>
+          <span id="boss-status">Schild aktiv</span>
+        </div>
+        <div class="boss-track"><div id="boss-fill"></div></div>
+      </div>
+      <div id="banner"></div>
+      <div id="chap-splash" aria-hidden="true">
+        <div class="cs-icon" id="cs-icon">❄️</div>
+        <div class="cs-sub" id="cs-sub">KAPITEL 1</div>
+        <div class="cs-title" id="cs-title">Vorhalle & Eis</div>
+        <div class="cs-tag" id="cs-tag">Grundlagen & Rutsch-Rätsel</div>
+      </div>
+      <div id="toast"></div>
+    </div>
+
+    <!-- Desktop Companion Sidebar -->
+    <aside id="sidebar" aria-label="Tempel-Übersicht">
+      <div class="cb-brand"><img src="icon.svg" alt=""> <span>CRYSTALBOUND</span></div>
+      <div class="card">
+        <div class="room-heading">
+          <span id="d-room-name">Vorhalle</span>
+          <span class="room-num" id="d-room-num">Level 1 / 100</span>
+        </div>
+        <div class="chapter-sub" id="d-chapter-sub">❄️ Kap. 1 · Vorhalle & Eis</div>
+        <div class="stat-row">
+          <span id="d-hearts"></span>
+          <span id="d-inv"></span>
+        </div>
+        <div class="stat-row">
+          <span class="pill cyan" id="d-time">⏱ 0:00</span>
+          <span class="pill" id="d-room-steps">Züge: 0</span>
+          <span class="pill gold" id="d-stars">★ 0/300</span>
+        </div>
+        <div class="stat-row" id="d-collect-row">
+          <span class="pill cyan" id="d-relics">🏺 0/10</span>
+          <span class="pill" id="d-cleared-pill">✓ 0/100</span>
+          <span class="pill" id="d-streak">🔥 0</span>
+        </div>
+      </div>
+
+      <div class="card" id="d-map-card">
+        <div class="card-head">
+          <span class="card-title">Kapitel & 100 Level</span>
+          <button class="btn ghost" id="d-map-expand" style="flex:0 0 auto;min-height:24px;padding:2px 8px;font-size:11px;">Vollansicht</button>
+        </div>
+        <div class="chap-tabs" id="d-chap-tabs"></div>
+        <div class="chap-banner" id="d-chap-banner"></div>
+        <div class="lvl-grid" id="d-lvl-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Aufgabe & Tipps</span>
+          <button class="btn ghost" id="d-hint-btn" style="flex:0 0 auto;min-height:26px;padding:3px 9px;font-size:12px;">💡 Tipp (0/3)</button>
+        </div>
+        <div id="d-obj"></div>
+        <div class="hint-list" id="d-hints"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Aktionen & Modi</span>
+          <div style="display:flex;gap:5px;">
+            <button class="icon-btn" id="d-music-btn" title="Tempelmusik umschalten (K)" aria-label="Musik">🎵</button>
+            <button class="icon-btn" id="d-mute-btn" title="Soundeffekte umschalten (M)" aria-label="Effekte">🔊</button>
+            <button class="icon-btn" id="d-settings-btn" title="Optionen, Barrierefreiheit & Spielstand-Code" aria-label="Optionen">⚙️</button>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="d-undo-btn" title="Letzten Zug rückgängig (Z)">↶ Zurück</button>
+          <button class="btn" id="d-reset-btn" title="Level zurücksetzen (R)">↺ Reset</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="d-jour-btn" title="Steintafel-Notizen (N)">📜 Notizen <span id="d-jour-cnt"></span></button>
+          <button class="btn" id="d-stats-btn" title="Kapitel-Statistiken">🏆 Statistik</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn gold" id="d-daily-btn" title="Heutiges Tages-Rätsel spielen">📅 Tages-Rätsel</button>
+          <button class="btn ghost" id="d-restart-btn" title="Neues Abenteuer starten">Neues Spiel</button>
+        </div>
+      </div>
+
+      <a class="btn cb-echo" href="echo.html">Echokammern öffnen</a>
+      <div class="card">
+        <span class="card-title">Steuerung</span>
+        <div class="kbd-grid">
+          <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Gehen</span>
+          <span><kbd>Leertaste</kbd> / <kbd>E</kbd> Aktion</span>
+          <span><kbd>Z</kbd> Rückgängig</span>
+          <span><kbd>R</kbd> Reset</span>
+          <span><kbd>H</kbd> Tipp</span>
+          <span><kbd>M</kbd> SFX · <kbd>K</kbd> Musik</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Start / Title Overlay -->
+<div class="ov on" id="intro">
+  <div class="modal">
+    <img src="cover.svg" class="cb-intro-art" alt="">
+    <div class="cb-eyebrow">DVGN WORKS · PUZZLE ADVENTURE</div>
+    <h2 class="cb-title">Crystalbound</h2>
+    <div class="cb-subtitle">THE FORGOTTEN TEMPLE</div>
+    <p class="cb-pitch">Unter den Ruinen erwacht etwas. Meistere <b>100 Kammern</b>, bündle das Licht und sammle zehn verlorene Relikte.</p>
+    <div class="cb-keyline"><span>Daumen: wischen · tippen</span><span>PC: WASD · Leertaste</span></div>
+    <div class="save-box" id="save-box" style="display:none;"></div>
+    <div class="daily-chip" id="intro-daily-info"></div>
+    <button class="btn gold" id="resume-btn" style="display:none;min-height:44px;font-size:15.5px;">▶ Weiterspielen</button>
+    <button class="btn pri" id="go" style="min-height:44px;font-size:15.5px;">Neues Abenteuer starten</button>
+    <a class="btn cb-echo" href="echo.html">Echokammern · neue Rätsel</a>
+    <button class="btn" id="intro-daily-btn" style="min-height:42px;font-size:14.5px;">📅 Heutiges Tages-Rätsel</button>
+    <div class="cb-links"><button id="intro-import" type="button">Spielstand importieren</button><a href="../">Zur Spielwiese</a></div>
+  </div>
+</div>
+
+<!-- Level-Clear Overlay (Level 1..99) -->
+<div class="ov" id="lvl-clear">
+  <div class="modal">
+    <div class="hero-emblem" id="lc-icon">💎</div>
+    <h2 id="lc-title">Level gemeistert!</h2>
+    <div class="star-big" id="lc-stars">★★★</div>
+    <div class="record-banner" id="lc-meta"></div>
+    <p id="lc-sub" style="text-align:center;"></p>
+    <button class="btn gold" id="lc-next-btn" style="min-height:46px;font-size:16px;">▶ Nächstes Level</button>
+    <div class="btn-row">
+      <button class="btn" id="lc-replay-btn">↺ Nochmal</button>
+      <button class="btn" id="lc-map-btn">🗺️ Levelkarte</button>
+    </div>
+  </div>
+</div>
+
+<!-- Grand Victory Overlay (Level 100!) -->
+<div class="ov" id="win">
+  <div class="modal">
+    <div class="hero-emblem">👑</div>
+    <h2>Alle 100 Level gemeistert!</h2>
+    <div class="record-banner" id="win-record"></div>
+    <p id="win-txt"></p>
+    <div class="btn-row">
+      <button class="btn gold" id="win-map-btn">🗺️ Levelkarte</button>
+      <button class="btn pri" id="again">Neues Abenteuer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Daily Victory Overlay -->
+<div class="ov" id="daily-win">
+  <div class="modal">
+    <div class="hero-emblem">📅</div>
+    <h2>Tages-Rätsel gemeistert!</h2>
+    <div class="record-banner" id="daily-win-banner"></div>
+    <p id="daily-win-txt"></p>
+    <div class="btn-row">
+      <button class="btn pri" id="daily-back-btn">Zurück zur Kampagne</button>
+      <button class="btn" id="daily-replay-btn">Nochmal versuchen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile Menü Overlay -->
+<div class="ov" id="menu-ov">
+  <div class="modal">
+    <h2>☰ Tempel-Menü</h2>
+    <div class="record-banner" id="menu-progress"></div>
+    <div class="btn-row">
+      <button class="btn" id="m-music-btn">🎵 Musik: An</button>
+      <button class="btn" id="m-mute-btn">🔊 Effekte: An</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="m-jour-btn">📜 Notizen</button>
+      <button class="btn" id="m-stats-btn">🏆 Statistik</button>
+    </div>
+    <a class="btn cb-echo" href="echo.html">Echokammern öffnen</a>
+    <button class="btn gold" id="m-daily-btn" style="min-height:42px;">📅 Tages-Rätsel spielen</button>
+    <button class="btn" id="m-settings-btn" style="min-height:40px;">⚙️ Optionen & Spielstand-Transfer</button>
+    <div class="btn-row">
+      <button class="btn ghost" id="m-new-btn">Neues Spiel</button>
+      <button class="btn pri" id="menu-close">Weiter spielen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Einstellungen, Barrierefreiheit & Spielstand-Transfer Overlay -->
+<div class="ov" id="settings-ov">
+  <div class="modal">
+    <h2>⚙️ Optionen & Transfer</h2>
+
+    <div class="opt-section">
+      <span class="card-title">Daumen-Wisch-Empfindlichkeit</span>
+      <div class="seg-group" role="group" aria-label="Wisch-Empfindlichkeit">
+        <button class="seg-btn" id="sens-fine" data-sens="fine">Fein</button>
+        <button class="seg-btn" id="sens-medium" data-sens="medium">Mittel</button>
+        <button class="seg-btn" id="sens-wide" data-sens="wide">Weit</button>
+      </div>
+    </div>
+
+    <div class="opt-section">
+      <span class="card-title">Barrierefreiheit & Effekte</span>
+      <div class="btn-row">
+        <button class="btn" id="opt-colorblind">👁️ Farbenblind-Symbole: Aus</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="opt-reduced-motion">✨ Reduzierte Effekte: Aus</button>
+      </div>
+    </div>
+
+    <div class="opt-section transfer-box">
+      <span class="card-title">Spielstand-Transfer (Handy ↔ PC)</span>
+      <p style="font-size:12px;color:#98a4cc;">Erzeuge einen Code zum Sichern oder füge einen gespeicherten Code hier ein.</p>
+      <textarea id="transfer-code" rows="3" placeholder="CB01- oder TDK4-Spielstand-Code" spellcheck="false" autocomplete="off"></textarea>
+      <div class="btn-row">
+        <button class="btn gold" id="btn-export-save">📋 Code kopieren</button>
+        <button class="btn pri" id="btn-import-save">📥 Code laden</button>
+      </div>
+      <div class="transfer-status" id="transfer-status"></div>
+    </div>
+
+    <button class="btn" id="settings-close">Schließen</button>
+  </div>
+</div>
+
+<!-- Journal Overlay -->
+<div class="ov" id="jour">
+  <div class="modal">
+    <h2>📜 Steintafel-Notizen</h2>
+    <div id="jlist"></div>
+    <div class="card-title" style="margin-top:4px;">Elemente der Farbenhalle</div>
+    <div class="elem-key">
+      <div class="elem-chip"><span class="elem-dot" style="background:#4aa3ff"></span>1 · Blau = Himmel</div>
+      <div class="elem-chip"><span class="elem-dot" style="background:#ff5c5c"></span>2 · Rot = Feuer</div>
+      <div class="elem-chip"><span class="elem-dot" style="background:#4ade80"></span>3 · Grün = Gras</div>
+      <div class="elem-chip"><span class="elem-dot" style="background:#fbbf24"></span>4 · Gelb = Sonne</div>
+    </div>
+    <button class="btn" id="jclose">Schließen</button>
+  </div>
+</div>
+
+<!-- 10-Kapitel / 100-Level Auswahlkarte -->
+<div class="ov" id="map-ov">
+  <div class="modal map-modal">
+    <h2>🗺️ 10 Kapitel · 100 Level</h2>
+    <p id="map-ov-sub" style="text-align:center;font-size:12.5px;color:#98a4cc;"></p>
+    <div class="chap-tabs" id="m-chap-tabs"></div>
+    <div class="chap-banner" id="m-chap-banner"></div>
+    <div class="lvl-grid large" id="m-lvl-grid"></div>
+    <button class="btn" id="map-close">Schließen</button>
+  </div>
+</div>
+
+<!-- Mobile Hint Overlay -->
+<div class="ov" id="hint-ov">
+  <div class="modal">
+    <h2 id="hint-ov-title">💡 Tipps</h2>
+    <p id="hint-ov-obj" style="color:#ffe9ad;"></p>
+    <div class="hint-list" id="hint-ov-list"></div>
+    <div class="btn-row">
+      <button class="btn gold" id="hint-more-btn">Nächsten Tipp zeigen</button>
+      <button class="btn" id="hint-close">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Statistik Overlay -->
+<div class="ov" id="stats-ov">
+  <div class="modal">
+    <h2>🏆 Kapitel-Statistik</h2>
+    <div class="record-banner" id="stats-best"></div>
+    <div class="daily-chip" id="stats-daily-chip"></div>
+    <div style="max-height:260px;overflow-y:auto;">
+      <table class="stats-table" id="stats-table"></table>
+    </div>
+    <div class="btn-row">
+      <button class="btn gold" id="stats-daily-btn">📅 Tages-Rätsel</button>
+      <button class="btn" id="stats-close">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script src="rewind.js"></script>
+<script src="rooms.js"></script>
+<script src="daily.js"></script>
+<script src="audio.js"></script>
+<script src="fx.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

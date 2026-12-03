@@ -30,6 +30,7 @@
   "avalanche": "Avalanche",
   "ion-breakout": "ION BREAKOUT",
   "tempel-des-kristalls": "Tempel des Kristalls",
+  "crystalbound": "Crystalbound: The Forgotten Temple",
   "schrottkran": "Schrottkran"
  },
  "eintraege": [
@@ -2112,6 +2113,14 @@
    "spiel": "tempel-des-kristalls",
    "art": "besser",
    "text": "Visuelles und technisches Update: 2.5D-Schatten & Offscreen-Kachel-Caching, Retina-HiDPI, Kapitel-Wetter-Effekte, 10 individuelle Boss-Silhouetten, Ziel-Indikator mit Kontext-Symbol, Hitstop & Druckwellen, Input-Buffering, einstellbare Wisch-Empfindlichkeit, Farbenblind-Modus, Spielstand-Transfer-Code und Offline-PWA",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-12-03",
+   "zeit": "06:48",
+   "spiel": "crystalbound",
+   "art": "neu",
+   "text": "Eigenständiges Rätsel-Abenteuer mit 100 Kampagnenkammern, zehn neuen Echokammern und getrenntem Spielstand.",
    "von": "Codex"
   }
  ]
