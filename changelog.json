@@ -2097,6 +2097,14 @@
    "art": "besser",
    "text": "Lichtspiegel, Runen-Teleporter, 3-Phasen-Kristallwächter-Bosskampf, Sterne-Wertung, 5 geheime Relikte mit Kammer des Lichts, Tages-Rätsel-Modus, Minikarten-Schnellreise, Zelda-Raumgleiten, Fackellicht und prozedurale Zonen-Musik ergänzt",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-12-03",
+   "zeit": "01:36",
+   "spiel": "tempel-des-kristalls",
+   "art": "besser",
+   "text": "Mobile Vollbild-Optimierung ohne Steuerungsknüppel und ohne unteres HUD, Ausbau auf 100 lösbarkeitsgeprüfte Level in 10 Themen-Kapiteln mit 10 Bosskämpfen, Einbahn-Pfeilfeldern, Bomben und sprengbaren Riss-Wänden",
+   "von": "Codex"
   }
  ]
 }

@@ -1,11 +1,15 @@
-/* Reine Spiellogik v3 (ohne DOM), damit alle Rätsel, Boss-Phasen und Tages-Rätsel per Node verifiziert werden können. */
+/* Reine Spiellogik v4 (ohne DOM) — unterstützt 100 Level, 10 Spezial-Bosse,
+   Einbahn-Pfeilfelder (n/s/a/d), Bomben (M) & Riss-Wände (X), Lichtspiegel,
+   Runen-Teleporter (p/q/u), Barrieren, Eis, Wasserbrücken und Tages-Rätsel. */
 (function (G) {
   const W = 11, H = 15;
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const DIR_LIST = ['up', 'right', 'down', 'left'];
+  const OPP_DIR = { up: 'down', down: 'up', left: 'right', right: 'left' };
   const EMIT_DIR = { '^': 'up', v: 'down', '<': 'left', '>': 'right' };
-  const SOLID = '#F~Dmt1234o^v<>/\\*';   // nie begehbar (F=Wandfackel, ^v<>=Lichtsender, /\=Spiegel, *=Empfänger)
-  const NOBLOCK = 'xopqS';               // Blöcke dürfen nicht auf brüchigem Boden, Abgrund, Teleportern oder Portal landen
+  const ARROW_DIR = { n: 'up', s: 'down', a: 'left', d: 'right' };
+  const SOLID = '#FX~Dmt1234o^v<>/\\*'; // X=Riss-Wand (sprengbar mit Bombe)
+  const NOBLOCK = 'xopquS';             // Blöcke dürfen nicht auf brüchigem Boden, Loch oder Teleportern landen
 
   function parseRoom(def) {
     const tiles = [], blocks = [], items = [], enemies = [];
@@ -16,7 +20,7 @@
       [...row].forEach((ch, x) => {
         let t = ch;
         if (ch === 'B') { blocks.push({ x, y }); t = '.'; }
-        else if (ch === 'k' || ch === 'w' || ch === 'c' || ch === 'j' || ch === 'R') {
+        else if (ch === 'k' || ch === 'w' || ch === 'c' || ch === 'j' || ch === 'R' || ch === 'M') {
           items.push({ x, y, t: ch }); t = '.';
         }
         else if (ch === 'e') { enemies.push({ x, y, sx: x, sy: y, ax: 'x', d: 1, alive: true }); t = '.'; }
@@ -28,9 +32,11 @@
     const boss = def.boss ? createBossState(def.boss) : null;
     const room = {
       id: def.id,
+      num: def.num || 1,
+      chapter: def.chapter || 1,
       name: def.name,
-      rx: def.rx,
-      ry: def.ry,
+      rx: def.rx || 0,
+      ry: def.ry || 0,
       theme: def.theme || 'stone',
       bonus: !!def.bonus,
       def,
@@ -44,6 +50,7 @@
       open: false,
       cleared: false,
       visited: false,
+      relicCollected: false,
       steps: 0,
       timeMs: 0,
       stars: 0,
@@ -53,25 +60,29 @@
       text: def.text || '',
       hints: def.hints || [],
       par: def.par || null,
-      entry: def.spawn ? { x: def.spawn.x, y: def.spawn.y } : null
+      entry: def.spawn ? { x: def.spawn.x, y: def.spawn.y } : { x: 5, y: 13 }
     };
     recomputeBeams(room);
     return room;
   }
 
   function createBossState(cfg) {
+    const maxHp = cfg.maxHp || 3;
+    const pos0 = (cfg.positions && cfg.positions[0]) || { x: cfg.x || 5, y: cfg.y || 5 };
     return {
       active: true,
       defeated: false,
-      hp: 3,
-      maxHp: 3,
+      name: cfg.name || 'Kristallwächter',
+      color: cfg.color || '#67e8f9',
+      hp: maxHp,
+      maxHp,
       phase: 1,
-      x: cfg.x || 5,
-      y: cfg.y || 4,
+      x: pos0.x,
+      y: pos0.y,
       shield: true,
       stunTimer: 0,
       beamHold: 0,
-      attackTimer: 2.2,
+      attackTimer: cfg.startDelay || 2.1,
       attackPhase: 'idle', // 'idle' | 'warn' | 'strike'
       attackZones: [],
       patternIdx: 0
@@ -81,16 +92,22 @@
   function createWorld(defs, startId, sx, sy) {
     const rooms = {};
     defs.forEach(d => { rooms[d.id] = parseRoom(d); });
+    const startRoom = rooms[startId] || rooms[defs[0].id];
+    const startX = typeof sx === 'number' ? sx : startRoom.entry.x;
+    const startY = typeof sy === 'number' ? sy : startRoom.entry.y;
     const w = {
       rooms,
-      cur: startId,
-      px: sx,
-      py: sy,
+      orderIds: defs.map(d => d.id),
+      cur: startRoom.id,
+      px: startX,
+      py: startY,
       face: 'up',
       keys: 0,
-      sword: false,
+      bombs: startRoom.def.startBombs || 0,
+      sword: startRoom.def.startSword !== undefined ? !!startRoom.def.startSword : (startRoom.num > 1),
       hearts: 3,
       relics: 0,
+      maxUnlocked: 1,
       won: false,
       bonusCleared: false,
       journal: [],
@@ -99,8 +116,8 @@
       hintsUsed: 0,
       roomHints: {}
     };
-    rooms[startId].entry = { x: sx, y: sy };
-    rooms[startId].visited = true;
+    startRoom.entry = { x: startX, y: startY };
+    startRoom.visited = true;
     return w;
   }
 
@@ -120,19 +137,26 @@
     return r.boss && r.boss.active && !r.boss.defeated && r.boss.x === x && r.boss.y === y;
   }
 
-  function walkable(r, x, y) {
+  function canEnterArrow(t, moveDir) {
+    const ad = ARROW_DIR[t];
+    if (!ad || !moveDir) return true;
+    return OPP_DIR[ad] !== moveDir;
+  }
+
+  function walkable(r, x, y, moveDir) {
     if (!inB(x, y)) return false;
     const t = r.tiles[y][x];
     if (SOLID.includes(t)) return false;
     if (t === 'G' && !r.open) return false;
     if (isBarrierSolid(r, t)) return false;
+    if (moveDir && !canEnterArrow(t, moveDir)) return false;
     if (blockAt(r, x, y)) return false;
     if (bossOccupies(r, x, y)) return false;
     return true;
   }
 
-  function blockFree(r, x, y) {
-    if (!walkable(r, x, y)) return false;
+  function blockFree(r, x, y, moveDir) {
+    if (!walkable(r, x, y, moveDir)) return false;
     if (isEdge(x, y)) return false;
     const t = r.tiles[y][x];
     if (NOBLOCK.includes(t) || t === 't') return false;
@@ -142,8 +166,6 @@
 
   /* ---------- Lichtstrahl-Raycaster ---------- */
   function reflectDir(mirror, dir) {
-    // '/' : up<->right, down<->left
-    // '\' : up<->left, down<->right
     if (mirror === '/') {
       if (dir === 'up') return 'right';
       if (dir === 'right') return 'up';
@@ -198,7 +220,7 @@
             lit.add(nx + ',' + ny);
             break;
           }
-          if (t === '#' || t === 'F' || t === 'D' || t === 'm' || t === 't' || '1234^v<>'.includes(t)) break;
+          if (t === '#' || t === 'F' || t === 'X' || t === 'D' || t === 'm' || t === 't' || '1234^v<>'.includes(t)) break;
           if (t === 'G' && !r.open) break;
           if (isBarrierSolid(r, t)) break;
 
@@ -214,7 +236,11 @@
   }
 
   function countTotalStars(w) {
-    return Object.values(w.rooms).reduce((acc, r) => acc + (r.bonus ? 0 : (r.stars || 0)), 0);
+    return Object.values(w.rooms).reduce((acc, r) => acc + (r.stars || 0), 0);
+  }
+
+  function countCleared(w) {
+    return Object.values(w.rooms).reduce((acc, r) => acc + (r.cleared ? 1 : 0), 0);
   }
 
   function isBonusUnlocked(w) {
@@ -224,9 +250,9 @@
   function calcStars(r, hintsInRoom) {
     if (!r.cleared) return 0;
     const h = hintsInRoom || 0;
-    const par = r.par || 50;
+    const par = r.par || 45;
     if (h === 0 && r.steps <= par) return 3;
-    if (h <= 1 || r.steps <= Math.ceil(par * 1.35)) return 2;
+    if (h <= 1 || r.steps <= Math.ceil(par * 1.4)) return 2;
     return 1;
   }
 
@@ -235,11 +261,13 @@
     const h = (w.roomHints && w.roomHints[r.id]) || 0;
     const s = calcStars(r, h);
     if (s > (r.stars || 0)) r.stars = s;
+    const nextNum = (r.num || 1) + 1;
+    if (nextNum > (w.maxUnlocked || 1)) w.maxUnlocked = Math.min(w.orderIds.length, nextNum);
   }
 
   function checkRoomLocks(w, r, res) {
     recomputeBeams(r);
-    if (r.boss && !r.boss.defeated) return; // Boss-Raum öffnet Tor erst nach Boss-Sieg
+    if (r.boss && !r.boss.defeated) return;
     if (r.open) return;
 
     let plates = 0, platesOk = true;
@@ -254,7 +282,6 @@
     const hasCondition = plates > 0 || receivers > 0;
     if (hasCondition && platesOk && receiversOk) {
       r.open = true;
-      markRoomCleared(w, r);
       recomputeBeams(r);
       if (res) res.events.push('gate');
     }
@@ -265,7 +292,8 @@
     if (idx > -1) r.blocks.splice(idx, 1);
   }
 
-  function pushBlock(r, b, dx, dy, res) {
+  function pushBlock(r, b, dir, res) {
+    const [dx, dy] = DIRS[dir];
     const bx = b.x + dx, by = b.y + dy;
     if (!inB(bx, by)) return false;
     if (r.tiles[by][bx] === '~') {
@@ -275,24 +303,47 @@
       res.splashPos = { x: bx, y: by };
       return true;
     }
-    if (!blockFree(r, bx, by)) return false;
+    if (!blockFree(r, bx, by, dir)) return false;
     b.x = bx; b.y = by;
-    let slid = false;
-    while (r.tiles[b.y][b.x] === 'I') {
-      const ax = b.x + dx, ay = b.y + dy;
-      if (!inB(ax, ay)) break;
-      if (r.tiles[ay][ax] === '~') {
-        removeBlock(r, b);
-        r.tiles[ay][ax] = '=';
-        res.events.push('splash');
-        res.splashPos = { x: ax, y: ay };
-        return true;
+    let slid = false, usedArrow = false;
+    let curDir = dir;
+    let guard = 0;
+    while (guard++ < 30) {
+      const tile = r.tiles[b.y][b.x];
+      if (tile === 'I') {
+        const [sdx, sdy] = DIRS[curDir];
+        const ax = b.x + sdx, ay = b.y + sdy;
+        if (!inB(ax, ay)) break;
+        if (r.tiles[ay][ax] === '~') {
+          removeBlock(r, b);
+          r.tiles[ay][ax] = '=';
+          res.events.push('splash');
+          res.splashPos = { x: ax, y: ay };
+          return true;
+        }
+        if (!blockFree(r, ax, ay, curDir)) break;
+        b.x = ax; b.y = ay;
+        slid = true;
+      } else if (ARROW_DIR[tile]) {
+        curDir = ARROW_DIR[tile];
+        const [adx, ady] = DIRS[curDir];
+        const ax = b.x + adx, ay = b.y + ady;
+        if (!inB(ax, ay)) break;
+        if (r.tiles[ay][ax] === '~') {
+          removeBlock(r, b);
+          r.tiles[ay][ax] = '=';
+          res.events.push('splash');
+          res.splashPos = { x: ax, y: ay };
+          return true;
+        }
+        if (!blockFree(r, ax, ay, curDir)) break;
+        b.x = ax; b.y = ay;
+        usedArrow = true;
+      } else {
+        break;
       }
-      if (!blockFree(r, ax, ay)) break;
-      b.x = ax; b.y = ay;
-      slid = true;
     }
-    res.events.push(slid ? 'slide' : 'push');
+    res.events.push(usedArrow ? 'arrow' : (slid ? 'slide' : 'push'));
     res.pushedPos = { x: b.x, y: b.y };
     return true;
   }
@@ -315,37 +366,30 @@
     if (it.t === 'k') {
       w.keys++;
       res.events.push('key');
-      if (!r.tiles.some(row => row.includes('G'))) markRoomCleared(w, r);
+    } else if (it.t === 'M') {
+      w.bombs = (w.bombs || 0) + 1;
+      res.events.push('bomb_pick');
     } else if (it.t === 'w') {
       w.sword = true;
       res.events.push('sword');
     } else if (it.t === 'R') {
-      w.relics = (w.relics || 0) + 1;
-      res.events.push('relic');
-      if (r.bonus) {
-        w.bonusCleared = true;
-        markRoomCleared(w, r);
-        res.events.push('bonus_clear');
+      if (!r.relicCollected) {
+        r.relicCollected = true;
+        w.relics = (w.relics || 0) + 1;
       }
+      res.events.push('relic');
     } else if (it.t === 'c') {
-      w.won = true;
       markRoomCleared(w, r);
-      res.events.push('crystal');
+      res.events.push('level_clear', 'crystal');
+      if (r.def.final || r.id === 'daily') {
+        w.won = true;
+      }
     } else if (it.t === 'j') {
       res.events.push('gem');
       if (!r.items.some(i => i.t === 'j')) {
         r.open = true;
-        markRoomCleared(w, r);
+        recomputeBeams(r);
         res.events.push('gate');
-      }
-    }
-  }
-
-  function restoreCrumbleOnReentry(nr) {
-    if (!nr.open && !nr.cleared) return;
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        if (nr.def.map[y][x] === 'x' && nr.tiles[y][x] === 'o') nr.tiles[y][x] = 'x';
       }
     }
   }
@@ -356,46 +400,12 @@
     const res = { moved: false, path: [], events: [] };
     const nx = w.px + dx, ny = w.py + dy;
 
-    if (!inB(nx, ny)) {
-      // Aus Bonus-Raum nach Süden zurück in die Vorhalle
-      if (r.bonus && dir === 'down' && w.rooms.r0) {
-        const home = w.rooms.r0;
-        w.cur = 'r0';
-        w.px = 8; w.py = 13;
-        home.entry = { x: 8, y: 13 };
-        res.moved = true; res.room = true; res.dir = dir;
-        res.fromRoom = r.id; res.toRoom = 'r0';
-        res.path = [{ x: 8, y: 13 }];
-        return res;
-      }
-      const nr = Object.values(w.rooms).find(o => !o.bonus && o.rx === r.rx + dx && o.ry === r.ry + dy);
-      if (!nr) return res;
-      const tx = (nx + W) % W, ty = (ny + H) % H;
-      restoreCrumbleOnReentry(nr);
-      if (!walkable(nr, tx, ty)) return res;
-      if (r.def.clearOnExit && r.def.clearOnExit === dir) markRoomCleared(w, r);
-      w.cur = nr.id;
-      w.px = tx; w.py = ty;
-      nr.entry = { x: tx, y: ty };
-      nr.visited = true;
-      recomputeBeams(nr);
-      res.moved = true;
-      res.room = true;
-      res.dir = dir;
-      res.fromRoom = r.id;
-      res.toRoom = nr.id;
-      res.path = [{ x: tx, y: ty }];
-      collect(w, res);
-      w.steps++;
-      nr.steps++;
-      return res;
-    }
+    if (!inB(nx, ny)) return res;
 
     if (r.tiles[ny][nx] === 'D') {
       if (w.keys > 0) {
         w.keys--;
         r.tiles[ny][nx] = '.';
-        if (r.id === 'r0' || r.id === 'r1') markRoomCleared(w, r);
         recomputeBeams(r);
         res.events.push('door');
         res.doorPos = { x: nx, y: ny };
@@ -405,64 +415,70 @@
       return res;
     }
 
-    // Bonus-Portal S in Vorhalle
-    if (r.tiles[ny][nx] === 'S') {
-      if (isBonusUnlocked(w) && w.rooms.r12) {
-        const br = w.rooms.r12;
-        w.cur = 'r12';
-        w.px = br.def.spawn.x;
-        w.py = br.def.spawn.y;
-        br.entry = { x: w.px, y: w.py };
-        br.visited = true;
-        recomputeBeams(br);
-        res.moved = true;
-        res.room = true;
-        res.teleport = true;
-        res.fromRoom = r.id;
-        res.toRoom = 'r12';
-        res.events.push('teleport');
-        return res;
-      } else {
-        res.events.push('bonus_locked');
-        return res;
-      }
-    }
-
     const b = blockAt(r, nx, ny);
     if (b) {
-      if (!pushBlock(r, b, dx, dy, res)) {
+      if (!pushBlock(r, b, dir, res)) {
         res.events.push('stuck');
         return res;
       }
-    } else if (!walkable(r, nx, ny)) {
+    } else if (!walkable(r, nx, ny, dir)) {
+      if (ARROW_DIR[r.tiles[ny][nx]] && !canEnterArrow(r.tiles[ny][nx], dir)) {
+        res.events.push('arrow_block');
+      }
       return res;
     }
 
     const ox = w.px, oy = w.py;
     let x = nx, y = ny;
+    let curDir = dir;
     res.path.push({ x, y });
-    let slidPlayer = false;
-    while (r.tiles[y][x] === 'I') {
-      const ax = x + dx, ay = y + dy;
-      if (!walkable(r, ax, ay)) break;
-      x = ax; y = ay;
-      res.path.push({ x, y });
-      slidPlayer = true;
+    let slidIce = false, slidArrow = false;
+    let guard = 0;
+    while (guard++ < 36) {
+      const tile = r.tiles[y][x];
+      if (tile === 'I') {
+        const [sdx, sdy] = DIRS[curDir];
+        const ax = x + sdx, ay = y + sdy;
+        if (!walkable(r, ax, ay, curDir)) break;
+        x = ax; y = ay;
+        res.path.push({ x, y });
+        slidIce = true;
+      } else if (ARROW_DIR[tile]) {
+        curDir = ARROW_DIR[tile];
+        w.face = curDir;
+        const [adx, ady] = DIRS[curDir];
+        const ax = x + adx, ay = y + ady;
+        if (!walkable(r, ax, ay, curDir)) break;
+        x = ax; y = ay;
+        res.path.push({ x, y });
+        slidArrow = true;
+      } else {
+        break;
+      }
     }
-    if (slidPlayer) res.events.push('ice');
+    if (slidIce) res.events.push('ice');
+    if (slidArrow) res.events.push('arrow');
 
-    res.path.forEach(p => { w.px = p.x; w.py = p.y; collect(w, res); });
-    w.px = x; w.py = y;
-
+    // Brüchigen Boden beim Verlassen einbrechen lassen (auch wenn über mehrere Felder geglitten wurde)
     if (r.tiles[oy][ox] === 'x') {
       r.tiles[oy][ox] = 'o';
       res.events.push('crumble');
       res.crumbled = { x: ox, y: oy };
     }
+    for (let i = 0; i < res.path.length; i++) {
+      const p = res.path[i];
+      w.px = p.x; w.py = p.y;
+      collect(w, res);
+      if (i < res.path.length - 1 && r.tiles[p.y][p.x] === 'x') {
+        r.tiles[p.y][p.x] = 'o';
+        if (!res.events.includes('crumble')) res.events.push('crumble');
+      }
+    }
+    w.px = x; w.py = y;
 
-    // Runen-Teleporter (p / q)
+    // Runen-Teleporter (p / q / u)
     const landed = r.tiles[y][x];
-    if (landed === 'p' || landed === 'q') {
+    if (landed === 'p' || landed === 'q' || landed === 'u') {
       const partner = findTeleporterPartner(r, landed, x, y);
       if (partner && walkable(r, partner.x, partner.y)) {
         res.teleportFrom = { x, y };
@@ -490,7 +506,7 @@
       res.progress = r.seq;
       if (r.seq === r.order.length) {
         r.open = true;
-        markRoomCleared(w, r);
+        recomputeBeams(r);
         res.events.push('gate');
       }
     } else {
@@ -506,6 +522,7 @@
     if (bossOccupies(r, x, y) && !r.boss.shield) return { kind: 'boss', x, y, prio: 1 };
     if (w.sword && enemyAt(r, x, y)) return { kind: 'enemy', x, y, prio: 1 };
     const t = r.tiles[y][x];
+    if (t === 'X') return { kind: 'crack', x, y, prio: w.bombs > 0 ? 1 : 5 };
     if (t === '/' || t === '\\') return { kind: 'mirror', x, y, prio: 2 };
     if (t === 'm') return { kind: 'tablet', x, y, prio: 2 };
     if (t === 't') return { kind: 'toggle', x, y, prio: 3 };
@@ -537,16 +554,23 @@
     return { ok: true };
   }
 
-  /* ---------- Boss-Kampf Logik (Kristallwächter in r11) ---------- */
+  /* ---------- 10 Spezial-Bosse (alle 10 Level) ---------- */
+  function flipMirrorAt(r, x, y, ch) {
+    if (inB(x, y) && (r.tiles[y][x] === '/' || r.tiles[y][x] === '\\')) {
+      r.tiles[y][x] = ch;
+    }
+  }
+
   function damageBoss(w, r, res) {
     const boss = r.boss;
+    const cfg = r.def.boss || {};
     if (!boss || boss.defeated || boss.shield) return false;
     boss.hp--;
     boss.beamHold = 0;
     boss.stunTimer = 0;
     boss.attackZones = [];
     boss.attackPhase = 'idle';
-    boss.attackTimer = 1.9;
+    boss.attackTimer = 1.8;
     res.events.push('boss_hit');
     res.bossPos = { x: boss.x, y: boss.y };
 
@@ -559,16 +583,16 @@
       return true;
     }
 
-    // Nächste Phase: Boss versetzt sich & verdreht Spiegel!
-    boss.phase = 4 - boss.hp; // Phase 2 bei 2 HP, Phase 3 bei 1 HP
+    boss.phase = (boss.maxHp - boss.hp) + 1;
     boss.shield = true;
-    if (boss.phase === 2) {
-      boss.x = 7; boss.y = 5;
-      // Spiegel zurückdrehen für Phase 2 (Spieler muss Licht auf (7,5) lenken)
-      flipMirrorAt(r, 2, 7, '\\');
-      flipMirrorAt(r, 8, 7, '/');
-    } else if (boss.phase === 3) {
-      boss.x = 5; boss.y = 5;
+    const positions = cfg.positions || [{ x: 5, y: 5 }, { x: 7, y: 5 }, { x: 3, y: 5 }, { x: 5, y: 5 }];
+    const nextPos = positions[(boss.phase - 1) % positions.length];
+    if (nextPos) { boss.x = nextPos.x; boss.y = nextPos.y; }
+
+    // Spiegel für nächste Phase zurückdrehen, damit der Spieler aktiv neu ausrichten muss
+    if (cfg.resetMirrors) {
+      cfg.resetMirrors.forEach(m => flipMirrorAt(r, m.x, m.y, m.ch));
+    } else {
       flipMirrorAt(r, 2, 7, '\\');
       flipMirrorAt(r, 8, 7, '/');
     }
@@ -576,26 +600,29 @@
     return true;
   }
 
-  function flipMirrorAt(r, x, y, ch) {
-    if (inB(x, y) && (r.tiles[y][x] === '/' || r.tiles[y][x] === '\\')) {
-      r.tiles[y][x] = ch;
-    }
-  }
-
-  function buildBossAttackZones(boss) {
+  function buildBossAttackZones(r, boss) {
+    const cfg = r.def.boss || {};
+    const style = cfg.attackStyle || 'classic';
     const zones = [];
     const pat = boss.patternIdx % 3;
-    if (pat === 0) {
-      // Vertikale Kristall-Spalte unter dem Boss + Nachbarspalte
+
+    if (style === 'cross' && pat === 0) {
+      for (let y = boss.y + 1; y <= 13; y++) zones.push({ x: boss.x, y });
+      for (let x = 2; x <= 8; x++) if (x !== 2 && x !== 8) zones.push({ x, y: 9 });
+    } else if (style === 'ring' && pat === 1) {
+      for (let y = 7; y <= 11; y++) {
+        for (let x = 3; x <= 7; x++) {
+          if (x === 3 || x === 7 || y === 7 || y === 11) zones.push({ x, y });
+        }
+      }
+    } else if (pat === 0) {
       for (let y = boss.y + 1; y <= 13; y++) zones.push({ x: boss.x, y });
     } else if (pat === 1) {
-      // Querbalken auf Höhe y=8 und y=10 (mit sicherer Lücke!)
-      const row = boss.phase === 3 ? 9 : 8;
+      const row = boss.phase >= 3 ? 9 : 8;
       for (let x = 1; x <= 9; x++) {
         if (x !== 2 && x !== 8) zones.push({ x, y: row });
       }
     } else {
-      // Schachbrett-Kristallfeld rund um die Mitte (immer sichere Felder!)
       for (let y = 7; y <= 12; y++) {
         for (let x = 2; x <= 8; x++) {
           if ((x + y) % 2 === 0 && !(x === 2 && y === 7) && !(x === 8 && y === 7)) {
@@ -605,7 +632,8 @@
       }
     }
     boss.patternIdx++;
-    return zones;
+    // Nur begehbare Innenfelder gefährden (nie Spawn-Ecke blockieren)
+    return zones.filter(z => inB(z.x, z.y) && r.tiles[z.y][z.x] !== '#' && r.tiles[z.y][z.x] !== 'F');
   }
 
   function tickBoss(w, dt) {
@@ -613,13 +641,14 @@
     const boss = r.boss;
     const res = { events: [] };
     if (!boss || !boss.active || boss.defeated) return res;
+    const cfg = r.def.boss || {};
+    const speedMul = cfg.speedMul || 1.0;
 
-    // 1. Prüfen ob Lichtstrahl den Boss trifft -> Schild brechen!
     recomputeBeams(r);
     if (r.bossBeamHit) {
       if (boss.shield) {
         boss.shield = false;
-        boss.stunTimer = 5.0;
+        boss.stunTimer = 5.2;
         boss.beamHold = 0;
         boss.attackPhase = 'idle';
         boss.attackZones = [];
@@ -627,9 +656,8 @@
         res.bossPos = { x: boss.x, y: boss.y };
         return res;
       } else {
-        // Anhaltender Lichtstrahl verletzt den Boss auch ohne Schwert nach 1.1s!
         boss.beamHold += dt;
-        if (boss.beamHold >= 1.1) {
+        if (boss.beamHold >= 1.05) {
           damageBoss(w, r, res);
           return res;
         }
@@ -644,16 +672,15 @@
       return res;
     }
 
-    // 2. Angriffs-Zyklus (nur solange Schild aktiv ist)
-    boss.attackTimer -= dt;
+    boss.attackTimer -= dt * speedMul;
     if (boss.attackPhase === 'idle' && boss.attackTimer <= 0) {
       boss.attackPhase = 'warn';
-      boss.attackZones = buildBossAttackZones(boss);
-      boss.attackTimer = boss.phase === 3 ? 1.05 : (boss.phase === 2 ? 1.2 : 1.35);
+      boss.attackZones = buildBossAttackZones(r, boss);
+      boss.attackTimer = boss.phase >= 3 ? 1.05 : (boss.phase === 2 ? 1.2 : 1.35);
       res.events.push('boss_warn');
     } else if (boss.attackPhase === 'warn' && boss.attackTimer <= 0) {
       boss.attackPhase = 'strike';
-      boss.attackTimer = 0.38;
+      boss.attackTimer = 0.36;
       res.events.push('boss_strike');
     } else if (boss.attackPhase === 'strike') {
       if (boss.attackZones.some(z => z.x === w.px && z.y === w.py)) {
@@ -662,7 +689,7 @@
       if (boss.attackTimer <= 0) {
         boss.attackPhase = 'idle';
         boss.attackZones = [];
-        boss.attackTimer = boss.phase === 3 ? 1.6 : 2.1;
+        boss.attackTimer = boss.phase >= 3 ? 1.55 : 2.05;
       }
     }
     return res;
@@ -690,7 +717,6 @@
       return res;
     }
 
-    // Boss direkt schlagen, wenn Schild gebrochen
     if (bossOccupies(r, x, y)) {
       if (w.sword) res.events.push('slash');
       if (!r.boss.shield) {
@@ -702,6 +728,22 @@
     }
 
     const t = r.tiles[y][x];
+    // Riss-Wand sprengen (Bombe)
+    if (t === 'X') {
+      if ((w.bombs || 0) > 0) {
+        w.bombs--;
+        r.tiles[y][x] = '.';
+        res.events.push('bomb');
+        res.blastPos = { x, y };
+        res.target = { x, y };
+        checkRoomLocks(w, r, res);
+      } else {
+        res.events.push('need_bomb');
+        res.target = { x, y };
+      }
+      return res;
+    }
+
     if (t === '/' || t === '\\') {
       r.tiles[y][x] = t === '/' ? '\\' : '/';
       res.events.push('mirror');
@@ -757,10 +799,11 @@
     const r = w.rooms[w.cur];
     r.enemies.forEach(e => {
       if (!e.alive) return;
+      const dir = e.ax === 'x' ? (e.d > 0 ? 'right' : 'left') : (e.d > 0 ? 'down' : 'up');
       const nx = e.x + (e.ax === 'x' ? e.d : 0), ny = e.y + (e.ax === 'y' ? e.d : 0);
       const other = r.enemies.some(o => o !== e && o.alive && o.x === nx && o.y === ny);
       const t = inB(nx, ny) ? r.tiles[ny][nx] : '#';
-      if (walkable(r, nx, ny) && t !== 'I' && t !== 'x' && t !== 'p' && t !== 'q' && !isEdge(nx, ny) && !other) {
+      if (walkable(r, nx, ny, dir) && t !== 'I' && t !== 'x' && t !== 'p' && t !== 'q' && t !== 'u' && !ARROW_DIR[t] && !isEdge(nx, ny) && !other) {
         e.x = nx; e.y = ny;
       } else {
         e.d = -e.d;
@@ -768,178 +811,179 @@
     });
   }
 
-  function fastTravel(w, roomId) {
-    const nr = w.rooms[roomId];
-    if (!nr) return { moved: false, events: [] };
-    if (nr.bonus) {
-      if (!isBonusUnlocked(w)) return { moved: false, events: ['bonus_locked'] };
-    } else if (!nr.visited) {
-      return { moved: false, events: [] };
-    }
-    if (roomId === w.cur) return { moved: false, events: [] };
-    nr.visited = true;
-    restoreCrumbleOnReentry(nr);
-    const sp = nr.def.spawn || nr.entry || { x: 5, y: 7 };
-    const fromRoom = w.cur;
-    w.cur = roomId;
-    w.px = sp.x;
-    w.py = sp.y;
-    nr.entry = { x: sp.x, y: sp.y };
-    recomputeBeams(nr);
-    return { moved: true, room: true, teleport: true, fromRoom, toRoom: roomId, events: ['teleport'] };
+  function isLevelUnlocked(w, levelId) {
+    const r = w.rooms[levelId];
+    if (!r) return false;
+    return r.num <= (w.maxUnlocked || 1) || r.visited || r.cleared;
   }
 
   function resetRoom(w) {
     const r = w.rooms[w.cur];
     const f = parseRoom(r.def);
+    r.tiles = f.tiles;
     r.blocks = f.blocks;
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const c = f.tiles[y][x];
-        if (c === '~' || c === 'x' || c === '/' || c === '\\') r.tiles[y][x] = c;
-      }
-    }
-    r.items = r.items.filter(i => i.t !== 'j').concat(f.items.filter(i => i.t === 'j'));
-    r.enemies.forEach((e, idx) => {
-      if (e.alive && f.enemies[idx]) {
-        e.x = f.enemies[idx].x;
-        e.y = f.enemies[idx].y;
-        e.d = f.enemies[idx].d;
-      }
-    });
-    if (r.boss && !r.boss.defeated) {
-      r.boss = createBossState(r.def.boss);
-    }
+    // Bereits eingesammeltes Relikt nicht doppelt vergeben
+    r.items = f.items.filter(i => !(i.t === 'R' && r.relicCollected));
+    r.enemies = f.enemies;
+    r.boss = r.def.boss ? createBossState(r.def.boss) : null;
     r.seq = 0;
     r.toggle = 0;
-
-    const entry = r.entry || r.def.spawn;
-    const entryWasGate = entry && r.def.map[entry.y][entry.x] === 'G';
-    if (!r.cleared) {
-      r.open = false;
-    } else if (!entryWasGate) {
-      r.open = true;
-    }
+    r.open = false;
+    r.steps = 0;
+    w.keys = 0;
+    w.bombs = r.def.startBombs || 0;
+    w.hearts = 3;
+    w.sword = r.def.startSword !== undefined ? !!r.def.startSword : (r.num > 1);
+    const sp = r.def.spawn || { x: 5, y: 13 };
+    w.px = sp.x;
+    w.py = sp.y;
+    w.face = 'up';
+    r.entry = { x: sp.x, y: sp.y };
     recomputeBeams(r);
-    if (entry && walkable(r, entry.x, entry.y)) {
-      w.px = entry.x; w.py = entry.y;
-    } else if (r.def.spawn) {
-      w.px = r.def.spawn.x; w.py = r.def.spawn.y;
-      r.entry = { x: w.px, y: w.py };
-    }
   }
 
+  function selectLevel(w, levelId, force = false) {
+    const nr = w.rooms[levelId];
+    if (!nr) return { moved: false, events: [] };
+    if (!force && !isLevelUnlocked(w, levelId)) return { moved: false, events: ['level_locked'] };
+    const fromRoom = w.cur;
+    w.cur = levelId;
+    nr.visited = true;
+    resetRoom(w);
+    return { moved: true, room: true, teleport: true, fromRoom, toRoom: levelId, events: ['teleport'] };
+  }
+
+  // Alias für Rückwärtskompatibilität
+  const fastTravel = selectLevel;
+
   function serializeWorld(w) {
-    const rooms = {};
+    const progress = {};
     Object.keys(w.rooms).forEach(id => {
       const r = w.rooms[id];
-      rooms[id] = {
-        tiles: r.tiles.map(row => row.join('')),
-        blocks: r.blocks.map(b => ({ x: b.x, y: b.y })),
-        items: r.items.map(i => ({ x: i.x, y: i.y, t: i.t })),
-        enemies: r.enemies.map(e => ({ x: e.x, y: e.y, sx: e.sx, sy: e.sy, ax: e.ax, d: e.d, alive: e.alive })),
-        boss: r.boss ? { ...r.boss, attackZones: [] } : null,
-        open: r.open,
-        cleared: r.cleared,
-        visited: r.visited,
-        steps: r.steps,
-        timeMs: r.timeMs,
-        stars: r.stars || 0,
-        seq: r.seq,
-        toggle: r.toggle,
-        entry: r.entry ? { x: r.entry.x, y: r.entry.y } : null
-      };
+      if (r.visited || r.cleared || r.stars || r.relicCollected) {
+        progress[id] = {
+          c: r.cleared ? 1 : 0,
+          v: r.visited ? 1 : 0,
+          s: r.stars || 0,
+          r: r.relicCollected ? 1 : 0,
+          b: r.bestSteps || 0
+        };
+      }
     });
+    const curR = w.rooms[w.cur];
     return {
-      v: 3,
+      v: 4,
       cur: w.cur,
+      maxUnlocked: w.maxUnlocked || 1,
       px: w.px,
       py: w.py,
       face: w.face,
       keys: w.keys,
+      bombs: w.bombs || 0,
       sword: w.sword,
       hearts: w.hearts,
       relics: w.relics || 0,
       won: w.won,
-      bonusCleared: !!w.bonusCleared,
-      journal: w.journal.slice(),
+      journal: w.journal.slice(-20),
       steps: w.steps,
       elapsedMs: w.elapsedMs,
       hintsUsed: w.hintsUsed || 0,
       roomHints: { ...(w.roomHints || {}) },
-      rooms
+      progress,
+      curState: curR ? {
+        tiles: curR.tiles.map(row => row.join('')),
+        blocks: curR.blocks.map(b => ({ x: b.x, y: b.y })),
+        items: curR.items.map(i => ({ x: i.x, y: i.y, t: i.t })),
+        enemies: curR.enemies.map(e => ({ ...e })),
+        boss: curR.boss ? { ...curR.boss, attackZones: [] } : null,
+        open: curR.open,
+        steps: curR.steps,
+        seq: curR.seq,
+        toggle: curR.toggle
+      } : null
     };
   }
 
   function deserializeWorld(defs, startId, sx, sy, data) {
-    if (!data || (data.v !== 2 && data.v !== 3) || !data.rooms) return null;
+    if (!data) return null;
+    // Migration von v2/v3-Spielständen (12 Räume -> erste Kapitel)
+    if (data.v === 2 || data.v === 3) {
+      const w = createWorld(defs, startId, sx, sy);
+      const oldCleared = data.rooms ? Object.values(data.rooms).filter(r => r && r.cleared).length : 0;
+      const unlocked = Math.max(1, Math.min(defs.length, oldCleared + 1));
+      w.maxUnlocked = unlocked;
+      for (let i = 0; i < Math.min(oldCleared, defs.length); i++) {
+        const r = w.rooms[defs[i].id];
+        r.visited = true;
+        r.cleared = true;
+        r.stars = 2;
+      }
+      const targetId = defs[Math.min(unlocked - 1, defs.length - 1)].id;
+      selectLevel(w, targetId, true);
+      w.elapsedMs = Number(data.elapsedMs) || 0;
+      w.steps = Number(data.steps) || 0;
+      return w;
+    }
+
+    if (data.v !== 4) return null;
     const w = createWorld(defs, startId, sx, sy);
-    if (!w.rooms[data.cur]) return null;
-    w.cur = data.cur;
-    w.px = data.px;
-    w.py = data.py;
-    w.face = DIRS[data.face] ? data.face : 'up';
-    w.keys = Number(data.keys) || 0;
-    w.sword = !!data.sword;
-    w.hearts = Math.max(1, Math.min(3, Number(data.hearts) || 3));
+    w.maxUnlocked = Math.max(1, Math.min(defs.length, Number(data.maxUnlocked) || 1));
     w.relics = Number(data.relics) || 0;
     w.won = !!data.won;
-    w.bonusCleared = !!data.bonusCleared;
     w.journal = Array.isArray(data.journal) ? data.journal.slice() : [];
     w.steps = Number(data.steps) || 0;
     w.elapsedMs = Number(data.elapsedMs) || 0;
     w.hintsUsed = Number(data.hintsUsed) || 0;
     w.roomHints = data.roomHints ? { ...data.roomHints } : {};
 
-    Object.keys(w.rooms).forEach(id => {
-      const saved = data.rooms[id];
-      const r = w.rooms[id];
-      if (!saved) return;
-      if (data.v === 3 && Array.isArray(saved.tiles) && saved.tiles.length === H) {
-        r.tiles = saved.tiles.map(row => [...row]);
-      } else if (data.v === 2 && Array.isArray(saved.tiles) && saved.tiles.length === H) {
-        // v2 -> v3 Migration: geöffnete Türen, Wasserbrücken und eingestürzten Boden übernehmen, neue Deko/Relikte behalten
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const sc = saved.tiles[y][x];
-            if (sc === '=' || sc === 'o' || (sc === '.' && r.tiles[y][x] === 'D')) {
-              r.tiles[y][x] = sc;
-            }
-          }
-        }
-      }
-      if (Array.isArray(saved.blocks)) r.blocks = saved.blocks.map(b => ({ x: b.x, y: b.y }));
-      if (Array.isArray(saved.items)) {
-        if (data.v === 2) {
-          // Relikte aus v3-Map beibehalten
-          const relics = r.items.filter(i => i.t === 'R');
-          r.items = saved.items.map(i => ({ x: i.x, y: i.y, t: i.t })).concat(relics);
-        } else {
-          r.items = saved.items.map(i => ({ x: i.x, y: i.y, t: i.t }));
-        }
-      }
-      if (Array.isArray(saved.enemies)) r.enemies = saved.enemies.map(e => ({ ...e }));
-      if (saved.boss && r.boss) r.boss = { ...r.boss, ...saved.boss, attackZones: [] };
-      r.open = !!saved.open;
-      r.cleared = !!saved.cleared;
-      r.visited = !!saved.visited;
-      r.steps = Number(saved.steps) || 0;
-      r.timeMs = Number(saved.timeMs) || 0;
-      r.stars = Number(saved.stars) || (r.cleared ? calcStars(r, 0) : 0);
-      r.seq = Number(saved.seq) || 0;
-      r.toggle = saved.toggle ? 1 : 0;
-      if (saved.entry) r.entry = { x: saved.entry.x, y: saved.entry.y };
-      recomputeBeams(r);
-    });
+    if (data.progress) {
+      Object.keys(data.progress).forEach(id => {
+        const p = data.progress[id];
+        const r = w.rooms[id];
+        if (!r || !p) return;
+        r.cleared = !!p.c;
+        r.visited = !!p.v || r.cleared;
+        r.stars = Number(p.s) || 0;
+        r.relicCollected = !!p.r;
+        if (p.b) r.bestSteps = Number(p.b);
+        if (r.relicCollected) r.items = r.items.filter(i => i.t !== 'R');
+      });
+    }
+
+    const curId = w.rooms[data.cur] ? data.cur : startId;
+    w.cur = curId;
+    const curR = w.rooms[curId];
+    curR.visited = true;
+    w.px = typeof data.px === 'number' ? data.px : curR.entry.x;
+    w.py = typeof data.py === 'number' ? data.py : curR.entry.y;
+    w.face = DIRS[data.face] ? data.face : 'up';
+    w.keys = Number(data.keys) || 0;
+    w.bombs = Number(data.bombs) || 0;
+    w.sword = !!data.sword;
+    w.hearts = Math.max(1, Math.min(3, Number(data.hearts) || 3));
+
+    if (data.curState && Array.isArray(data.curState.tiles) && data.curState.tiles.length === H) {
+      curR.tiles = data.curState.tiles.map(row => [...row]);
+      if (Array.isArray(data.curState.blocks)) curR.blocks = data.curState.blocks.map(b => ({ x: b.x, y: b.y }));
+      if (Array.isArray(data.curState.items)) curR.items = data.curState.items.map(i => ({ x: i.x, y: i.y, t: i.t }));
+      if (Array.isArray(data.curState.enemies)) curR.enemies = data.curState.enemies.map(e => ({ ...e }));
+      if (data.curState.boss && curR.boss) curR.boss = { ...curR.boss, ...data.curState.boss, attackZones: [] };
+      curR.open = !!data.curState.open;
+      curR.steps = Number(data.curState.steps) || 0;
+      curR.seq = Number(data.curState.seq) || 0;
+      curR.toggle = data.curState.toggle ? 1 : 0;
+      recomputeBeams(curR);
+    }
     return w;
   }
 
   G.Logic = {
-    W, H, DIRS, DIR_LIST, EMIT_DIR,
-    parseRoom, createWorld, move, action, stepEnemies, tickBoss, resetRoom, fastTravel,
+    W, H, DIRS, DIR_LIST, OPP_DIR, EMIT_DIR, ARROW_DIR,
+    parseRoom, createWorld, move, action, stepEnemies, tickBoss,
+    resetRoom, selectLevel, fastTravel, isLevelUnlocked,
     walkable, blockFree, blockAt, itemAt, enemyAt, bossOccupies, inB, isEdge,
     recomputeBeams, checkRoomLocks, findInteractable, canSafelyToggle,
-    countTotalStars, isBonusUnlocked, calcStars, markRoomCleared,
+    countTotalStars, countCleared, isBonusUnlocked, calcStars, markRoomCleared,
     serializeWorld, deserializeWorld
   };
 })(typeof window !== 'undefined' ? window : globalThis);
