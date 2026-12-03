@@ -31,7 +31,8 @@
   "ion-breakout": "ION BREAKOUT",
   "tempel-des-kristalls": "Tempel des Kristalls",
   "crystalbound": "Crystalbound: The Forgotten Temple",
-  "schrottkran": "Schrottkran"
+  "schrottkran": "Schrottkran",
+  "nachtweiche": "Nachtweiche"
  },
  "eintraege": [
   {
@@ -2137,6 +2138,14 @@
    "spiel": "crystalbound",
    "art": "besser",
    "text": "Senkrechte Draufsicht, 24 neue Kampagnen-Layouts und anspruchsvolle Mehrfachsiegel aus Licht, Schaltern, Druckplatten und Splittern.",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-12-03",
+   "zeit": "15:41",
+   "spiel": "nachtweiche",
+   "art": "neu",
+   "text": "Zwölf Stellwerk-Rätsel mit Weichenplan, Abfahrtszeiten, Brücken, Haltesignalen und Analyse der letzten Fahrt.",
    "von": "Codex"
   }
  ]
