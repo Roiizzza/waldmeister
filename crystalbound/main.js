@@ -273,6 +273,15 @@
     }
     if (r.boss && r.boss.defeated) return '👑 Boss besiegt! Sammle den Kapitel-Kristall 💎 oben ein!';
 
+    if(r.def.allSeals && !r.open){
+      const c=L.roomConditions(r), parts=[];
+      if(c.plates)parts.push('Platten '+c.litPlates+'/'+c.plates);
+      if(c.receivers)parts.push('Licht '+c.litReceivers+'/'+c.receivers);
+      if(c.gems)parts.push(c.gems+' Splitter fehlen');
+      if(c.code)parts.push('Runen '+r.seq+'/'+c.code);
+      return 'Alle Siegel nötig: '+parts.join(' · ')+'.';
+    }
+
     const gems = r.items.filter(i => i.t === 'j').length;
     if (gems > 0) return 'Sammle noch ' + gems + ' Edelstein' + (gems === 1 ? '' : 'e') + ', um das Kristall-Tor zu öffnen.';
 
@@ -330,12 +339,14 @@
         (isCur ? ' current' : '') +
         (r.cleared ? ' cleared' : '') +
         (def.isBoss ? ' boss' : '') +
+        (def.layoutRevision ? ' remix' : '') +
         (!unlocked ? ' locked' : '');
-      tile.title = 'Level ' + def.num + ': ' + def.name + (unlocked ? '' : ' (gesperrt)');
+      tile.title = 'Level ' + def.num + ': ' + def.name + (def.layoutRevision ? ' · Neu gestaltet' : '') + (unlocked ? '' : ' (gesperrt)');
 
       let badge = '';
       if (def.isBoss) badge = '<span class="lbadge">👑</span>';
       else if (hasRelic) badge = '<span class="lbadge">' + (r.relicCollected ? '🏺' : '✨') + '</span>';
+      else if (def.layoutRevision) badge = '<span class="lbadge remix-badge">✦</span>';
 
       tile.innerHTML = badge +
         '<span class="lnum">' + (unlocked ? def.num : '🔒') + '</span>' +
@@ -592,6 +603,10 @@
     hud();
     banner('Lvl ' + r.num + ' · ' + r.name);
     showChapterSplash(selectedChapter, true);
+    if(w.revisedRoom===r.id){
+      toast('Neu gestaltete Kammer. Sterne, Relikte und freigeschaltete Level bleiben erhalten.',4100);
+      saveGameNow();
+    }
   }
 
   function startDailyMode() {
@@ -916,7 +931,7 @@
     if (res.teleportTo) { pv.x = w.px; pv.y = w.py; }
     handleEvents(res);
     hud();
-    if (res.moved && mode === 'main') scheduleSave();
+    if ((res.moved || res.events.includes('door')) && mode === 'main') scheduleSave();
   }
 
   function doAction(smart = true) {

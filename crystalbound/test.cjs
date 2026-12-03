@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-require('./logic.js');require('./rooms.js');require('./rewind.js');
+require('./logic.js');require('./chamber-remix.js');require('./rooms.js');require('./rewind.js');
 require('./daily.js');require('./echo-engine.js');require('./echo-levels.js');
 const L=global.Logic, W=global.WORLD, R=global.CrystalRewind, E=global.EchoEngine;
 assert.equal(W.rooms.length,100);

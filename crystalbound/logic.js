@@ -265,25 +265,29 @@
     if (nextNum > (w.maxUnlocked || 1)) w.maxUnlocked = Math.min(w.orderIds.length, nextNum);
   }
 
+  function roomConditions(r) {
+    let plates=0,litPlates=0,receivers=0,litReceivers=0,gems=0;
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+      const t=r.tiles[y][x];
+      if(t==='P'){plates++;if(blockAt(r,x,y))litPlates++;}
+      if(t==='*'){receivers++;if(r.litReceivers.includes(x+','+y))litReceivers++;}
+    }
+    for(const i of r.items) if(i.t==='j')gems++;
+    return {plates,litPlates,receivers,litReceivers,gems,code:r.order?.length||0};
+  }
+
   function checkRoomLocks(w, r, res) {
     recomputeBeams(r);
-    if (r.boss && !r.boss.defeated) return;
-    if (r.open) return;
-
-    let plates = 0, platesOk = true;
-    let receivers = 0, receiversOk = true;
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const t = r.tiles[y][x];
-        if (t === 'P') { plates++; if (!blockAt(r, x, y)) platesOk = false; }
-        if (t === '*') { receivers++; if (!r.litReceivers.includes(x + ',' + y)) receiversOk = false; }
-      }
-    }
-    const hasCondition = plates > 0 || receivers > 0;
-    if (hasCondition && platesOk && receiversOk) {
-      r.open = true;
+    if ((r.boss && !r.boss.defeated) || r.open) return;
+    const c=roomConditions(r);
+    const good=(c.plates===c.litPlates && c.receivers===c.litReceivers);
+    const triggered=r.def.allSeals
+      ? good && c.gems===0 && r.seq>=c.code
+      : good && (c.plates>0||c.receivers>0);
+    if(triggered){
+      r.open=true;
       recomputeBeams(r);
-      if (res) res.events.push('gate');
+      if(res)res.events.push('gate');
     }
   }
 
@@ -386,7 +390,7 @@
       }
     } else if (it.t === 'j') {
       res.events.push('gem');
-      if (!r.items.some(i => i.t === 'j')) {
+      if (!r.def.allSeals && !r.items.some(i => i.t === 'j')) {
         r.open = true;
         recomputeBeams(r);
         res.events.push('gate');
@@ -499,15 +503,14 @@
 
   function press(w, r, n, res) {
     if (!r.order) return;
-    if (r.open) { res.events.push('ding'); return; }
+    if (r.open || (r.def.allSeals && r.seq===r.order.length)) { res.events.push('ding'); return; }
     if (r.order[r.seq] === n) {
       r.seq++;
       res.events.push('ding');
       res.progress = r.seq;
       if (r.seq === r.order.length) {
-        r.open = true;
-        recomputeBeams(r);
-        res.events.push('gate');
+        if(r.def.allSeals) checkRoomLocks(w,r,res);
+        else {r.open=true;recomputeBeams(r);res.events.push('gate');}
       }
     } else {
       r.seq = 0;
@@ -889,8 +892,10 @@
       elapsedMs: w.elapsedMs,
       hintsUsed: w.hintsUsed || 0,
       roomHints: { ...(w.roomHints || {}) },
+      layouts: Object.fromEntries(w.orderIds.map(id=>[id,w.rooms[id].def.layoutRevision]).filter(([,rev])=>rev)),
       progress,
       curState: curR ? {
+        layoutRevision: curR.def.layoutRevision || null,
         tiles: curR.tiles.map(row => row.join('')),
         blocks: curR.blocks.map(b => ({ x: b.x, y: b.y })),
         items: curR.items.map(i => ({ x: i.x, y: i.y, t: i.t })),
@@ -935,6 +940,13 @@
     w.elapsedMs = Number(data.elapsedMs) || 0;
     w.hintsUsed = Number(data.hintsUsed) || 0;
     w.roomHints = data.roomHints ? { ...data.roomHints } : {};
+    for(const id of w.orderIds){
+      const rev=w.rooms[id].def.layoutRevision;
+      if(rev && (data.layouts?.[id] ?? (data.cur===id?data.curState?.layoutRevision:null))!==rev){
+        w.hintsUsed=Math.max(0,w.hintsUsed-(Number(w.roomHints[id])||0));
+        delete w.roomHints[id];
+      }
+    }
 
     if (data.progress) {
       Object.keys(data.progress).forEach(id => {
@@ -954,6 +966,11 @@
     w.cur = curId;
     const curR = w.rooms[curId];
     curR.visited = true;
+    if(curR.def.layoutRevision && curR.def.layoutRevision!==data.curState?.layoutRevision){
+      resetRoom(w);
+      w.revisedRoom=curId;
+      return w;
+    }
     w.px = typeof data.px === 'number' ? data.px : curR.entry.x;
     w.py = typeof data.py === 'number' ? data.py : curR.entry.y;
     w.face = DIRS[data.face] ? data.face : 'up';
@@ -982,7 +999,7 @@
     parseRoom, createWorld, move, action, stepEnemies, tickBoss,
     resetRoom, selectLevel, fastTravel, isLevelUnlocked,
     walkable, blockFree, blockAt, itemAt, enemyAt, bossOccupies, inB, isEdge,
-    recomputeBeams, checkRoomLocks, findInteractable, canSafelyToggle,
+    recomputeBeams, checkRoomLocks, roomConditions, findInteractable, canSafelyToggle,
     countTotalStars, countCleared, isBonusUnlocked, calcStars, markRoomCleared,
     serializeWorld, deserializeWorld
   };

@@ -1967,6 +1967,6 @@
   G.WORLD = {
     start: { room: 'l1', x: 5, y: 13 },
     chapters: CHAPTERS,
-    rooms: ROOMS
+    rooms: ROOMS.map(room=>({...room,...(G.CHAMBER_REMIX?.[room.num]||{})}))
   };
 })(typeof window !== 'undefined' ? window : globalThis);

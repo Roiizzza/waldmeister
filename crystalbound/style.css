@@ -1027,3 +1027,21 @@ html,body{background:radial-gradient(ellipse at 38% 38%,#203f53,#111e32 48%,#071
   #intro .cb-intro-seal{font-size:18px}
   #intro .cb-pitch{font-size:14px}
 }
+
+/* The overhead board exposes its entire grid; boss status stays in the HUD row. */
+@media(min-width:860px) and (min-height:541px){
+  #boss-bar{top:12px;width:min(34%,280px);z-index:6}
+  #stage:has(#boss-bar.on) #banner{display:none}
+  #stage:has(#boss-bar.on) .scene-name strong{max-width:min(13vw,162px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(min-width:860px) and (max-width:1070px) and (min-height:541px){
+  #boss-bar {padding:4px 7px;gap:3px}
+  .boss-head {flex-direction:column;gap:0;line-height:1.15;text-align:center}
+}
+@media(min-width:550px) and (max-height:540px) and (orientation:landscape){
+  #boss-bar{left:6px;transform:none;width:min(28vw,calc((100vw - (100dvh - 76px) * .75) / 2 - 11px));padding:5px 7px}
+  .boss-head{flex-direction:column;gap:3px}
+}
+
+/* Freshly authored puzzles in the chapter map. */
+.lvl-tile .remix-badge{color:#8bf2f2;font-size:12px;line-height:1;text-shadow:0 0 7px #67dcfc6b}
