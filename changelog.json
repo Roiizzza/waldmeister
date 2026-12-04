@@ -37,7 +37,8 @@
   "dual-pulse": "DUAL PULSE",
   "ink-runner": "INK RUNNER",
   "vortex-tunnel": "VORTEX TUNNEL",
-  "chroma-rush": "Chroma Rush"
+  "chroma-rush": "Chroma Rush",
+  "dual-pulse-3d": "DUAL PULSE 3D"
  },
  "eintraege": [
   {
@@ -2203,6 +2204,13 @@
    "spiel": "chroma-rush",
    "art": "neu",
    "text": "3D-Endless-Runner mit drei Spuren, Farbtank, einfärbbaren Blöcken, Farbtore und Regenbogen-Turbo.",
+   "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-04",
+   "spiel": "dual-pulse-3d",
+   "art": "neu",
+   "text": "3D-Version mit zwei gleichzeitig steuerbaren Läufern, Sprüngen, Slides, Münzen, Power-ups und Kameraperspektiven. Als eigenständige statische Browser-Version integriert.",
    "von": "ChatGPT"
   }
  ]
