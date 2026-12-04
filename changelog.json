@@ -34,7 +34,8 @@
   "crystalbound": "Crystalbound: The Forgotten Temple",
   "schrottkran": "Schrottkran",
   "nachtweiche": "Nachtweiche",
-  "dual-pulse": "DUAL PULSE"
+  "dual-pulse": "DUAL PULSE",
+  "ink-runner": "INK RUNNER"
  },
  "eintraege": [
   {
@@ -2179,6 +2180,13 @@
    "spiel": "dual-pulse",
    "art": "neu",
    "text": "Zwei-Daumen Endless Runner mit unabhängigen Sprüngen, Laserbarrieren, Energie-Orbs, Combos und lokalem Highscore.",
+   "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-04",
+   "spiel": "ink-runner",
+   "art": "neu",
+   "text": "Endless Runner mit selbst gezeichneten Brücken und Rampen, Tinte-Ressourcenmanagement, Laserhindernissen, Orbs und lokalem Highscore.",
    "von": "ChatGPT"
   }
  ]
