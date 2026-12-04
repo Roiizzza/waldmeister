@@ -38,8 +38,7 @@
   "ink-runner": "INK RUNNER",
   "vortex-tunnel": "VORTEX TUNNEL",
   "chroma-rush": "Chroma Rush",
-  "dual-pulse-3d": "DUAL PULSE 3D",
-  "pinguin-rebellion-3d": "Pinguin-Rebellion 3D"
+  "dual-pulse-3d": "DUAL PULSE 3D"
  },
  "eintraege": [
   {
@@ -2216,10 +2215,19 @@
   },
   {
    "datum": "2026-12-04",
-   "spiel": "pinguin-rebellion-3d",
+   "zeit": "01:54",
+   "spiel": "ink-runner",
+   "art": "besser",
+   "text": "Neustart im Skizzenbuch-Stil mit animiertem Tusche-Läufer, Endlos-Tintenband, Anti-Hängenbleiben-Physik (Kurvenglättung & Kanten-Hilfe), 4 Kapiteln und Vollbild-Ansicht",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-12-04",
+   "zeit": "02:07",
+   "spiel": "ink-runner",
    "art": "neu",
-   "text": "2.5D-Action-Runner mit Pinguin-Schwarm, Eisplattformen, Gegnern, Power-ups, Missionen, Goldfischen, Upgrades und freischaltbaren Hüten.",
-   "von": "ChatGPT"
+   "text": "Ausbau um Zeichen-Zeitlupe, Zirkel-Pendel, Boost-Tore, elastisch schwingende Brücken, Rekord-Fahne in der Welt, Seitenwechsel-Effekt, Sprung-Zoom, Tages-Skizze und 5 freischaltbare Tinten-Stile",
+   "von": "Codex"
   }
  ]
 }

@@ -1,1314 +1,191 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>INK RUNNER – Plattform-Erschaffer</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
-    <style>
-        /* Touch- und Viewport-Optimierung für flüssiges Zeichnen ohne Browser-Gesten */
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-            user-select: none;
-            -webkit-user-select: none;
-            touch-action: none;
-        }
-
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100dvh;
-            background-color: #050811;
-            font-family: 'Inter', sans-serif;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        /* Hochformat-Container (Mobile Vollbild, Desktop zentriertes Smartphone-Format) */
-        #app-shell {
-            position: relative;
-            width: 100%;
-            max-width: 480px;
-            height: 100dvh;
-            background: radial-gradient(circle at 50% 25%, #0f172a 0%, #060913 100%);
-            box-shadow: 0 0 70px rgba(34, 211, 238, 0.1), 0 0 120px rgba(0, 0, 0, 0.95);
-            overflow: hidden;
-        }
-
-        @media (min-width: 520px) {
-            #app-shell {
-                height: 94dvh;
-                max-height: 880px;
-                border-radius: 30px;
-                border: 1px solid rgba(56, 189, 248, 0.16);
-            }
-        }
-
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            cursor: crosshair;
-        }
-
-        .glass-panel {
-            background: rgba(9, 14, 28, 0.82);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        @keyframes fingerDraw {
-            0% { transform: translate(0px, 0px) scale(1); opacity: 0; }
-            15% { transform: translate(0px, 0px) scale(0.92); opacity: 1; }
-            70% { transform: translate(135px, -18px) scale(0.92); opacity: 1; }
-            90% { transform: translate(135px, -18px) scale(1.05); opacity: 0; }
-            100% { transform: translate(0px, 0px) scale(1); opacity: 0; }
-        }
-
-        @keyframes strokeReveal {
-            0%, 15% { stroke-dashoffset: 150; opacity: 0.2; }
-            70% { stroke-dashoffset: 0; opacity: 1; }
-            90%, 100% { stroke-dashoffset: 0; opacity: 0; }
-        }
-
-        .anim-finger {
-            animation: fingerDraw 2.4s infinite ease-in-out;
-        }
-
-        .anim-stroke {
-            stroke-dasharray: 150;
-            animation: strokeReveal 2.4s infinite ease-in-out;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ink Runner — Skizzenbuch-Läufer</title>
+  <meta name="description" content="Zeichne flüssige Tusche-Brücken, Schanzen und Wellen durch ein lebendiges Skizzenbuch — mit Zeichen-Zeitlupe, Tages-Skizze, Rekord-Fahne und freischaltbaren Tinten-Stilen." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
+  <main id="app" class="app-stage" data-zone-theme="light">
+    <canvas id="gameCanvas" aria-label="Ink Runner Spielfeld"></canvas>
 
-    <div id="app-shell">
-        <!-- Interaktives Zeichen- & Spielfeld-Canvas -->
-        <canvas id="gameCanvas"></canvas>
-
-        <!-- HUD (Oben: Rekord, Punkte, Tinte-Balken & Audio) -->
-        <div class="absolute top-0 left-0 right-0 p-4 sm:p-5 flex flex-col gap-3 pointer-events-none z-20">
-            <div class="flex justify-between items-start">
-                <!-- Rekord & Combo -->
-                <div class="flex flex-col gap-1">
-                    <div class="text-[11px] font-bold tracking-widest uppercase text-slate-400">
-                        Rekord: <span id="bestScoreDisplay" class="text-white">0</span>
-                    </div>
-                    <div id="comboBadge" class="opacity-0 transition-all duration-150 transform scale-90 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-                        <span>⚡</span>
-                        <span id="comboText">2x COMBO</span>
-                    </div>
-                </div>
-
-                <!-- Live-Punktestand -->
-                <div class="text-center">
-                    <div id="scoreDisplay" class="text-4xl sm:text-5xl font-black tracking-tight text-white drop-shadow-[0_2px_14px_rgba(34,211,238,0.28)]">
-                        0
-                    </div>
-                </div>
-
-                <!-- Ton-Button -->
-                <button id="muteBtn" aria-label="Ton umschalten" class="pointer-events-auto p-2.5 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-slate-200 transition">
-                    <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
-                    </svg>
-                    <svg id="iconSoundOff" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
-                    </svg>
-                </button>
-            </div>
-
-            <!-- Tinte-Anzeige (Ink Meter) -->
-            <div class="w-full max-w-[270px] mx-auto">
-                <div class="flex justify-between items-center text-[10px] font-extrabold uppercase tracking-wider mb-1 px-0.5">
-                    <span id="inkLabel" class="text-cyan-300 flex items-center gap-1">
-                        <span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>
-                        TINTE
-                    </span>
-                    <span id="inkStatusHint" class="text-slate-400">Lädt auf Plattformen</span>
-                </div>
-                <div class="w-full h-3 rounded-full bg-slate-900/90 border border-cyan-500/30 p-0.5 shadow-[0_0_15px_rgba(34,211,238,0.15)] overflow-hidden">
-                    <div id="inkBarFill" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 transition-[width] duration-75" style="width: 100%;"></div>
-                </div>
-            </div>
+    <!-- Reduziertes Vollbild-HUD -->
+    <header id="hud" class="hud" aria-live="polite">
+      <div class="hud-metrics">
+        <div class="hud-score-row">
+          <span id="scoreDisplay" class="hud-score tabular-nums">0</span>
+          <span class="hud-unit">m</span>
         </div>
-
-        <!-- Start-Overlay mit animierter Zeichen-Geste -->
-        <div id="startScreen" class="absolute inset-0 z-30 flex flex-col justify-between p-6 bg-gradient-to-b from-[#060913]/65 via-[#060913]/80 to-[#060913]/95 backdrop-blur-[3px]">
-            <div class="mt-20 text-center">
-                <div class="inline-block px-3 py-1 mb-3 rounded-full text-[11px] font-bold tracking-widest uppercase bg-cyan-500/10 text-cyan-300 border border-cyan-400/25">
-                    Cyber-Sketchpad Runner
-                </div>
-                <h1 class="text-5xl font-black tracking-tighter text-white">
-                    INK <span class="bg-gradient-to-r from-cyan-400 to-amber-300 bg-clip-text text-transparent">RUNNER</span>
-                </h1>
-                <p class="mt-3 text-sm text-slate-300 max-w-xs mx-auto leading-relaxed">
-                    Dein Läufer kann <span class="text-white font-semibold">nicht springen</span>. Zeichne mit dem Finger Brücken & Rampen direkt in seinen Weg!
-                </p>
-            </div>
-
-            <!-- Animierte Finger-Vorschau: Brücke über Abgrund zeichnen -->
-            <div class="glass-panel rounded-2xl p-4 my-auto border-cyan-500/25 relative overflow-hidden">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-center text-cyan-300 mb-2">
-                    So funktioniert's
-                </div>
-                <div class="relative h-28 w-full flex items-center justify-center">
-                    <svg viewBox="0 0 260 100" class="w-full h-full overflow-visible">
-                        <!-- Linke Plattform -->
-                        <rect x="10" y="68" width="62" height="16" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
-                        <!-- Rechte Plattform -->
-                        <rect x="188" y="54" width="62" height="16" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
-                        <!-- Abgrund-Warnung -->
-                        <line x1="78" y1="92" x2="182" y2="92" stroke="#f43f5e" stroke-width="2" stroke-dasharray="4 4" opacity="0.6"/>
-                        <!-- Gezeichnete Tinte-Brücke -->
-                        <path d="M 66 68 Q 130 48 192 54" fill="none" stroke="#22d3ee" stroke-width="5" stroke-linecap="round" class="anim-stroke"/>
-                        <!-- Läufer-Kugel -->
-                        <circle cx="48" cy="58" r="8" fill="#ffffff" stroke="#22d3ee" stroke-width="3"/>
-                        <!-- Animierter Finger-Indikator -->
-                        <g class="anim-finger" style="transform-origin: 66px 68px;">
-                            <circle cx="66" cy="68" r="11" fill="rgba(34, 211, 238, 0.25)" stroke="#22d3ee" stroke-width="1.5"/>
-                            <circle cx="66" cy="68" r="4" fill="#ffffff"/>
-                        </g>
-                    </svg>
-                </div>
-                <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300 mt-1 pt-2 border-t border-white/10">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-cyan-400 font-bold">↘ Rampen:</span> Bergab gibt Tempo-Boost!
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-amber-300 font-bold">⚡ Tinte:</span> Lädt nur auf festem Boden.
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-5">
-                <button id="startBtn" class="w-full py-4 rounded-2xl font-black text-lg tracking-wider uppercase text-slate-950 bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 shadow-[0_0_30px_rgba(34,211,238,0.4)] active:scale-95 transition">
-                    Jetzt Zeichnen & Laufen
-                </button>
-            </div>
+        <div class="hud-meta">
+          <span id="modeHudLabel" class="is-hidden">Tages-Skizze</span>
+          <span id="modeHudSep" class="is-hidden" aria-hidden="true">·</span>
+          <span>Rekord <strong id="bestDisplay" class="tabular-nums">0 m</strong></span>
+          <span aria-hidden="true">·</span>
+          <span id="zoneDisplay">Atelier-Karo</span>
+          <span id="comboWrap" class="hud-combo is-hidden">
+            <span aria-hidden="true">·</span>
+            <strong id="comboDisplay" class="tabular-nums">2× Fluss</strong>
+          </span>
         </div>
+      </div>
 
-        <!-- Game-Over-Overlay (Sofortiger Neustart ohne Ladezeit) -->
-        <div id="gameOverScreen" class="hidden absolute inset-0 z-30 flex flex-col justify-center items-center p-6 bg-[#050811]/85 backdrop-blur-md">
-            <div class="glass-panel w-full rounded-3xl p-6 text-center border-white/10 shadow-2xl">
-                <div id="newRecordBadge" class="hidden inline-block px-3 py-1 mb-2 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                    🏆 Neuer Rekord!
-                </div>
-                <h2 class="text-3xl font-black tracking-tight text-white">LAUF BEENDET</h2>
-                <p id="deathReason" class="text-xs text-slate-400 mt-1">In den Abgrund gestürzt</p>
+      <div class="hud-actions">
+        <button id="pauseBtn" type="button" class="icon-btn is-hidden" aria-label="Pause" title="Pause (P)">
+          <svg id="iconPause" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <line x1="8" y1="5" x2="8" y2="19" />
+            <line x1="16" y1="5" x2="16" y2="19" />
+          </svg>
+          <svg id="iconPlay" class="is-hidden" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M7 5.5v13l11-6.5-11-6.5z" />
+          </svg>
+        </button>
 
-                <div class="grid grid-cols-2 gap-3 my-6">
-                    <div class="bg-white/5 rounded-2xl p-3 border border-white/5">
-                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Punkte</div>
-                        <div id="finalScore" class="text-3xl font-black text-white mt-0.5">0</div>
-                    </div>
-                    <div class="bg-white/5 rounded-2xl p-3 border border-white/5">
-                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Rekord</div>
-                        <div id="finalBest" class="text-3xl font-black text-cyan-400 mt-0.5">0</div>
-                    </div>
-                </div>
+        <button id="muteBtn" type="button" class="icon-btn" aria-label="Ton umschalten" title="Ton (M)">
+          <svg id="iconSoundOn" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="iconSoundOff" class="is-hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </header>
 
-                <div class="flex justify-around text-xs text-slate-300 mb-6 px-2">
-                    <div>Orbs: <span id="statOrbs" class="font-bold text-amber-300">0</span></div>
-                    <div>Max Combo: <span id="statMaxCombo" class="font-bold text-cyan-300">1x</span></div>
-                </div>
-
-                <button id="restartBtn" class="w-full py-4 rounded-2xl font-black text-lg tracking-wider uppercase text-slate-950 bg-gradient-to-r from-cyan-400 to-amber-300 shadow-[0_0_25px_rgba(34,211,238,0.35)] active:scale-95 transition">
-                    Sofort Nochmal
-                </button>
-            </div>
-        </div>
+    <!-- Sanfte Zonen-Einblendung beim Kapitelwechsel -->
+    <div id="zoneBanner" class="zone-banner" aria-hidden="true">
+      <span id="zoneBannerChapter" class="zone-banner-kicker">Kapitel 2</span>
+      <span id="zoneBannerTitle" class="zone-banner-title">Architektur-Skizze</span>
     </div>
 
-    <script>
-        /**
-         * INK RUNNER – Plattform-Erschaffer / Bridge Builder
-         * Mobile-First Hochformat-Prototyp mit Physik-Kollision für gezeichnete Linien,
-         * Tinte-Ressourcenmanagement, Rampen-Boosts, Laser-Hindernissen & Web Audio Synth.
-         */
-
-        // --- WEB AUDIO SYNTHESIZER ---
-        class SoundEngine {
-            constructor() {
-                this.ctx = null;
-                this.muted = false;
-                this.lastScribbleTime = 0;
-            }
-
-            init() {
-                if (!this.ctx) {
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (AudioCtx) this.ctx = new AudioCtx();
-                }
-                if (this.ctx && this.ctx.state === 'suspended') {
-                    this.ctx.resume();
-                }
-            }
-
-            toggleMute() {
-                this.muted = !this.muted;
-                return this.muted;
-            }
-
-            // Sanftes Zeichen-Geräusch, moduliert durch die Zeichengeschwindigkeit & verbleibende Tinte
-            playDrawTick(speedRatio, inkRatio) {
-                if (this.muted || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                if (now - this.lastScribbleTime < 0.045) return;
-                this.lastScribbleTime = now;
-
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-
-                osc.type = 'sine';
-                const baseFreq = 280 + inkRatio * 240 + Math.min(260, speedRatio * 180);
-                osc.frequency.setValueAtTime(baseFreq, now);
-                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.15, now + 0.04);
-
-                gain.gain.setValueAtTime(0.055, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.045);
-            }
-
-            playEmptyInk() {
-                if (this.muted || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                if (now - this.lastScribbleTime < 0.16) return;
-                this.lastScribbleTime = now;
-
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(150, now);
-                osc.frequency.linearRampToValueAtTime(110, now + 0.08);
-
-                gain.gain.setValueAtTime(0.07, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.09);
-            }
-
-            playOrb(combo) {
-                if (this.muted || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-
-                osc.type = 'triangle';
-                const pitch = Math.min(1320, 540 + combo * 55);
-                osc.frequency.setValueAtTime(pitch, now);
-                osc.frequency.exponentialRampToValueAtTime(pitch * 1.45, now + 0.12);
-
-                gain.gain.setValueAtTime(0.15, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.13);
-            }
-
-            playBoost() {
-                if (this.muted || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(220, now);
-                osc.frequency.exponentialRampToValueAtTime(520, now + 0.18);
-
-                gain.gain.setValueAtTime(0.1, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.19);
-            }
-
-            playCrash() {
-                if (this.muted || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(170, now);
-                osc.frequency.exponentialRampToValueAtTime(34, now + 0.36);
-
-                gain.gain.setValueAtTime(0.26, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.38);
-            }
-        }
-
-        // --- DOM & CANVAS SETUP ---
-        const shell = document.getElementById('app-shell');
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const sound = new SoundEngine();
-
-        const scoreDisplay = document.getElementById('scoreDisplay');
-        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
-        const comboBadge = document.getElementById('comboBadge');
-        const comboText = document.getElementById('comboText');
-        const inkBarFill = document.getElementById('inkBarFill');
-        const inkLabel = document.getElementById('inkLabel');
-        const inkStatusHint = document.getElementById('inkStatusHint');
-        const startScreen = document.getElementById('startScreen');
-        const gameOverScreen = document.getElementById('gameOverScreen');
-        const finalScoreEl = document.getElementById('finalScore');
-        const finalBestEl = document.getElementById('finalBest');
-        const newRecordBadge = document.getElementById('newRecordBadge');
-        const deathReasonEl = document.getElementById('deathReason');
-        const statOrbsEl = document.getElementById('statOrbs');
-        const statMaxComboEl = document.getElementById('statMaxCombo');
-
-        let bestScore = parseInt(localStorage.getItem('ink_runner_best') || '0', 10);
-        bestScoreDisplay.textContent = bestScore;
-
-        let width = 0;
-        let height = 0;
-        let dpr = 1;
-
-        function resizeCanvas() {
-            const rect = shell.getBoundingClientRect();
-            width = rect.width;
-            height = rect.height;
-            dpr = Math.min(window.devicePixelRatio || 1, 2);
-            canvas.width = width * dpr;
-            canvas.height = height * dpr;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
-
-        // --- SPIELZUSTAND & KONSTANTEN ---
-        const STATE = { MENU: 0, PLAYING: 1, GAMEOVER: 2 };
-        let currentState = STATE.MENU;
-        let lastTime = 0;
-
-        // Kamera & Weltkoordinaten
-        let cameraX = 0;
-        let score = 0;
-        let combo = 1;
-        let maxCombo = 1;
-        let orbsCollected = 0;
-        let screenShake = 0;
-        let flashAlpha = 0;
-        let flashColor = '#22d3ee';
-
-        // Tinte-Ressource (0 bis 100)
-        const MAX_INK = 100;
-        let ink = MAX_INK;
-        const INK_COST_PER_PX = 0.21;      // Verbrauch pro gezeichnetem Pixel
-        const INK_REGEN_BASE = 46;         // Schnelle Regeneration auf festen Basis-Plattformen (/Sek)
-        const INK_REGEN_AIR = 3.5;         // Minimale Notfall-Regeneration in der Luft/auf Tinte (/Sek)
-
-        // Läufer-Physik (Weltkoordinaten)
-        const runner = {
-            x: 90,
-            y: 260,
-            vx: 215,
-            vy: 0,
-            radius: 13,
-            baseSpeed: 215,
-            boostTimer: 0,
-            onBasePlatform: false,
-            onInk: false,
-            grounded: false,
-            trail: [],
-            squash: 1
-        };
-
-        // Weltobjekte
-        let basePlatforms = [];   // Feste Neon-Plattformen { x, y, w, h }
-        let inkStrokes = [];      // Gezeichnete Linien { points: [{x, y}], alpha: 1, fading: false }
-        let currentStroke = null; // Aktuell gezogener Strich
-        let orbs = [];            // Energie-Orbs { x, y, collected, bobPhase }
-        let lasers = [];          // Rote Laser-Hindernisse { x, y, w, h }
-        let particles = [];
-        let floatingTexts = [];
-        let nextSpawnX = 0;
-        let lastPatternType = -1;
-
-        // --- POINTER / TOUCH ZEICHEN-STEUERUNG ---
-        let isDrawing = false;
-        let activePointerId = null;
-        let lastScreenPt = null;
-
-        function getCanvasCoords(e) {
-            const rect = shell.getBoundingClientRect();
-            return {
-                x: e.clientX - rect.left,
-                y: e.clientY - rect.top
-            };
-        }
-
-        function screenToWorld(sx, sy) {
-            return {
-                x: sx + cameraX,
-                y: sy
-            };
-        }
-
-        canvas.addEventListener('pointerdown', (e) => {
-            if (currentState !== STATE.PLAYING) return;
-            if (isDrawing) return;
-            sound.init();
-            canvas.setPointerCapture(e.pointerId);
-            isDrawing = true;
-            activePointerId = e.pointerId;
-
-            const sPt = getCanvasCoords(e);
-            lastScreenPt = sPt;
-
-            if (ink > 1) {
-                const wPt = screenToWorld(sPt.x, sPt.y);
-                currentStroke = {
-                    points: [wPt],
-                    alpha: 1.0,
-                    crossedX: -Infinity
-                };
-                inkStrokes.push(currentStroke);
-                spawnParticles(wPt.x, wPt.y, '#22d3ee', 5, 80);
-            } else {
-                sound.playEmptyInk();
-            }
-        });
-
-        canvas.addEventListener('pointermove', (e) => {
-            if (!isDrawing || e.pointerId !== activePointerId || currentState !== STATE.PLAYING) return;
-            const sPt = getCanvasCoords(e);
-            if (!lastScreenPt) {
-                lastScreenPt = sPt;
-                return;
-            }
-
-            const dx = sPt.x - lastScreenPt.x;
-            const dy = sPt.y - lastScreenPt.y;
-            const dist = Math.hypot(dx, dy);
-
-            // Mindestabstand für saubere, glatte Segmente (verhindert Mikro-Zittern)
-            if (dist >= 6) {
-                if (ink <= 0.5) {
-                    // Tinte leer! Strich beenden
-                    currentStroke = null;
-                    sound.playEmptyInk();
-                    lastScreenPt = sPt;
-                    return;
-                }
-
-                // Falls kein aktiver Strich existiert (z. B. nach kurzem Leerlauf), neu starten
-                if (!currentStroke) {
-                    const prevW = screenToWorld(lastScreenPt.x, lastScreenPt.y);
-                    currentStroke = { points: [prevW], alpha: 1.0, crossedX: -Infinity };
-                    inkStrokes.push(currentStroke);
-                }
-
-                // Segmentlänge an verfügbare Tinte anpassen
-                const maxAffordableDist = ink / INK_COST_PER_PX;
-                const actualDist = Math.min(dist, maxAffordableDist);
-                const ratio = actualDist / dist;
-
-                const clampedScreenX = lastScreenPt.x + dx * ratio;
-                const clampedScreenY = lastScreenPt.y + dy * ratio;
-
-                ink = Math.max(0, ink - actualDist * INK_COST_PER_PX);
-                const wPt = screenToWorld(clampedScreenX, clampedScreenY);
-                currentStroke.points.push(wPt);
-
-                // Zeichen-Funken & Sound
-                if (Math.random() < 0.45) {
-                    spawnParticles(wPt.x, wPt.y, ink < 25 ? '#fbbf24' : '#22d3ee', 2, 55);
-                }
-                sound.playDrawTick(actualDist / 25, ink / MAX_INK);
-
-                lastScreenPt = { x: clampedScreenX, y: clampedScreenY };
-            }
-        });
-
-        function endDrawing(e) {
-            if (e.pointerId !== activePointerId) return;
-            isDrawing = false;
-            activePointerId = null;
-            currentStroke = null;
-            lastScreenPt = null;
-        }
-
-        canvas.addEventListener('pointerup', endDrawing);
-        canvas.addEventListener('pointercancel', endDrawing);
-
-        // UI Buttons
-        document.getElementById('startBtn').addEventListener('click', startGame);
-        document.getElementById('restartBtn').addEventListener('click', startGame);
-
-        const muteBtn = document.getElementById('muteBtn');
-        const iconSoundOn = document.getElementById('iconSoundOn');
-        const iconSoundOff = document.getElementById('iconSoundOff');
-
-        muteBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            sound.init();
-            const isMuted = sound.toggleMute();
-            iconSoundOn.classList.toggle('hidden', isMuted);
-            iconSoundOff.classList.toggle('hidden', !isMuted);
-        });
-
-        // --- SPIELSTART & GAME OVER ---
-        function startGame() {
-            sound.init();
-            currentState = STATE.PLAYING;
-            startScreen.classList.add('hidden');
-            gameOverScreen.classList.add('hidden');
-            newRecordBadge.classList.add('hidden');
-
-            score = 0;
-            combo = 1;
-            maxCombo = 1;
-            orbsCollected = 0;
-            ink = MAX_INK;
-            screenShake = 0;
-            flashAlpha = 0;
-
-            basePlatforms = [];
-            inkStrokes = [];
-            currentStroke = null;
-            orbs = [];
-            lasers = [];
-            particles = [];
-            floatingTexts = [];
-            lastPatternType = -1;
-
-            // Sichere Start-Plattform unter dem Läufer
-            const startPlatY = height * 0.62;
-            const startPlatW = width * 0.92;
-            basePlatforms.push({
-                x: 20,
-                y: startPlatY,
-                w: startPlatW,
-                h: 20
-            });
-
-            runner.x = 95;
-            runner.y = startPlatY - runner.radius;
-            runner.baseSpeed = 215;
-            runner.vx = runner.baseSpeed;
-            runner.vy = 0;
-            runner.boostTimer = 0;
-            runner.onBasePlatform = true;
-            runner.onInk = false;
-            runner.grounded = true;
-            runner.trail = [];
-            runner.squash = 1;
-
-            cameraX = 0;
-            nextSpawnX = 20 + startPlatW;
-
-            // Erste Abschnitte vorausgenerieren
-            while (nextSpawnX < cameraX + width * 2.5) {
-                generateNextSegment();
-            }
-
-            updateHUD();
-        }
-
-        function triggerGameOver(reasonText) {
-            if (currentState === STATE.GAMEOVER) return;
-            currentState = STATE.GAMEOVER;
-            isDrawing = false;
-            currentStroke = null;
-
-            sound.playCrash();
-            screenShake = 18;
-            flashAlpha = 0.42;
-            flashColor = '#f43f5e';
-
-            if (navigator.vibrate) {
-                navigator.vibrate([45, 30, 85]);
-            }
-
-            spawnParticles(runner.x, runner.y, '#22d3ee', 28, 280);
-            spawnParticles(runner.x, runner.y, '#ffffff', 16, 200);
-
-            const finalInt = Math.floor(score);
-            let isNewRecord = false;
-            if (finalInt > bestScore) {
-                bestScore = finalInt;
-                localStorage.setItem('ink_runner_best', bestScore.toString());
-                bestScoreDisplay.textContent = bestScore;
-                isNewRecord = true;
-            }
-
-            finalScoreEl.textContent = finalInt;
-            finalBestEl.textContent = bestScore;
-            statOrbsEl.textContent = orbsCollected;
-            statMaxComboEl.textContent = maxCombo + 'x';
-            deathReasonEl.textContent = reasonText;
-
-            if (isNewRecord && finalInt > 0) {
-                newRecordBadge.classList.remove('hidden');
-            }
-
-            setTimeout(() => {
-                if (currentState === STATE.GAMEOVER) {
-                    gameOverScreen.classList.remove('hidden');
-                }
-            }, 190);
-        }
-
-        // --- PROZEDURALE STRECKEN-GENERIERUNG ---
-        function generateNextSegment() {
-            // Schwierigkeit skaliert sanft mit der Punktzahl
-            const difficulty = Math.min(1, score / 1400);
-
-            // Sichere Y-Grenzen im Hochformat (damit immer genug Platz zum Zeichnen bleibt)
-            const minY = height * 0.34;
-            const maxY = height * 0.76;
-
-            // Lückenbreite zwischen Plattformen
-            const minGap = 115 + difficulty * 55;
-            const maxGap = 185 + difficulty * 85;
-            const gap = minGap + Math.random() * (maxGap - minGap);
-
-            // Nächste Plattform-Position & Breite
-            const prevPlat = basePlatforms[basePlatforms.length - 1];
-            const prevY = prevPlat ? prevPlat.y : height * 0.62;
-
-            // Höhenunterschied begrenzen, damit Rampen fair zeichbar bleiben
-            const deltaY = (Math.random() - 0.52) * (150 + difficulty * 60);
-            const nextY = Math.max(minY, Math.min(maxY, prevY + deltaY));
-            const nextW = Math.max(115, (185 - difficulty * 45) + Math.random() * 75);
-            const nextX = nextSpawnX + gap;
-
-            // Muster für die Lücke auswählen (Orbs & Laser)
-            let pattern;
-            do {
-                pattern = Math.floor(Math.random() * 4);
-            } while (pattern === lastPatternType);
-            lastPatternType = pattern;
-
-            const gapCenterX = nextSpawnX + gap * 0.5;
-            const midY = (prevY + nextY) * 0.5;
-
-            if (pattern === 0) {
-                // Hoher Orb-Bogen über dem Abgrund (belohnt geschwungene Rampen)
-                const arcHeight = 58 + Math.random() * 28;
-                orbs.push({ x: gapCenterX - 24, y: midY - arcHeight * 0.75, collected: false, bob: 0 });
-                orbs.push({ x: gapCenterX,      y: midY - arcHeight,        collected: false, bob: 1 });
-                orbs.push({ x: gapCenterX + 24, y: midY - arcHeight * 0.75, collected: false, bob: 2 });
-            } else if (pattern === 1 && gap > 135) {
-                // Schwebender roter Laser in der Mitte -> Spieler muss untendurch oder obendrüber zeichnen!
-                const laserY = midY - 12;
-                lasers.push({
-                    x: gapCenterX - 10,
-                    y: laserY - 26,
-                    w: 20,
-                    h: 52
-                });
-                // Belohnungs-Orbs oberhalb UND unterhalb des Lasers
-                orbs.push({ x: gapCenterX, y: laserY - 54, collected: false, bob: 0.5 });
-                orbs.push({ x: gapCenterX, y: laserY + 52, collected: false, bob: 2.2 });
-            } else if (pattern === 2) {
-                // Diagonale Orb-Linie Richtung nächster Plattform
-                for (let k = -1; k <= 1; k++) {
-                    const t = (k + 1) / 2;
-                    const ox = nextSpawnX + gap * (0.25 + t * 0.5);
-                    const oy = prevY + (nextY - prevY) * t - 34;
-                    orbs.push({ x: ox, y: oy, collected: false, bob: k + 1 });
-                }
-            } else {
-                // Einzelner High-Value Orb über der Plattform-Kante
-                orbs.push({ x: nextX + nextW * 0.35, y: nextY - 36, collected: false, bob: 0 });
-            }
-
-            // Optional: Laser-Hindernis direkt auf einer breiteren Plattform (zwingt zu einer Überbrückungs-Rampe)
-            if (nextW > 175 && Math.random() < 0.35 + difficulty * 0.25) {
-                const lx = nextX + nextW * 0.52;
-                lasers.push({
-                    x: lx - 9,
-                    y: nextY - 46,
-                    w: 18,
-                    h: 46
-                });
-                orbs.push({ x: lx, y: nextY - 72, collected: false, bob: 1.4 });
-            }
-
-            basePlatforms.push({
-                x: nextX,
-                y: nextY,
-                w: nextW,
-                h: 20
-            });
-
-            nextSpawnX = nextX + nextW;
-        }
-
-        // --- PHYSIK & KOLLISIONS-LOGIK ---
-        function closestPointOnSegment(px, py, ax, ay, bx, by) {
-            const abx = bx - ax;
-            const aby = by - ay;
-            const abLenSq = abx * abx + aby * aby;
-            if (abLenSq === 0) return { x: ax, y: ay, t: 0 };
-            let t = ((px - ax) * abx + (py - ay) * aby) / abLenSq;
-            t = Math.max(0, Math.min(1, t));
-            return {
-                x: ax + t * abx,
-                y: ay + t * aby,
-                t: t
-            };
-        }
-
-        function updatePhysics(dt) {
-            // Grundgeschwindigkeit steigt langsam mit der Distanz
-            runner.baseSpeed = Math.min(340, 215 + score * 0.065);
-
-            // Boost-Timer verarbeiten (durch Bergab-Rampen)
-            if (runner.boostTimer > 0) {
-                runner.boostTimer = Math.max(0, runner.boostTimer - dt);
-            }
-            const targetVx = runner.baseSpeed * (runner.boostTimer > 0 ? 1.32 : 1.0);
-            runner.vx += (targetVx - runner.vx) * 8 * dt;
-
-            // Gravitation anwenden
-            const GRAVITY = 1280;
-            runner.vy += GRAVITY * dt;
-            runner.vy = Math.min(820, runner.vy);
-
-            // Position integrieren
-            runner.x += runner.vx * dt;
-            runner.y += runner.vy * dt;
-
-            runner.onBasePlatform = false;
-            runner.onInk = false;
-            runner.grounded = false;
-
-            const R = runner.radius;
-            const INK_THICKNESS = 4.5;
-
-            // 1. Kollision mit festen Basis-Plattformen (Top-Surface + sanfte Kanten-Toleranz)
-            for (const plat of basePlatforms) {
-                if (runner.x + R > plat.x && runner.x - R < plat.x + plat.w) {
-                    const platTop = plat.y;
-                    const platBottom = plat.y + plat.h;
-
-                    // Landung von oben auf der Plattform
-                    if (runner.vy >= 0 && (runner.y + R) >= platTop && (runner.y - R * 0.4) <= platTop + 14) {
-                        if (runner.vy > 260) runner.squash = 1.28;
-                        runner.y = platTop - R;
-                        runner.vy = 0;
-                        runner.onBasePlatform = true;
-                        runner.grounded = true;
-                    } else if (runner.x - R < plat.x && runner.y + R > platTop + 6 && runner.y - R < platBottom) {
-                        // Frontal gegen die Plattformkante geprallt -> kleiner Abpraller
-                        runner.x = plat.x - R;
-                        runner.vx = Math.max(40, runner.vx * 0.35);
-                    }
-                }
-            }
-
-            // 2. Kollision mit allen gezeichneten Tinte-Brücken (Kapsel-/Segment-Kollision)
-            for (const stroke of inkStrokes) {
-                const pts = stroke.points;
-                if (pts.length < 2) continue;
-
-                // Markiere X-Fortschritt, damit der Strich hinter dem Läufer verblasst
-                if (runner.x > stroke.crossedX) {
-                    stroke.crossedX = runner.x;
-                }
-
-                for (let i = 0; i < pts.length - 1; i++) {
-                    const a = pts[i];
-                    const b = pts[i + 1];
-
-                    // Schneller Bounding-Box-Check
-                    const minX = Math.min(a.x, b.x) - R - INK_THICKNESS;
-                    const maxX = Math.max(a.x, b.x) + R + INK_THICKNESS;
-                    if (runner.x < minX || runner.x > maxX) continue;
-
-                    const closest = closestPointOnSegment(runner.x, runner.y, a.x, a.y, b.x, b.y);
-                    const dx = runner.x - closest.x;
-                    const dy = runner.y - closest.y;
-                    const dist = Math.hypot(dx, dy);
-                    const minDist = R + INK_THICKNESS;
-
-                    if (dist < minDist && dist > 0.0001) {
-                        // Normale vom Segment zum Läufer
-                        let nx = dx / dist;
-                        let ny = dy / dist;
-
-                        // Segmentrichtung (von links nach rechts normalisiert)
-                        let sx = b.x - a.x;
-                        let sy = b.y - a.y;
-                        if (sx < 0) {
-                            sx = -sx;
-                            sy = -sy;
-                        }
-                        const slopeAngle = Math.atan2(sy, sx); // negativ = bergauf, positiv = bergab
-                        const maxClimbRad = (52 * Math.PI) / 180; // ~52 Grad maximale Steigung
-
-                        // Läuft der Läufer auf der Oberseite der Linie?
-                        if (ny < -0.25) {
-                            if (slopeAngle < -maxClimbRad) {
-                                // Zu steile Wand (> 52° bergauf): sanft abprallen statt hochlaufen
-                                const overlap = minDist - dist;
-                                runner.x += nx * overlap;
-                                runner.y += ny * overlap;
-                                runner.vx = Math.max(65, runner.vx * 0.55);
-                            } else {
-                                // Sauber auf der Rampe/Brücke laufen!
-                                const overlap = minDist - dist;
-                                runner.x += nx * overlap;
-                                runner.y += ny * overlap;
-                                runner.onInk = true;
-                                runner.grounded = true;
-
-                                // Geschwindigkeit entlang der Neigung anpassen
-                                const targetVyOnSlope = runner.vx * Math.tan(slopeAngle);
-                                if (runner.vy > targetVyOnSlope) {
-                                    runner.vy = targetVyOnSlope;
-                                }
-
-                                // Bergab-Boost bei spürbarem Gefälle (> 14°)
-                                if (slopeAngle > 0.24 && runner.boostTimer <= 0.1) {
-                                    if (runner.boostTimer === 0) sound.playBoost();
-                                    runner.boostTimer = 0.45;
-                                    if (Math.random() < 0.35) {
-                                        spawnParticles(runner.x, runner.y + R, '#fbbf24', 2, 70);
-                                    }
-                                }
-                            }
-                        } else if (ny > 0.45 && runner.vy < 0) {
-                            // Von unten gegen eine Linie gestoßen (Decken-Kollision)
-                            const overlap = minDist - dist;
-                            runner.x += nx * overlap;
-                            runner.y += ny * overlap;
-                            runner.vy = Math.max(0, runner.vy * -0.2);
-                        }
-                    }
-                }
-            }
-
-            // 3. Tinte-Regeneration (Schnell auf festen Basis-Plattformen, langsam sonst)
-            if (runner.onBasePlatform) {
-                ink = Math.min(MAX_INK, ink + INK_REGEN_BASE * dt);
-            } else {
-                ink = Math.min(MAX_INK, ink + INK_REGEN_AIR * dt);
-            }
-
-            // 4. Energie-Orbs einsammeln
-            for (const orb of orbs) {
-                if (orb.collected) continue;
-                orb.bob += 4.5 * dt;
-                const oy = orb.y + Math.sin(orb.bob) * 4;
-                const d = Math.hypot(runner.x - orb.x, runner.y - oy);
-
-                if (d < R + 14) {
-                    orb.collected = true;
-                    orbsCollected++;
-                    combo = Math.min(10, combo + 1);
-                    if (combo > maxCombo) maxCombo = combo;
-
-                    const pts = 25 * combo;
-                    score += pts;
-                    // Kleiner Tinte-Bonus pro Orb!
-                    ink = Math.min(MAX_INK, ink + 12);
-
-                    sound.playOrb(combo);
-                    spawnParticles(orb.x, oy, '#fbbf24', 12, 150);
-                    addFloatingText(orb.x, oy - 16, `+${pts}`, '#fbbf24');
-                }
-            }
-
-            // 5. Kollision mit roten Lasern prüfen
-            for (const laser of lasers) {
-                // Kreis-Rechteck-Kollision (mit fairer 3px Toleranz)
-                const pad = 3;
-                const closestX = Math.max(laser.x + pad, Math.min(runner.x, laser.x + laser.w - pad));
-                const closestY = Math.max(laser.y + pad, Math.min(runner.y, laser.y + laser.h - pad));
-                const dist = Math.hypot(runner.x - closestX, runner.y - closestY);
-
-                if (dist < R) {
-                    triggerGameOver('Vom Laser-Strahl getroffen!');
-                    return;
-                }
-            }
-
-            // 6. Absturz in den Abgrund prüfen
-            if (runner.y - R > height + 30) {
-                triggerGameOver('In den Abgrund gestürzt!');
-                return;
-            }
-
-            // Kamera folgt dem Läufer sanft (Läufer bleibt im linken Drittel, damit rechts viel Platz zum Zeichnen ist)
-            const targetCamX = runner.x - width * 0.26;
-            cameraX += (targetCamX - cameraX) * Math.min(1, 14 * dt);
-
-            // Distanz-Punkte & Squash-Animation
-            score += (runner.vx * dt) * 0.05;
-            runner.squash += (1 - runner.squash) * 12 * dt;
-
-            // Trail aktualisieren
-            runner.trail.unshift({ x: runner.x, y: runner.y, boost: runner.boostTimer > 0 });
-            if (runner.trail.length > 16) runner.trail.pop();
-        }
-
-        function update(dt) {
-            if (screenShake > 0) screenShake = Math.max(0, screenShake - 65 * dt);
-            if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 1.8 * dt);
-
-            // Partikel & Floating Texts animieren
-            for (let i = particles.length - 1; i >= 0; i--) {
-                const p = particles[i];
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                p.life -= p.decay * dt;
-                if (p.life <= 0) particles.splice(i, 1);
-            }
-
-            for (let i = floatingTexts.length - 1; i >= 0; i--) {
-                const ft = floatingTexts[i];
-                ft.y -= 42 * dt;
-                ft.life -= 1.25 * dt;
-                if (ft.life <= 0) floatingTexts.splice(i, 1);
-            }
-
-            if (currentState !== STATE.PLAYING) {
-                // Sanfte Hintergrund-Bewegung im Startmenü
-                if (currentState === STATE.MENU) cameraX += 45 * dt;
-                return;
-            }
-
-            updatePhysics(dt);
-
-            // Neue Streckenabschnitte generieren & alte aufräumen
-            while (nextSpawnX < cameraX + width * 2.2) {
-                generateNextSegment();
-            }
-
-            // Gezeichnete Striche hinter dem Läufer langsam auflösen
-            for (let i = inkStrokes.length - 1; i >= 0; i--) {
-                const s = inkStrokes[i];
-                const lastPt = s.points[s.points.length - 1];
-                if (lastPt && lastPt.x < runner.x - 45 && s !== currentStroke) {
-                    s.alpha -= 1.35 * dt;
-                }
-                if (s.alpha <= 0 || (lastPt && lastPt.x < cameraX - 200)) {
-                    inkStrokes.splice(i, 1);
-                }
-            }
-
-            basePlatforms = basePlatforms.filter(p => p.x + p.w > cameraX - 150);
-            orbs = orbs.filter(o => !o.collected && o.x > cameraX - 100);
-            lasers = lasers.filter(l => l.x + l.w > cameraX - 100);
-
-            updateHUD();
-        }
-
-        function updateHUD() {
-            scoreDisplay.textContent = Math.floor(score);
-
-            // Tinte-Balken aktualisieren
-            const inkPct = Math.max(0, Math.min(100, (ink / MAX_INK) * 100));
-            inkBarFill.style.width = inkPct + '%';
-
-            if (inkPct < 22) {
-                inkBarFill.className = 'h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-[width] duration-75';
-                inkLabel.className = 'text-rose-400 flex items-center gap-1 animate-pulse';
-            } else {
-                inkBarFill.className = 'h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 transition-[width] duration-75';
-                inkLabel.className = 'text-cyan-300 flex items-center gap-1';
-            }
-
-            if (runner.onBasePlatform && inkPct < 99) {
-                inkStatusHint.textContent = '+ Lädt schnell auf!';
-                inkStatusHint.className = 'text-emerald-300 font-bold';
-            } else if (isDrawing) {
-                inkStatusHint.textContent = 'Zeichnet...';
-                inkStatusHint.className = 'text-cyan-300';
-            } else {
-                inkStatusHint.textContent = 'Lädt auf Plattformen';
-                inkStatusHint.className = 'text-slate-400';
-            }
-
-            if (combo > 1) {
-                comboBadge.classList.remove('opacity-0', 'scale-90');
-                comboBadge.classList.add('opacity-100', 'scale-100');
-                comboText.textContent = `${combo}x COMBO`;
-            } else {
-                comboBadge.classList.add('opacity-0', 'scale-90');
-                comboBadge.classList.remove('opacity-100', 'scale-100');
-            }
-        }
-
-        function spawnParticles(x, y, color, count, speedMax) {
-            for (let i = 0; i < count; i++) {
-                const angle = Math.random() * Math.PI * 2;
-                const speed = 30 + Math.random() * speedMax;
-                particles.push({
-                    x,
-                    y,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed,
-                    life: 1.0,
-                    decay: 1.7 + Math.random() * 1.4,
-                    size: 2 + Math.random() * 3.5,
-                    color
-                });
-            }
-        }
-
-        function addFloatingText(x, y, text, color) {
-            floatingTexts.push({ x, y, text, color, life: 1.0 });
-        }
-
-        // --- RENDERING (CYBER-BLUEPRINT STIL) ---
-        function draw() {
-            ctx.save();
-
-            if (screenShake > 0) {
-                ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-            }
-
-            ctx.clearRect(-20, -20, width + 40, height + 40);
-
-            // 1. Parallax-Blueprint-Raster (scrollt mit der Kamera)
-            const gridSize = 44;
-            const offsetX = -(cameraX * 0.5) % gridSize;
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.055)';
-            ctx.lineWidth = 1;
-
-            for (let x = offsetX; x < width; x += gridSize) {
-                ctx.beginPath();
-                ctx.moveTo(x, 0);
-                ctx.lineTo(x, height);
-                ctx.stroke();
-            }
-            for (let y = 0; y < height; y += gridSize) {
-                ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.lineTo(width, y);
-                ctx.stroke();
-            }
-
-            // 2. Gefahrenzone am unteren Bildschirmrand (Abgrund-Schimmer)
-            const abyssGrad = ctx.createLinearGradient(0, height - 70, 0, height);
-            abyssGrad.addColorStop(0, 'rgba(244, 63, 94, 0)');
-            abyssGrad.addColorStop(1, 'rgba(244, 63, 94, 0.22)');
-            ctx.fillStyle = abyssGrad;
-            ctx.fillRect(0, height - 70, width, 70);
-
-            // Welt-Transformation anwenden
-            ctx.save();
-            ctx.translate(-cameraX, 0);
-
-            // 3. Feste Basis-Plattformen zeichnen
-            for (const plat of basePlatforms) {
-                ctx.save();
-                // Plattform-Körper
-                ctx.fillStyle = '#0f172a';
-                roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 8);
-                ctx.fill();
-
-                // Leuchtende Oberkante (zeigt Tinte-Regenerationszone an)
-                ctx.shadowBlur = 12;
-                ctx.shadowColor = '#38bdf8';
-                ctx.strokeStyle = '#38bdf8';
-                ctx.lineWidth = 2;
-                roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 8);
-                ctx.stroke();
-
-                // Energie-Lade-Streifen oben auf der Plattform
-                ctx.fillStyle = '#7dd3fc';
-                roundRect(ctx, plat.x + 6, plat.y + 2, Math.max(0, plat.w - 12), 3, 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            // 4. Gezeichnete Tinte-Brücken & Rampen rendern
-            for (const stroke of inkStrokes) {
-                const pts = stroke.points;
-                if (pts.length < 2) continue;
-
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, stroke.alpha);
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
-
-                // Äußerer Neon-Glow
-                ctx.shadowBlur = 16;
-                ctx.shadowColor = '#22d3ee';
-                ctx.strokeStyle = '#06b6d4';
-                ctx.lineWidth = 9;
-                ctx.beginPath();
-                ctx.moveTo(pts[0].x, pts[0].y);
-                for (let i = 1; i < pts.length; i++) {
-                    ctx.lineTo(pts[i].x, pts[i].y);
-                }
-                ctx.stroke();
-
-                // Heller innerer Kern
-                ctx.shadowBlur = 0;
-                ctx.strokeStyle = '#ecfeff';
-                ctx.lineWidth = 3.5;
-                ctx.stroke();
-                ctx.restore();
-            }
-
-            // 5. Energie-Orbs zeichnen
-            for (const orb of orbs) {
-                if (orb.collected) continue;
-                const oy = orb.y + Math.sin(orb.bob) * 4;
-                ctx.save();
-                ctx.shadowBlur = 16;
-                ctx.shadowColor = '#fbbf24';
-                ctx.fillStyle = '#fbbf24';
-                ctx.beginPath();
-                ctx.arc(orb.x, oy, 8.5, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.arc(orb.x, oy, 3.8, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            // 6. Rote Laser-Hindernisse zeichnen
-            for (const laser of lasers) {
-                ctx.save();
-                ctx.shadowBlur = 18;
-                ctx.shadowColor = '#f43f5e';
-                ctx.fillStyle = '#f43f5e';
-                roundRect(ctx, laser.x, laser.y, laser.w, laser.h, 7);
-                ctx.fill();
-
-                // Pulsierender heißer Kern
-                ctx.fillStyle = '#ffe4e6';
-                roundRect(ctx, laser.x + 5, laser.y + 5, laser.w - 10, laser.h - 10, 4);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            // 7. Läufer-Charakter & Leuchtschweif zeichnen
-            if (currentState !== STATE.GAMEOVER) {
-                // Schweif
-                for (let i = runner.trail.length - 1; i >= 0; i--) {
-                    const pt = runner.trail[i];
-                    const ratio = 1 - i / runner.trail.length;
-                    ctx.save();
-                    ctx.globalAlpha = ratio * 0.4;
-                    ctx.fillStyle = pt.boost ? '#fbbf24' : '#22d3ee';
-                    ctx.beginPath();
-                    ctx.arc(pt.x, pt.y, runner.radius * 0.88 * ratio, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.restore();
-                }
-
-                // Hauptkugel
-                ctx.save();
-                const isBoosted = runner.boostTimer > 0;
-                const mainColor = isBoosted ? '#fbbf24' : '#22d3ee';
-                ctx.translate(runner.x, runner.y);
-                ctx.scale(runner.squash, 2 - runner.squash);
-
-                ctx.shadowBlur = 22;
-                ctx.shadowColor = mainColor;
-                ctx.fillStyle = mainColor;
-                ctx.beginPath();
-                ctx.arc(0, 0, runner.radius, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Weißer Energiekern + Bewegungs-Auge nach rechts
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.arc(2.5, -1, runner.radius * 0.52, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            // 8. Partikel & Floating Texts
-            for (const p of particles) {
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, p.life);
-                ctx.fillStyle = p.color;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            for (const ft of floatingTexts) {
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, ft.life);
-                ctx.font = '800 14px Inter, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillStyle = ft.color;
-                ctx.shadowBlur = 8;
-                ctx.shadowColor = 'rgba(0,0,0,0.85)';
-                ctx.fillText(ft.text, ft.x, ft.y);
-                ctx.restore();
-            }
-
-            ctx.restore(); // Ende Welt-Transformation
-
-            // 9. Bildschirm-Blitz bei Crash
-            if (flashAlpha > 0) {
-                ctx.fillStyle = flashColor;
-                ctx.globalAlpha = flashAlpha;
-                ctx.fillRect(0, 0, width, height);
-            }
-
-            ctx.restore();
-        }
-
-        function roundRect(ctx, x, y, w, h, r) {
-            ctx.beginPath();
-            ctx.moveTo(x + r, y);
-            ctx.arcTo(x + w, y, x + w, y + h, r);
-            ctx.arcTo(x + w, y + h, x, y + h, r);
-            ctx.arcTo(x, y + h, x, y, r);
-            ctx.arcTo(x, y, x + w, y, r);
-            ctx.closePath();
-        }
-
-        // --- HAUPTSCHLEIFE ---
-        function gameLoop(timestamp) {
-            if (!lastTime) lastTime = timestamp;
-            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
-            lastTime = timestamp;
-
-            update(dt);
-            draw();
-
-            requestAnimationFrame(gameLoop);
-        }
-
-        window.onload = function () {
-            resizeCanvas();
-            requestAnimationFrame(gameLoop);
-        };
-    </script>
+    <!-- Start-Ansicht -->
+    <section id="titleOverlay" class="overlay overlay-title" aria-label="Startmenü">
+      <div class="sheet sheet-title">
+        <p class="sheet-kicker">Skizzenbuch-Läufer · Endlos-Tusche</p>
+        <h1 class="sheet-heading">Ink Runner</h1>
+        <p class="sheet-lead">
+          Zeichne elastische Tusche-Brücken, Schanzen und Wellen direkt in den Weg.
+          Beim Zeichnen läuft die Zeit sanft langsamer — perfekt für Pendel und Boost-Tore.
+        </p>
+
+        <div class="sketch-demo" aria-hidden="true">
+          <svg viewBox="0 0 340 88" class="demo-svg">
+            <path d="M 10 68 L 94 68 L 94 80 L 10 80 Z" class="demo-plat" />
+            <path d="M 244 52 L 330 52 L 330 64 L 244 64 Z" class="demo-plat" />
+            <path d="M 88 67 Q 168 34 250 51" class="demo-ink" />
+            <circle cx="168" cy="36" r="5" class="demo-drop" />
+            <circle cx="192" cy="40" r="4" class="demo-drop" />
+            <g class="demo-runner">
+              <circle cx="56" cy="46" r="5.5" fill="currentColor" />
+              <path d="M 56 52 L 54 61 M 54 61 L 48 67 M 54 61 L 62 66 M 55 54 L 63 57" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none" />
+              <path d="M 52 51 Q 42 48 36 53" stroke="var(--ink-accent)" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            </g>
+            <g class="demo-nib">
+              <circle cx="88" cy="67" r="10" fill="rgba(29, 91, 214, 0.14)" stroke="var(--ink-accent)" stroke-width="1.5" />
+              <circle cx="88" cy="67" r="3" fill="var(--ink-accent)" />
+            </g>
+          </svg>
+          <div class="demo-hints">
+            <span>Zeichnen = Zeitlupe</span>
+            <span aria-hidden="true">·</span>
+            <span>Tore geben Schub</span>
+            <span aria-hidden="true">·</span>
+            <span>Pendel &amp; Rotstift meiden</span>
+          </div>
+        </div>
+
+        <!-- Modus-Umschalter: Endlos vs. Tages-Skizze -->
+        <div class="mode-switch" role="group" aria-label="Spielmodus">
+          <button type="button" class="mode-btn is-active" data-mode="endless">Endlos</button>
+          <button type="button" class="mode-btn" data-mode="daily">Tages-Skizze</button>
+        </div>
+        <p id="modeNote" class="mode-note tabular-nums">Rekord: 0 m</p>
+
+        <!-- Kompakte Tinten- & Schal-Stil-Auswahl -->
+        <div class="style-section">
+          <div class="style-header">
+            <span class="style-label">Tinten-Stil</span>
+            <span id="titleStyleCaption" class="style-caption">Atelier-Blau</span>
+          </div>
+          <div id="titleStyleSwatches" class="style-swatches" role="radiogroup" aria-label="Tinten-Stil wählen"></div>
+        </div>
+
+        <div class="sheet-actions">
+          <button id="startBtn" type="button" class="btn-primary">Loslaufen</button>
+          <a href="../" class="btn-link">Zur Spielwiese</a>
+        </div>
+        <p class="sheet-footnote">Tipp: Du kannst auch einfach direkt auf dem Papier loszeichnen.</p>
+      </div>
+    </section>
+
+    <!-- Pause-Ansicht -->
+    <section id="pauseOverlay" class="overlay is-hidden" aria-label="Pausenmenü">
+      <div class="sheet sheet-compact">
+        <p class="sheet-kicker">Kurze Verschnaufpause</p>
+        <h2 class="sheet-subheading">Pausiert</h2>
+        <div class="sheet-actions">
+          <button id="resumeBtn" type="button" class="btn-primary">Weiter</button>
+          <button id="pauseRestartBtn" type="button" class="btn-secondary">Neu starten</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lauf-Ende-Ansicht -->
+    <section id="gameOverOverlay" class="overlay is-hidden" aria-label="Lauf beendet">
+      <div class="sheet sheet-compact">
+        <p id="recordLine" class="sheet-kicker sheet-kicker-accent is-hidden">Neuer Rekord</p>
+        <h2 class="sheet-subheading">Seite zu Ende</h2>
+        <p id="deathReason" class="sheet-lead">Über den Seitenrand gestürzt.</p>
+        <p id="unlockNotice" class="unlock-notice is-hidden"></p>
+
+        <dl class="summary-grid">
+          <div class="summary-item">
+            <dt>Distanz</dt>
+            <dd id="finalScore" class="tabular-nums">0 m</dd>
+          </div>
+          <div class="summary-item">
+            <dt id="finalBestLabel">Rekord</dt>
+            <dd id="finalBest" class="tabular-nums">0 m</dd>
+          </div>
+          <div class="summary-item">
+            <dt>Tropfen</dt>
+            <dd id="finalDrops" class="tabular-nums">0</dd>
+          </div>
+          <div class="summary-item">
+            <dt>Kapitel</dt>
+            <dd id="finalZone">Atelier-Karo</dd>
+          </div>
+        </dl>
+
+        <div class="mode-switch mode-switch-compact" role="group" aria-label="Spielmodus wechseln">
+          <button type="button" class="mode-btn is-active" data-mode="endless">Endlos</button>
+          <button type="button" class="mode-btn" data-mode="daily">Tages-Skizze</button>
+        </div>
+
+        <div class="style-section style-section-compact">
+          <div class="style-header">
+            <span class="style-label">Tinten-Stil</span>
+            <span id="overStyleCaption" class="style-caption">Atelier-Blau</span>
+          </div>
+          <div id="overStyleSwatches" class="style-swatches" role="radiogroup" aria-label="Tinten-Stil wechseln"></div>
+        </div>
+
+        <div class="sheet-actions">
+          <button id="restartBtn" type="button" class="btn-primary">Nochmal</button>
+          <a href="../" class="btn-link">Zur Spielwiese</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./game.js"></script>
 </body>
 </html>
