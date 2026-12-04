@@ -36,7 +36,8 @@
   "nachtweiche": "Nachtweiche",
   "dual-pulse": "DUAL PULSE",
   "ink-runner": "INK RUNNER",
-  "vortex-tunnel": "VORTEX TUNNEL"
+  "vortex-tunnel": "VORTEX TUNNEL",
+  "chroma-rush": "Chroma Rush"
  },
  "eintraege": [
   {
@@ -2195,6 +2196,13 @@
    "spiel": "vortex-tunnel",
    "art": "neu",
    "text": "360°-Endless-Runner mit drehbarem Oktagon-Tunnel, Laserbarrieren, Abgründen, Energie-Orbs und Near-Miss-System.",
+   "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-04",
+   "spiel": "chroma-rush",
+   "art": "neu",
+   "text": "3D-Endless-Runner mit drei Spuren, Farbtank, einfärbbaren Blöcken, Farbtore und Regenbogen-Turbo.",
    "von": "ChatGPT"
   }
  ]
