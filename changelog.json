@@ -39,7 +39,8 @@
   "vortex-tunnel": "VORTEX TUNNEL",
   "chroma-rush": "Chroma Rush",
   "dual-pulse-3d": "DUAL PULSE 3D",
-  "formica-empire": "Formica: Empire of the Soil"
+  "formica-empire": "Formica: Empire of the Soil",
+  "scrap-force": "SCRAP FORCE"
  },
  "eintraege": [
   {
@@ -2235,6 +2236,13 @@
    "spiel": "formica-empire",
    "art": "neu",
    "text": "Ameisen-Simulation mit 3D- und 2.5D-Modus hinzugefügt; Simulation und Bedienelemente repariert, Ausdauer, Kolonieziele, Nestbelohnungen und kompakteres HUD ergänzt.",
+   "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-04",
+   "spiel": "scrap-force",
+   "art": "neu",
+   "text": "Spielbarer Testbuild 0.1 mit Three.js, Rapier-Metallphysik, 36 prozeduralen Einsätzen, Fahrzeugen, Upgrades, Spezialmodulen, Basisproduktion und Touch-Steuerung. Geräte- und Browsertests stehen noch aus.",
    "von": "ChatGPT"
   }
  ]
