@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chroma Rush – 3D Endless Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #18181b;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .comic-border {
+            border: 4px solid #09090b;
+            box-shadow: 5px 5px 0px #09090b;
+        }
+        .comic-border-sm {
+            border: 3px solid #09090b;
+            box-shadow: 3px 3px 0px #09090b;
+        }
+        .comic-btn {
+            border: 4px solid #09090b;
+            box-shadow: 6px 6px 0px #09090b;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .comic-btn:active {
+            transform: translate(3px, 3px);
+            box-shadow: 3px 3px 0px #09090b;
+        }
+        @keyframes rainbowBg {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .rainbow-bar {
+            background: linear-gradient(270deg, #00f0ff, #ff007f, #ffe600, #00ff66, #00f0ff);
+            background-size: 400% 400%;
+            animation: rainbowBg 1.5s ease infinite;
+        }
+        @keyframes pulseFast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .turbo-pulse {
+            animation: pulseFast 0.4s infinite;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Minimalistisches HUD -->
+    <div id="hud" class="hidden absolute top-0 left-0 w-full p-4 md:p-6 pointer-events-none z-10 flex flex-col gap-3">
+        <div class="flex justify-between items-start gap-4 max-w-4xl mx-auto w-full">
+            <!-- Links: Farbtank & Aktuelle Farbe -->
+            <div class="flex flex-col gap-1.5 w-44 sm:w-64">
+                <div class="flex justify-between items-center text-white text-xs sm:text-sm font-bold tracking-wider uppercase drop-shadow-[0_2px_0_rgba(0,0,0,1)]">
+                    <span id="color-label">FARBLOS</span>
+                    <span id="tank-percent">0%</span>
+                </div>
+                <div class="w-full h-6 sm:h-7 bg-zinc-800 rounded-xl comic-border-sm overflow-hidden p-0.5">
+                    <div id="ink-bar" class="h-full rounded-lg transition-all duration-100 bg-zinc-500" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Mitte: Combo Multiplikator -->
+            <div id="combo-box" class="flex flex-col items-center justify-center bg-white px-4 py-1.5 rounded-2xl comic-border-sm transition-transform duration-150">
+                <span class="text-[10px] sm:text-xs font-bold text-zinc-500 uppercase tracking-widest leading-none">COMBO</span>
+                <span id="combo-value" class="text-xl sm:text-2xl font-bold text-zinc-900 leading-tight">x1</span>
+            </div>
+
+            <!-- Rechts: Distanz & Punkte -->
+            <div class="flex flex-col items-end bg-white px-4 py-1.5 rounded-2xl comic-border-sm">
+                <div class="flex items-baseline gap-1.5">
+                    <span id="score-value" class="text-xl sm:text-2xl font-bold text-zinc-900 leading-tight">0</span>
+                    <span class="text-xs font-bold text-zinc-500">PKT</span>
+                </div>
+                <span id="distance-value" class="text-xs font-bold text-zinc-600">0 m</span>
+            </div>
+        </div>
+
+        <!-- Regenbogen-Turbo Banner -->
+        <div id="turbo-banner" class="hidden mx-auto px-5 py-1.5 rounded-full rainbow-bar comic-border-sm text-zinc-950 font-bold text-sm sm:text-base tracking-wider uppercase turbo-pulse">
+            ★ REGENBOGEN-TURBO AKTIV! ★
+        </div>
+    </div>
+
+    <!-- Floating Feedback Text (z.B. +100, FALSCHE FARBE!) -->
+    <div id="feedback-container" class="absolute inset-0 pointer-events-none flex items-center justify-center z-10"></div>
+
+    <!-- Startbildschirm -->
+    <div id="start-screen" class="absolute inset-0 bg-zinc-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+        <div class="bg-white max-w-md w-full rounded-3xl p-6 sm:p-8 comic-border text-center flex flex-col gap-5">
+            <div>
+                <div class="inline-block px-3 py-1 rounded-full bg-zinc-900 text-white text-xs font-bold tracking-widest uppercase mb-2">
+                    3D Endless Runner
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-bold text-zinc-950 tracking-tight">
+                    CHROMA <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-500 via-pink-500 to-yellow-500">RUSH</span>
+                </h1>
+                <p class="text-zinc-600 text-sm sm:text-base mt-2">
+                    Bringe Farbe in eine graue Welt! Sammle Farbkugeln, färbe graue Blöcke ein und durchbrich nur Tore deiner eigenen Farbe.
+                </p>
+            </div>
+
+            <!-- Kurzanleitung -->
+            <div class="bg-zinc-100 rounded-2xl p-4 border-2 border-zinc-900 text-left text-xs sm:text-sm space-y-2 text-zinc-800">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-4 h-4 rounded-full bg-[#00e5ff] border-2 border-black shrink-0"></span>
+                    <span class="w-4 h-4 rounded-full bg-[#ff1e8a] border-2 border-black shrink-0 -ml-3.5"></span>
+                    <span class="w-4 h-4 rounded-full bg-[#ffd500] border-2 border-black shrink-0 -ml-3.5"></span>
+                    <span><b>Farbtöpfe sammeln:</b> Füllt deinen Tank & wechselt deine Farbe.</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="w-4 h-4 rounded bg-zinc-400 border-2 border-black shrink-0"></span>
+                    <span><b>Graue Blöcke berühren:</b> Färbt sie bunt ein & erhöht deine Combo!</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="w-4 h-4 rounded border-2 border-pink-500 bg-pink-500/30 shrink-0"></span>
+                    <span><b>Farbige Tore:</b> Nur mit <b>exakt derselben Farbe</b> passierbar!</span>
+                </div>
+                <div class="pt-1 border-t border-zinc-300 text-zinc-600 font-medium text-center">
+                    Steuerung: <b>A / D</b> oder <b>Pfeiltasten</b> • <b>Leertaste / W</b> = Sprung (oder Wischen)
+                </div>
+            </div>
+
+            <button id="start-btn" class="w-full py-4 rounded-2xl bg-[#00e5ff] hover:bg-[#33ecff] text-zinc-950 font-bold text-xl uppercase tracking-wider comic-btn cursor-pointer">
+                SPIEL STARTEN
+            </button>
+        </div>
+    </div>
+
+    <!-- Game-Over-Screen -->
+    <div id="gameover-screen" class="hidden absolute inset-0 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+        <div class="bg-white max-w-md w-full rounded-3xl p-6 sm:p-8 comic-border text-center flex flex-col gap-5">
+            <div>
+                <span class="inline-block px-3 py-1 rounded-full bg-pink-500 text-white text-xs font-bold tracking-widest uppercase mb-2 border-2 border-black">
+                    FARBE LEER!
+                </span>
+                <h2 class="text-4xl font-bold text-zinc-950">LAUF BEENDET</h2>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 bg-zinc-100 p-4 rounded-2xl border-2 border-zinc-900">
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-zinc-500 uppercase">PUNKTE</span>
+                    <span id="final-score" class="text-2xl sm:text-3xl font-bold text-zinc-950">0</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-zinc-500 uppercase">HIGHSCORE</span>
+                    <span id="final-highscore" class="text-2xl sm:text-3xl font-bold text-pink-600">0</span>
+                </div>
+                <div class="flex flex-col col-span-2 pt-2 border-t border-zinc-300">
+                    <span class="text-xs font-bold text-zinc-500 uppercase">ZURÜCKGELEGTE DISTANZ</span>
+                    <span id="final-distance" class="text-lg font-bold text-zinc-800">0 m</span>
+                </div>
+            </div>
+
+            <button id="restart-btn" class="w-full py-4 rounded-2xl bg-[#ffd500] hover:bg-[#ffe033] text-zinc-950 font-bold text-xl uppercase tracking-wider comic-btn cursor-pointer">
+                NOCHMAL SPIELEN
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * CHROMA RUSH - 3D Endless Runner Prototyp
+ * Abstrakter Cel-Shading / Comic-Look mit Outlines, 3 Spuren, Farbtank-Mechanik & Web Audio API
+ */
+
+// --- WEB AUDIO SYNTHESIZER (Dynamische Soundeffekte ohne externe Dateien) ---
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    playTone(freq, type, duration, vol = 0.15, slideTo = null) {
+        if (!this.enabled || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo) {
+                osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+            }
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        } catch (e) {}
+    }
+
+    playLaneSwitch() {
+        this.playTone(260, 'triangle', 0.08, 0.1, 340);
+    }
+
+    playJump() {
+        this.playTone(220, 'sine', 0.22, 0.16, 540);
+    }
+
+    playPickupColor(colorKey) {
+        const baseFreqs = { cyan: 523.25, magenta: 587.33, yellow: 659.25 }; // C5, D5, E5
+        const f = baseFreqs[colorKey] || 523.25;
+        this.playTone(f, 'sine', 0.18, 0.18, f * 1.5);
+    }
+
+    playPaintBlock(combo) {
+        // Tonhöhe steigt mit der Combo
+        const pitch = Math.min(880, 330 + combo * 28);
+        this.playTone(pitch, 'triangle', 0.15, 0.18, pitch * 1.25);
+    }
+
+    playGatePass() {
+        this.playTone(440, 'sine', 0.12, 0.15, 660);
+        setTimeout(() => this.playTone(660, 'sine', 0.18, 0.15, 880), 60);
+    }
+
+    playDamage() {
+        this.playTone(180, 'sawtooth', 0.28, 0.22, 75);
+    }
+
+    playTurbo() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.2, 0.16), idx * 65);
+        });
+    }
+}
+
+const sfx = new SoundEngine();
+
+// --- SPIEL-KONFIGURATION & FARBEN ---
+const PALETTE = {
+    none:    { name: 'FARBLOS', hex: 0x71717a, css: '#71717a' },
+    cyan:    { name: 'CYAN',    hex: 0x00e5ff, css: '#00e5ff' },
+    magenta: { name: 'MAGENTA', hex: 0xff1e8a, css: '#ff1e8a' },
+    yellow:  { name: 'GELB',    hex: 0xffd500, css: '#ffd500' }
+};
+const COLOR_KEYS = ['cyan', 'magenta', 'yellow'];
+const LANES = [-3.2, 0, 3.2];
+
+// --- GLOBALE VARIABLEN ---
+let scene, camera, renderer;
+let playerGroup, playerMesh, playerRing;
+let groundTiles = [];
+let worldObjects = [];
+let particles = [];
+
+let gameState = 'START'; // START, PLAYING, GAMEOVER
+let currentLane = 1; // 0 = Links, 1 = Mitte, 2 = Rechts
+let targetX = 0;
+
+// Sprung-Physik
+let playerY = 0;
+let velocityY = 0;
+let isJumping = false;
+const GRAVITY = -38;
+const JUMP_FORCE = 14.5;
+
+// Spielwerte
+let activeColor = 'none';
+let inkAmount = 0; // 0 bis 100
+let score = 0;
+let highscore = parseInt(localStorage.getItem('chroma_rush_highscore') || '0', 10);
+let distance = 0;
+let combo = 1;
+let turboTimer = 0;
+const TURBO_COMBO_THRESHOLD = 8;
+const TURBO_DURATION = 6.0;
+
+let baseSpeed = 24;
+let currentSpeed = 24;
+let spawnTimer = 0;
+let rowCounter = 0;
+let clock = new THREE.Clock();
+
+// --- CEL-SHADING HILFSFUNKTIONEN (Comic-Outlines & Toon-Material) ---
+function createToonMaterial(hexColor, opacity = 1.0) {
+    return new THREE.MeshToonMaterial({
+        color: hexColor,
+        transparent: opacity < 1.0,
+        opacity: opacity
+    });
+}
+
+function addComicOutline(mesh, geometry, thickness = 1.06) {
+    const outlineMat = new THREE.MeshBasicMaterial({
+        color: 0x09090b,
+        side: THREE.BackSide
+    });
+    const outline = new THREE.Mesh(geometry, outlineMat);
+    outline.scale.set(thickness, thickness, thickness);
+    mesh.add(outline);
+    return outline;
+}
+
+// --- INITIALISIERUNG DER 3D-SZENE ---
+function initThree() {
+    const container = document.getElementById('game-container');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xd4d4d8); // Tristes Hellgrau am Anfang
+    scene.fog = new THREE.Fog(0xd4d4d8, 35, 95);
+
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0, 5.2, 9.5);
+    camera.lookAt(0, 1.5, -8);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Beleuchtung für Cel-Shading
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
+    dirLight.position.set(12, 24, 15);
+    scene.add(dirLight);
+
+    createPlayer();
+    createTrack();
+
+    window.addEventListener('resize', onWindowResize);
+}
+
+function createPlayer() {
+    playerGroup = new THREE.Group();
+
+    // Abstrakter geometrischer Läufer (Kapsel / Kristall-Avatar im Comic-Look)
+    const bodyGeo = new THREE.CylinderGeometry(0.55, 0.65, 1.35, 16);
+    const bodyMat = createToonMaterial(PALETTE.none.hex);
+    playerMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    playerMesh.position.y = 0.75;
+    addComicOutline(playerMesh, bodyGeo, 1.08);
+    playerGroup.add(playerMesh);
+
+    // Kopf-Kugel
+    const headGeo = new THREE.SphereGeometry(0.48, 16, 16);
+    const headMesh = new THREE.Mesh(headGeo, bodyMat);
+    headMesh.position.y = 1.65;
+    addComicOutline(headMesh, headGeo, 1.09);
+    playerGroup.add(headMesh);
+    playerGroup.headMesh = headMesh;
+
+    // Farb-Aura-Ring am Boden
+    const ringGeo = new THREE.RingGeometry(0.75, 0.98, 24);
+    const ringMat = new THREE.MeshBasicMaterial({
+        color: PALETTE.none.hex,
+        side: THREE.DoubleSide
+    });
+    playerRing = new THREE.Mesh(ringGeo, ringMat);
+    playerRing.rotation.x = -Math.PI / 2;
+    playerRing.position.y = 0.04;
+    playerGroup.add(playerRing);
+
+    scene.add(playerGroup);
+}
+
+function createTrack() {
+    // Endlose 3-spurige Bahn aus Segmenten
+    const segmentLength = 10;
+    const numSegments = 14;
+
+    for (let i = 0; i < numSegments; i++) {
+        const segGroup = new THREE.Group();
+        const zPos = 10 - i * segmentLength;
+        segGroup.position.z = zPos;
+
+        // Hauptbahn
+        const roadGeo = new THREE.BoxGeometry(11.2, 0.6, segmentLength);
+        const roadMat = createToonMaterial(0xe4e4e7);
+        const road = new THREE.Mesh(roadGeo, roadMat);
+        road.position.y = -0.3;
+        segGroup.add(road);
+
+        // Schwarze Comic-Randstreifen
+        const borderGeo = new THREE.BoxGeometry(0.35, 0.7, segmentLength);
+        const borderMat = new THREE.MeshBasicMaterial({ color: 0x18181b });
+        const leftBorder = new THREE.Mesh(borderGeo, borderMat);
+        leftBorder.position.set(-5.6, -0.25, 0);
+        const rightBorder = new THREE.Mesh(borderGeo, borderMat);
+        rightBorder.position.set(5.6, -0.25, 0);
+        segGroup.add(leftBorder, rightBorder);
+
+        // Dezente Spurtrenner
+        const lineGeo = new THREE.PlaneGeometry(0.14, segmentLength * 0.65);
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xa1a1aa, side: THREE.DoubleSide });
+        [-1.6, 1.6].forEach(lx => {
+            const line = new THREE.Mesh(lineGeo, lineMat);
+            line.rotation.x = -Math.PI / 2;
+            line.position.set(lx, 0.02, 0);
+            segGroup.add(line);
+        });
+
+        // Abstrakte Hintergrund-Monolithen links & rechts neben der Bahn
+        [-1, 1].forEach(side => {
+            if (Math.random() > 0.35) {
+                const h = 3 + Math.random() * 8;
+                const w = 1.8 + Math.random() * 2.2;
+                const decoGeo = new THREE.BoxGeometry(w, h, w);
+                const decoMat = createToonMaterial(0xa1a1aa);
+                const deco = new THREE.Mesh(decoGeo, decoMat);
+                deco.position.set(side * (9.5 + Math.random() * 8), h / 2 - 1, (Math.random() - 0.5) * 4);
+                addComicOutline(deco, decoGeo, 1.05);
+                segGroup.add(deco);
+                segGroup.deco = deco;
+            }
+        });
+
+        scene.add(segGroup);
+        groundTiles.push(segGroup);
+    }
+}
+
+// --- OBJEKTE SPAWNEN (Farbkugeln, Graue Blöcke, Farbige Barrieren/Tore) ---
+function spawnRow() {
+    rowCounter++;
+    const zSpawn = -95;
+
+    // Muster wählen:
+    // 0: Farbige Tore auf allen 3 Spuren (mind. 1 Tor passend zur aktuellen oder gerade gespawnten Farbe!)
+    // 1: Farbtöpfe + Graue einfärbbare Blöcke
+    // 2: Mischung aus grauen Säulen & Farbkugeln
+    const pattern = (rowCounter % 4 === 0) ? 0 : (Math.random() < 0.55 ? 1 : 2);
+
+    if (pattern === 0) {
+        // --- FARBIGE BARRIEREN / TORE ---
+        // Wir stellen sicher, dass mindestens eine Spur die aktuelle Farbe des Spielers hat (oder eine Zufallsfarbe, falls farblos)
+        const guaranteedColor = activeColor !== 'none'
+            ? activeColor
+            : COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+
+        const guaranteedLane = Math.floor(Math.random() * 3);
+
+        for (let lane = 0; lane < 3; lane++) {
+            const cKey = (lane === guaranteedLane)
+                ? guaranteedColor
+                : COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+
+            createColorGate(lane, zSpawn, cKey);
+        }
+    } else if (pattern === 1) {
+        // --- FARBKUGELN & GRAUE OBJEKTE ---
+        const orbLane = Math.floor(Math.random() * 3);
+        const orbColor = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+        createColorOrb(orbLane, zSpawn, orbColor);
+
+        for (let lane = 0; lane < 3; lane++) {
+            if (lane !== orbLane && Math.random() < 0.75) {
+                createGrayBlock(lane, zSpawn, Math.random() < 0.35);
+            }
+        }
+    } else {
+        // --- GRAUE SÄULEN-REIHE ZUM EINFÄRBEN ---
+        for (let lane = 0; lane < 3; lane++) {
+            if (Math.random() < 0.8) {
+                createGrayBlock(lane, zSpawn, false);
+            } else {
+                const cKey = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+                createColorOrb(lane, zSpawn, cKey);
+            }
+        }
+    }
+}
+
+function createColorOrb(lane, z, colorKey) {
+    const group = new THREE.Group();
+    group.position.set(LANES[lane], 1.0, z);
+
+    // Leuchtende Farbkugel / Farbtopf
+    const geo = new THREE.OctahedronGeometry(0.68, 1);
+    const mat = createToonMaterial(PALETTE[colorKey].hex);
+    const mesh = new THREE.Mesh(geo, mat);
+    addComicOutline(mesh, geo, 1.09);
+    group.add(mesh);
+
+    // Schwebender Ring darum
+    const ringGeo = new THREE.TorusGeometry(0.9, 0.08, 8, 24);
+    const ringMat = new THREE.MeshBasicMaterial({ color: PALETTE[colorKey].hex });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    group.add(ring);
+
+    scene.add(group);
+    worldObjects.push({
+        type: 'orb',
+        lane,
+        mesh: group,
+        innerMesh: mesh,
+        colorKey,
+        collected: false
+    });
+}
+
+function createGrayBlock(lane, z, isTall) {
+    const height = isTall ? 2.5 : 1.3;
+    const geo = new THREE.BoxGeometry(2.1, height, 1.5);
+    const mat = createToonMaterial(0x71717a); // Neutrales Grau
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(LANES[lane], height / 2, z);
+    addComicOutline(mesh, geo, 1.05);
+
+    scene.add(mesh);
+    worldObjects.push({
+        type: 'gray_block',
+        lane,
+        mesh,
+        height,
+        painted: false
+    });
+}
+
+function createColorGate(lane, z, colorKey) {
+    const group = new THREE.Group();
+    group.position.set(LANES[lane], 0, z);
+
+    const cHex = PALETTE[colorKey].hex;
+
+    // Linker & Rechter Torpfosten
+    const postGeo = new THREE.BoxGeometry(0.35, 3.2, 0.45);
+    const postMat = createToonMaterial(cHex);
+    const leftPost = new THREE.Mesh(postGeo, postMat);
+    leftPost.position.set(-1.15, 1.6, 0);
+    addComicOutline(leftPost, postGeo, 1.07);
+
+    const rightPost = new THREE.Mesh(postGeo, postMat);
+    rightPost.position.set(1.15, 1.6, 0);
+    addComicOutline(rightPost, postGeo, 1.07);
+
+    // Oberer Torbalken
+    const topGeo = new THREE.BoxGeometry(2.65, 0.45, 0.5);
+    const topBar = new THREE.Mesh(topGeo, postMat);
+    topBar.position.set(0, 3.2, 0);
+    addComicOutline(topBar, topGeo, 1.06);
+
+    // Halbtransparente Energie-Barriere in der Mitte
+    const barrierGeo = new THREE.PlaneGeometry(2.0, 2.95);
+    const barrierMat = new THREE.MeshBasicMaterial({
+        color: cHex,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide
+    });
+    const barrier = new THREE.Mesh(barrierGeo, barrierMat);
+    barrier.position.set(0, 1.5, 0);
+
+    group.add(leftPost, rightPost, topBar, barrier);
+    scene.add(group);
+
+    worldObjects.push({
+        type: 'gate',
+        lane,
+        mesh: group,
+        barrier,
+        colorKey,
+        passed: false
+    });
+}
+
+// --- PARTIKEL-EFFEKTE BEIM EINFÄRBEN ---
+function spawnColorSplash(pos, hexColor, count = 14) {
+    const geo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+    const mat = new THREE.MeshBasicMaterial({ color: hexColor });
+
+    for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(pos);
+        p.position.y += 0.6;
+        const vel = new THREE.Vector3(
+            (Math.random() - 0.5) * 11,
+            Math.random() * 9 + 3,
+            (Math.random() - 0.5) * 11
+        );
+        scene.add(p);
+        particles.push({ mesh: p, vel, life: 0.55 });
+    }
+}
+
+// --- FLOATING FEEDBACK TEXT ---
+function showFeedback(text, colorCss) {
+    const container = document.getElementById('feedback-container');
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.color = colorCss;
+    el.className = 'absolute font-bold text-2xl sm:text-3xl uppercase tracking-wider drop-shadow-[0_3px_0_rgba(0,0,0,1)] transition-all duration-500 transform -translate-y-12';
+    container.appendChild(el);
+
+    requestAnimationFrame(() => {
+        el.style.transform = 'translateY(-95px) scale(1.15)';
+        el.style.opacity = '0';
+    });
+
+    setTimeout(() => el.remove(), 520);
+}
+
+// --- SPIELER-FARBE & HUD AKTUALISIEREN ---
+function setPlayerColor(colorKey) {
+    activeColor = colorKey;
+    const hex = PALETTE[colorKey].hex;
+    playerMesh.material.color.setHex(hex);
+    playerGroup.headMesh.material.color.setHex(hex);
+    playerRing.material.color.setHex(hex);
+}
+
+function updateHUD() {
+    const bar = document.getElementById('ink-bar');
+    const label = document.getElementById('color-label');
+    const pct = document.getElementById('tank-percent');
+    const comboVal = document.getElementById('combo-value');
+    const scoreVal = document.getElementById('score-value');
+    const distVal = document.getElementById('distance-value');
+    const turboBanner = document.getElementById('turbo-banner');
+
+    const clampedInk = Math.max(0, Math.min(100, Math.round(inkAmount)));
+    bar.style.width = clampedInk + '%';
+    pct.textContent = clampedInk + '%';
+
+    if (turboTimer > 0) {
+        bar.className = 'h-full rounded-lg transition-all duration-100 rainbow-bar';
+        label.textContent = 'REGENBOGEN';
+        label.style.color = '#ffe600';
+        turboBanner.classList.remove('hidden');
+    } else {
+        bar.className = 'h-full rounded-lg transition-all duration-100';
+        bar.style.backgroundColor = PALETTE[activeColor].css;
+        label.textContent = PALETTE[activeColor].name;
+        label.style.color = activeColor === 'none' ? '#a1a1aa' : PALETTE[activeColor].css;
+        turboBanner.classList.add('hidden');
+    }
+
+    comboVal.textContent = 'x' + combo;
+    scoreVal.textContent = Math.floor(score);
+    distVal.textContent = Math.floor(distance) + ' m';
+}
+
+// --- SPIELSTART & RESET ---
+function startGame() {
+    sfx.init();
+
+    // Alte Objekte aufräumen
+    worldObjects.forEach(obj => scene.remove(obj.mesh));
+    worldObjects = [];
+    particles.forEach(p => scene.remove(p.mesh));
+    particles = [];
+
+    // Status zurücksetzen
+    currentLane = 1;
+    targetX = LANES[1];
+    playerGroup.position.set(0, 0, 0);
+    playerY = 0;
+    velocityY = 0;
+    isJumping = false;
+
+    // Spieler startet mit einer zufälligen Startfarbe & 75% Tank
+    const startColor = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+    setPlayerColor(startColor);
+    inkAmount = 75;
+    score = 0;
+    distance = 0;
+    combo = 1;
+    turboTimer = 0;
+    baseSpeed = 24;
+    currentSpeed = 24;
+    spawnTimer = 0;
+    rowCounter = 0;
+
+    // Welt wieder neutral grau färben
+    scene.background.setHex(0xd4d4d8);
+    scene.fog.color.setHex(0xd4d4d8);
+    groundTiles.forEach(tile => {
+        if (tile.deco) tile.deco.material.color.setHex(0xa1a1aa);
+    });
+
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+
+    gameState = 'PLAYING';
+    updateHUD();
+}
+
+function triggerGameOver() {
+    gameState = 'GAMEOVER';
+    sfx.playDamage();
+
+    const finalScore = Math.floor(score);
+    if (finalScore > highscore) {
+        highscore = finalScore;
+        localStorage.setItem('chroma_rush_highscore', highscore.toString());
+    }
+
+    document.getElementById('final-score').textContent = finalScore;
+    document.getElementById('final-highscore').textContent = highscore;
+    document.getElementById('final-distance').textContent = Math.floor(distance) + ' m';
+
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+// --- STEUERUNG (Tastatur & Touch-Swipes) ---
+function moveLeft() {
+    if (gameState !== 'PLAYING') return;
+    if (currentLane > 0) {
+        currentLane--;
+        targetX = LANES[currentLane];
+        sfx.playLaneSwitch();
+    }
+}
+
+function moveRight() {
+    if (gameState !== 'PLAYING') return;
+    if (currentLane < 2) {
+        currentLane++;
+        targetX = LANES[currentLane];
+        sfx.playLaneSwitch();
+    }
+}
+
+function jump() {
+    if (gameState !== 'PLAYING') return;
+    if (!isJumping) {
+        velocityY = JUMP_FORCE;
+        isJumping = true;
+        sfx.playJump();
+    }
+}
+
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveLeft();
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') moveRight();
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        jump();
+    }
+});
+
+// Touch-Swipe Unterstützung
+let touchStartX = 0;
+let touchStartY = 0;
+window.addEventListener('touchstart', (e) => {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+}, { passive: true });
+
+window.addEventListener('touchend', (e) => {
+    if (gameState !== 'PLAYING') return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx > 30) moveRight();
+        else if (dx < -30) moveLeft();
+    } else {
+        if (dy < -30) jump();
+    }
+}, { passive: true });
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+
+// --- HAUPTSCHLEIFE (GAME LOOP) ---
+function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+
+    if (gameState === 'PLAYING') {
+        // Geschwindigkeit steigt langsam an; Turbo gibt Extra-Tempo
+        baseSpeed = Math.min(44, 24 + distance * 0.015);
+        const isTurbo = turboTimer > 0;
+        currentSpeed = isTurbo ? baseSpeed * 1.38 : baseSpeed;
+
+        if (isTurbo) {
+            turboTimer -= dt;
+            // Regenbogen-Farbwechsel am Spieler
+            const hue = (performance.now() * 0.002) % 1;
+            playerMesh.material.color.setHSL(hue, 1, 0.52);
+            playerGroup.headMesh.material.color.setHSL(hue, 1, 0.52);
+            playerRing.material.color.setHSL(hue, 1, 0.52);
+
+            if (turboTimer <= 0) {
+                turboTimer = 0;
+                setPlayerColor(activeColor);
+            }
+        } else {
+            // Farbtank leert sich langsam beim Laufen
+            inkAmount -= dt * 3.8;
+            if (inkAmount <= 0) {
+                inkAmount = 0;
+                setPlayerColor('none');
+                triggerGameOver();
+                return;
+            }
+        }
+
+        // Distanz & Punkte hochzählen
+        const stepZ = currentSpeed * dt;
+        distance += stepZ * 0.5;
+        score += stepZ * 0.4 * combo;
+
+        // Spurwechsel-Interpolation & Lauf-Animation
+        playerGroup.position.x += (targetX - playerGroup.position.x) * Math.min(1, dt * 16);
+
+        if (isJumping) {
+            playerY += velocityY * dt;
+            velocityY += GRAVITY * dt;
+            if (playerY <= 0) {
+                playerY = 0;
+                velocityY = 0;
+                isJumping = false;
+            }
+        }
+        playerGroup.position.y = playerY;
+
+        // Dynamisches Wippen beim Laufen
+        const bounce = isJumping ? 0 : Math.abs(Math.sin(performance.now() * 0.014)) * 0.14;
+        playerMesh.position.y = 0.75 + bounce;
+        playerGroup.headMesh.position.y = 1.65 + bounce * 1.2;
+
+        // Bodensegmente bewegen
+        groundTiles.forEach(tile => {
+            tile.position.z += stepZ;
+            if (tile.position.z > 15) {
+                tile.position.z -= groundTiles.length * 10;
+                // Wenn der Spieler eine aktive Farbe hat, werden manche Hintergrund-Monolithen mit eingefärbt!
+                if (tile.deco && (activeColor !== 'none' || isTurbo) && Math.random() < 0.45) {
+                    const hex = isTurbo
+                        ? PALETTE[COLOR_KEYS[Math.floor(Math.random() * 3)]].hex
+                        : PALETTE[activeColor].hex;
+                    tile.deco.material.color.setHex(hex);
+                }
+            }
+        });
+
+        // Neue Objektreihen spawnen
+        spawnTimer += stepZ;
+        if (spawnTimer >= 16) {
+            spawnTimer = 0;
+            spawnRow();
+        }
+
+        // Kollisionen & Bewegung aller Welt-Objekte prüfen
+        for (let i = worldObjects.length - 1; i >= 0; i--) {
+            const obj = worldObjects[i];
+            obj.mesh.position.z += stepZ;
+
+            if (obj.type === 'orb') {
+                obj.innerMesh.rotation.y += dt * 3;
+                obj.innerMesh.position.y = Math.sin(performance.now() * 0.006) * 0.18;
+            }
+
+            // Kollisionsfenster auf der Z-Achse (Spieler steht bei Z = 0)
+            const zDist = Math.abs(obj.mesh.position.z);
+            const sameLane = Math.abs(playerGroup.position.x - LANES[obj.lane]) < 1.05;
+
+            if (zDist < 1.15 && sameLane) {
+                if (obj.type === 'orb' && !obj.collected) {
+                    obj.collected = true;
+                    obj.mesh.visible = false;
+
+                    if (!isTurbo) setPlayerColor(obj.colorKey);
+                    inkAmount = Math.min(100, inkAmount + 38);
+                    score += 50 * combo;
+
+                    sfx.playPickupColor(obj.colorKey);
+                    spawnColorSplash(obj.mesh.position, PALETTE[obj.colorKey].hex, 16);
+                    showFeedback(PALETTE[obj.colorKey].name + '!', PALETTE[obj.colorKey].css);
+                }
+                else if (obj.type === 'gray_block' && !obj.painted) {
+                    // Kann übersprungen werden, wenn der Spieler hoch genug springt
+                    if (playerY < obj.height - 0.25) {
+                        if (activeColor !== 'none' || isTurbo) {
+                            obj.painted = true;
+                            const paintKey = isTurbo
+                                ? COLOR_KEYS[Math.floor(Math.random() * 3)]
+                                : activeColor;
+                            const paintHex = PALETTE[paintKey].hex;
+
+                            // Graues Objekt färbt sich bunt ein!
+                            obj.mesh.material.color.setHex(paintHex);
+                            obj.mesh.scale.set(1.12, 1.12, 1.12);
+
+                            if (!isTurbo) inkAmount = Math.max(5, inkAmount - 4);
+                            combo++;
+                            const pts = 100 * combo;
+                            score += pts;
+
+                            sfx.playPaintBlock(combo);
+                            spawnColorSplash(obj.mesh.position, paintHex, 18);
+                            showFeedback('+' + pts + ' (x' + combo + ')', PALETTE[paintKey].css);
+
+                            // Regenbogen-Turbo auslösen bei Kombo-Serie!
+                            if (!isTurbo && combo >= TURBO_COMBO_THRESHOLD) {
+                                turboTimer = TURBO_DURATION;
+                                inkAmount = 100;
+                                sfx.playTurbo();
+                                showFeedback('REGENBOGEN-TURBO!', '#ffe600');
+                            }
+                        } else {
+                            // Farblos gegen grauen Block -> Game Over
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+                else if (obj.type === 'gate' && !obj.passed) {
+                    obj.passed = true;
+
+                    if (isTurbo || activeColor === obj.colorKey) {
+                        // Exakt dieselbe Farbe (oder Turbo) -> Durchbruch!
+                        obj.barrier.visible = false;
+                        const bonus = 150 * combo;
+                        score += bonus;
+                        inkAmount = Math.min(100, inkAmount + 12);
+
+                        sfx.playGatePass();
+                        spawnColorSplash(obj.mesh.position, PALETTE[obj.colorKey].hex, 22);
+                        showFeedback('PERFEKT! +' + bonus, PALETTE[obj.colorKey].css);
+                    } else {
+                        // Falsche Farbe! Verliert ordentlich Farbe & Combo wird zurückgesetzt
+                        obj.barrier.visible = false;
+                        combo = 1;
+                        inkAmount -= 42;
+                        sfx.playDamage();
+                        spawnColorSplash(obj.mesh.position, 0x18181b, 20);
+                        showFeedback('FALSCHE FARBE!', '#ef4444');
+
+                        // Kamera-Wackeln
+                        camera.position.x = (Math.random() - 0.5) * 0.8;
+
+                        if (inkAmount <= 0) {
+                            inkAmount = 0;
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Objekte hinter der Kamera entfernen
+            if (obj.mesh.position.z > 14) {
+                scene.remove(obj.mesh);
+                worldObjects.splice(i, 1);
+            }
+        }
+
+        // Kamera sanft zentrieren
+        camera.position.x += (playerGroup.position.x * 0.35 - camera.position.x) * Math.min(1, dt * 8);
+
+        updateHUD();
+    } else if (gameState === 'START') {
+        // Sanfte Vorschau-Animation im Hintergrund des Startbildschirms
+        const t = performance.now() * 0.002;
+        playerGroup.position.y = Math.abs(Math.sin(t * 2)) * 0.3;
+        playerMesh.rotation.y = Math.sin(t) * 0.3;
+    }
+
+    // Partikel animieren
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.vel.y += GRAVITY * 0.6 * dt;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.8));
+        if (p.life <= 0) {
+            scene.remove(p.mesh);
+            particles.splice(i, 1);
+        }
+    }
+
+    renderer.render(scene, camera);
+}
+
+function onWindowResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+window.onload = function () {
+    initThree();
+    animate();
+};
+</script>
+</body>
+</html>
