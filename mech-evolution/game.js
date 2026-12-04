@@ -10,7 +10,7 @@ const zones = [
   "Inferno Zone",
   "Omega Complex",
 ];
-const colors = [0xa07a59, 0x697778, 0x727184, 0x81b9cb, 0x96534a, 0x576a87];
+const colors = [0x243245, 0x16353b, 0x302a41, 0x1d3e51, 0x452a31, 0x222944];
 const modes = [
   "Survival",
   "Elimination",
@@ -130,7 +130,7 @@ function piece(group, x, y, z, w, h, d, color, geo = cube) {
     materials.set(
       color,
       new THREE.MeshStandardMaterial({
-        color,
+        color: new THREE.Color(color).convertSRGBToLinear(),
         roughness: 0.72,
         metalness: 0.27,
       }),
@@ -143,8 +143,8 @@ function piece(group, x, y, z, w, h, d, color, geo = cube) {
 }
 function mech(stage, enemy = false) {
   const g = new THREE.Group(),
-    paint = enemy ? 0xbb5351 : 0xef9f3c,
-    dark = 0x293740,
+    paint = enemy ? 0xef224a : 0x00bd9b,
+    dark = 0x152436,
     trim = enemy ? 0xff7357 : 0x91f5e1;
   g.userData.legs = [];
   for (const s of [-1, 1]) {
@@ -214,12 +214,12 @@ function clearWorld() {
 }
 function arena(z) {
   clearWorld();
-  scene.background = new THREE.Color(colors[z]).multiplyScalar(0.47);
-  scene.fog = new THREE.FogExp2(scene.background, 0.014);
+  scene.background = new THREE.Color(0x040914);
+  scene.fog = new THREE.FogExp2(scene.background, 0.008);
   piece(terrain, 0, -0.35, 0, 63, 0.7, 63, colors[z]);
   for (let i = -30; i <= 30; i += 5) {
-    piece(terrain, i, 0.012, 0, 0.045, 0.02, 62, 0x535960);
-    piece(terrain, 0, 0.012, i, 62, 0.02, 0.045, 0x535960);
+    piece(terrain, i, 0.012, 0, 0.045, 0.02, 62, 0x314453);
+    piece(terrain, 0, 0.012, i, 62, 0.02, 0.045, 0x314453);
   }
   for (let i = 0; i < 24; i++) {
     let a = (i * Math.PI) / 12;
@@ -233,15 +233,17 @@ function arena(z) {
       x = 15 * Math.sin(a),
       y = 15 * Math.cos(a);
     covers.push({ x, y });
-    piece(terrain, x, 1, y, 3.2, 2, 3.2, 0x394b52);
+    piece(terrain, x, 1, y, 3.2, 2, 3.2, 0x455466);
     piece(terrain, x, 2.04, y, 3.3, 0.16, 3.3, colors[z]);
     for (const s of [-1, 1])
       piece(terrain, x + s, 1, y + 1.62, 0.22, 1.76, 0.08, 0xffad48);
   }
+  tacticalDeck(z);
   decorate(z);
   batchStatic(terrain);
   hero = mech(0);
   flair(hero);
+  groundSignal(hero, 0x21e6cd, 1.38);
   terrain.add(hero);
 }
 function resize() {
@@ -453,7 +455,14 @@ function start(n) {
     stage: 0,
     special: 0,
     xp: 0,
+    cell: null,
+    cellIndex: 0,
+    nextCell: 10,
+    overdrive: 0,
     kills: 0,
+    chain: 0,
+    lastKill: -10,
+    notice: 0,
     scrap: 0,
     parts: [],
     spawn: 0,
@@ -493,20 +502,31 @@ function start(n) {
   hud.hidden = false;
   keys.clear();
   release();
+  $("hud").style.setProperty("--hit", "0");
+  $("view").setAttribute("aria-pressed", String(!!options.wide));
+  followMech(0, false, true);
+  spawn(false, 8, Math.PI);
+  spawn(false, 10, Math.PI + 0.48);
+  $("event").textContent = "";
   updateHud();
 }
-function spawn(boss = false) {
+function spawn(
+  boss = false,
+  distance = 20,
+  angle = Math.random() * Math.PI * 2,
+) {
   const kind = boss ? 4 : Math.floor(Math.random() * (r.t > 45 ? 4 : 3)),
-    g = mech(boss ? 3 : kind % 2, true),
-    a = Math.random() * Math.PI * 2;
+    g = enemyBody(kind),
+    a = angle;
   const size = boss ? 2.1 : kind === 2 ? 0.66 : kind === 1 ? 1.12 : 0.84;
   g.scale.setScalar(size);
   g.position.set(
-    clamp(hero.position.x + Math.sin(a) * 22, -29, 29),
+    clamp(hero.position.x + Math.sin(a) * distance, -29, 29),
     0,
-    clamp(hero.position.z + Math.cos(a) * 22, -29, 29),
+    clamp(hero.position.z + Math.cos(a) * distance, -29, 29),
   );
   terrain.add(g);
+  groundSignal(g, 0xe43a59, 1.25);
   if (boss) {
     g.userData.weak = piece(g, 0, 1.85, -0.54, 0.8, 0.55, 0.15, 0x65ffe3);
     piece(g, 0, 3.2, 0, 1.4, 0.22, 0.7, 0xc59b53);
@@ -527,6 +547,12 @@ function spawn(boss = false) {
 function beam(a, b, color, width = 0.09) {
   const v = b.clone().sub(a);
   const m = piece(terrain, 0, 0, 0, width, width, v.length(), color);
+  if (!signalMaterials.has(color))
+    signalMaterials.set(
+      color,
+      new THREE.MeshBasicMaterial({ color, toneMapped: false }),
+    );
+  m.material = signalMaterials.get(color);
   m.position.copy(a).addScaledVector(v, 0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.normalize());
   effects.push({ m, t: 0.13 });
@@ -537,6 +563,8 @@ function hit(amount) {
   if (options.vibrate) navigator.vibrate?.(16);
   amount *= 1 / (1 + save.levels[3] * 0.1);
   r.hp -= amount;
+  $("hud").style.setProperty("--hit", ".4");
+  r.hitFlash = 0.28;
   r.rep = 4;
   if (Math.random() < 0.5) r.arm = Math.max(0, r.arm - amount * 0.6);
   else r.legs = Math.max(0, r.legs - amount * 0.6);
@@ -575,11 +603,32 @@ function dash() {
     move(hero.position, r.dirX * 0.45, r.dirZ * 0.45);
   beam(old, hero.position, 0x8ffbd9, 0.4);
   units.forEach((u) => {
-    if (dist(hero.position, u.g.position) < 4) u.hp -= 8 + save.levels[6] * 4;
+    const dx = hero.position.x - old.x,
+      dz = hero.position.z - old.z;
+    const pos = u.g.position;
+    const along = clamp(
+      ((pos.x - old.x) * dx + (pos.z - old.z) * dz) / (dx * dx + dz * dz || 1),
+      0,
+      1,
+    );
+    if (
+      Math.hypot(pos.x - old.x - dx * along, pos.z - old.z - dz * along) < 2.8
+    ) {
+      u.hp -= 18 + save.levels[6] * 4;
+      u.slow = 1.5;
+      burst(pos, 0xff7842, 4);
+    }
   });
 }
 function kill(u) {
   terrain.remove(u.g);
+  r.chain = r.t - r.lastKill < 4 ? r.chain + 1 : 1;
+  r.lastKill = r.t;
+  if (r.chain === 3) {
+    r.energy = Math.min(100, r.energy + 25);
+    r.heat = Math.max(0, r.heat - 35);
+    combatFeedback("Dreifachabschuss · Reaktor gekühlt");
+  }
   r.kills++;
   burst(u.g.position, 0xffac53, 5);
   if (u.kind === 4) {
@@ -608,11 +657,14 @@ function evolve() {
   const old = hero;
   hero = mech(s);
   flair(hero);
+  groundSignal(hero, 0x21e6cd, 1.38);
   hero.position.copy(old.position);
   hero.rotation.copy(old.rotation);
   terrain.remove(old);
   terrain.add(hero);
   r.stage = s;
+  combatFeedback("Evolution · " + forms[s]);
+  burst(hero.position, 0x39f6d4, 12);
   r.hp = Math.min(r.max, r.hp + 18);
   r.arm = Math.min(100, r.arm + 15);
   r.legs = Math.min(100, r.legs + 15);
@@ -654,6 +706,7 @@ function finish(win) {
   );
 }
 function updateHud() {
+  radar();
   const m = r.mode;
   $("special").textContent =
     r.special > 0 ? Math.ceil(r.special) + " s" : "Impuls";
@@ -683,6 +736,13 @@ function updateHud() {
   ];
   $("objective").textContent =
     progress[m] +
+    (r.overdrive > 0
+      ? " · Overdrive " + Math.ceil(r.overdrive) + " s"
+      : r.cell
+        ? " · ◆ Zelle " +
+          Math.ceil(dist(hero.position, r.cell.g.position)) +
+          " m"
+        : "") +
     (travel > 5 ? " · " + marker + " " + Math.round(travel) + " m" : "");
   $("xp").max = [5, 14, 30, 55, 100][r.stage];
   $("xp").value = r.xp;
@@ -709,6 +769,14 @@ function updateHud() {
     "%,#382d30 0)";
 }
 function step(dt) {
+  if (r.hitFlash > 0) {
+    r.hitFlash -= dt;
+    if (r.hitFlash <= 0) $("hud").style.setProperty("--hit", "0");
+  }
+  if (r.notice > 0) {
+    r.notice -= dt;
+    if (r.notice <= 0) $("event").textContent = "";
+  }
   const p = hero.position,
     m = r.mode;
   r.special = Math.max(0, r.special - dt);
@@ -749,6 +817,7 @@ function step(dt) {
       (v, i) => (v.rotation.x = Math.sin(r.t * 11 + i * Math.PI) * 0.38),
     );
   }
+  fieldReactor(dt);
   if (r.spawn <= 0 && units.length < 24) {
     spawn();
     r.spawn = Math.max(0.85, 3.8 - r.z * 0.19 - r.t * 0.004);
@@ -826,7 +895,8 @@ function step(dt) {
       if (ranged) {
         u.aim = dest.clone().setY(1);
         u.warning = 0.85;
-        beam(pos.clone().setY(1.7), u.aim, 0xff6655, 0.035);
+        beam(pos.clone().setY(1.7), u.aim, 0xff3654, 0.07);
+        effects[effects.length - 1].t = u.warning;
       } else if (defend) r.asset -= 1.4;
       else hit(u.kind === 1 ? 5 : 2.8);
       u.cd = ranged ? 2.9 - phase : 1.5;
@@ -918,8 +988,9 @@ function step(dt) {
     );
     r.fire =
       [0.25, 0.48, 0.94, 0.52, 0.15, 1.3][gun] *
-      (enhanced && gun === 0 ? 0.63 : 1);
-    r.heat = Math.min(100, r.heat + r.fire * 17);
+      (enhanced && gun === 0 ? 0.63 : 1) *
+      (r.overdrive > 0 ? 0.55 : 1);
+    r.heat = Math.min(100, r.heat + (r.overdrive > 0 ? 0 : r.fire * 17));
     if (r.heat >= 99) r.hot = true;
   }
   for (let i = units.length - 1; i >= 0; i--)
@@ -975,9 +1046,7 @@ function step(dt) {
     ][m]
   )
     return finish(true);
-  camera.position.set(p.x, Math.max(19, 16 / camera.aspect), p.z + 12);
-  camera.lookAt(p.x, 0, p.z - 1);
-  camera.updateMatrixWorld();
+  followMech(dt, len > 0.05);
   updateHud();
 }
 function pause() {
@@ -1114,3 +1183,10 @@ hangar();
 requestAnimationFrame(frame);
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});
+
+$("view").onclick = () => {
+  options.wide = !options.wide;
+  localStorage.setItem("mech-evolution-options", JSON.stringify(options));
+  $("view").setAttribute("aria-pressed", String(options.wide));
+  combatFeedback(options.wide ? "Kamera · Übersicht" : "Kamera · Nahansicht");
+};

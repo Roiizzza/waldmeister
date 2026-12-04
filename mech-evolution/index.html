@@ -9,10 +9,20 @@
     <canvas id="world"></canvas>
     <div id="hud" hidden>
       <header>
-        <b id="loot"></b><strong id="clock"></strong
-        ><button id="pause">Ⅱ</button>
+        <b id="loot"></b><strong id="clock"></strong>
+        <div class="top-controls">
+          <button
+            id="view"
+            aria-label="Kameraübersicht umschalten"
+            title="Kameraübersicht"
+          >
+            Zoom</button
+          ><button id="pause" aria-label="Pause"><i></i><i></i></button>
+        </div>
       </header>
       <progress id="xp"></progress>
+      <canvas id="radar" width="120" height="120" aria-label="Radar"></canvas>
+      <div id="event" aria-live="polite"></div>
       <p id="objective"></p>
       <span id="health"></span>
       <footer>
@@ -24,6 +34,7 @@
     <main id="panel"></main>
     <script src="../meeresreiniger/three.min.js"></script>
     <script src="systems.js"></script>
+    <script src="combat.js"></script>
     <script src="game.js"></script>
   </body>
 </html>

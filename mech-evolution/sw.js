@@ -1,4 +1,4 @@
-const cacheName = "mech-evolution-offline-1";
+const cacheName = "mech-evolution-offline-2";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
@@ -9,6 +9,7 @@ self.addEventListener("install", (event) =>
           "./index.html",
           "./style.css",
           "./game.js",
+          "./combat.js",
           "./systems.js",
           "../meeresreiniger/three.min.js",
         ]),
@@ -17,7 +18,7 @@ self.addEventListener("install", (event) =>
   ),
 );
 self.addEventListener("activate", (event) =>
-  event.waitUntil(self.clients.claim()),
+  event.waitUntil(caches.delete("mech-evolution-offline-1").then(()=>self.clients.claim())),
 );
 self.addEventListener("fetch", (event) => {
   if (event.request.method === "GET")
@@ -26,7 +27,7 @@ self.addEventListener("fetch", (event) => {
         .open(cacheName)
         .then(
           async (cache) =>
-            (await cache.match(event.request)) || fetch(event.request),
+            (await cache.match(event.request, {ignoreSearch:event.request.mode==="navigate"})) || fetch(event.request),
         ),
     );
 });
