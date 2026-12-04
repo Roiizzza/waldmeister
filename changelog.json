@@ -2244,6 +2244,13 @@
    "art": "neu",
    "text": "Spielbarer Testbuild 0.1 mit Three.js, Rapier-Metallphysik, 36 prozeduralen Einsätzen, Fahrzeugen, Upgrades, Spezialmodulen, Basisproduktion und Touch-Steuerung. Geräte- und Browsertests stehen noch aus.",
    "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-04",
+   "spiel": "scrap-force",
+   "art": "besser",
+   "text": "Version 0.2: Live-Magnet-Scanner mit farbigen Ringen und Symbolen, benötigter Magnetstufe, Traglast- und Platzanzeige, Richtungshinweis, Recycling und klarerer Freischalt-Rückmeldung. 51 simulierte Logikprüfungen und 8 Zustandsprüfungen bestanden; echter Gerätetest ausstehend.",
+   "von": "ChatGPT"
   }
  ]
 }
