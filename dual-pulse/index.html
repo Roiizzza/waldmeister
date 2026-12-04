@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DUAL PULSE – Zwei-Daumen Endless Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        /* Grundlegende Touch- und Layout-Optimierung für Mobile-First */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            background-color: #05070d;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Hochformat-Container (9:16 feeling auf Desktop, 100% auf Mobile) */
+        #app-shell {
+            position: relative;
+            width: 100%;
+            max-width: 460px;
+            height: 100dvh;
+            background: radial-gradient(circle at 50% 20%, #101629 0%, #070a13 100%);
+            box-shadow: 0 0 60px rgba(0, 240, 255, 0.08), 0 0 120px rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+        }
+
+        @media (min-width: 500px) {
+            #app-shell {
+                height: 94dvh;
+                max-height: 860px;
+                border-radius: 28px;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+            }
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Subtile Glas-Effekte für Overlays */
+        .glass-panel {
+            background: rgba(10, 14, 26, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.04); opacity: 1; }
+        }
+
+        .animate-pulse-slow {
+            animation: pulseGlow 2.2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-shell">
+        <!-- Spielfeld-Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD (Oben während des Spiels & Menüs) -->
+        <div class="absolute top-0 left-0 right-0 p-4 sm:p-5 flex justify-between items-start pointer-events-none z-20">
+            <!-- Highscore & Combo -->
+            <div class="flex flex-col gap-1">
+                <div class="text-[11px] font-bold tracking-widest uppercase text-slate-400">
+                    Rekord: <span id="bestScoreDisplay" class="text-white">0</span>
+                </div>
+                <div id="comboBadge" class="opacity-0 transition-all duration-150 transform scale-90 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold tracking-wide">
+                    <span>⚡</span>
+                    <span id="comboText">2x COMBO</span>
+                </div>
+            </div>
+
+            <!-- Live Punktestand -->
+            <div class="text-center">
+                <div id="scoreDisplay" class="text-4xl sm:text-5xl font-black tracking-tight text-white drop-shadow-[0_2px_12px_rgba(255,255,255,0.2)]">
+                    0
+                </div>
+            </div>
+
+            <!-- Audio Toggle Button (klickbar) -->
+            <button id="muteBtn" aria-label="Ton umschalten" class="pointer-events-auto p-2.5 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-slate-200 transition">
+                <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <svg id="iconSoundOff" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Start-Overlay -->
+        <div id="startScreen" class="absolute inset-0 z-30 flex flex-col justify-between p-6 bg-gradient-to-b from-[#070a13]/60 via-[#070a13]/75 to-[#070a13]/90 backdrop-blur-[3px]">
+            <div class="mt-16 text-center">
+                <div class="inline-block px-3 py-1 mb-3 rounded-full text-[11px] font-bold tracking-widest uppercase bg-cyan-500/10 text-cyan-300 border border-cyan-400/20">
+                    Zwei-Daumen Reflex-Arcade
+                </div>
+                <h1 class="text-5xl font-black tracking-tighter text-white">
+                    DUAL <span class="bg-gradient-to-r from-cyan-400 to-fuchsia-500 bg-clip-text text-transparent">PULSE</span>
+                </h1>
+                <p class="mt-3 text-sm text-slate-300 max-w-xs mx-auto leading-relaxed">
+                    Steuere beide Kerne gleichzeitig. Tippe zum Springen, halte länger für höhere Sprünge!
+                </p>
+            </div>
+
+            <!-- Visuelle Daumen-Anleitung -->
+            <div class="grid grid-cols-2 gap-3 my-auto">
+                <div class="glass-panel rounded-2xl p-4 text-center border-cyan-500/30">
+                    <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-cyan-400/20 border border-cyan-400 flex items-center justify-center text-cyan-300 font-black">
+                        L
+                    </div>
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">Linker Daumen</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Linke Hälfte tippen<br><span class="text-slate-500">(Taste A / ←)</span></div>
+                </div>
+                <div class="glass-panel rounded-2xl p-4 text-center border-fuchsia-500/30">
+                    <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-fuchsia-400/20 border border-fuchsia-400 flex items-center justify-center text-fuchsia-300 font-black">
+                        R
+                    </div>
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-fuchsia-300">Rechter Daumen</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Rechte Hälfte tippen<br><span class="text-slate-500">(Taste D / →)</span></div>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <button id="startBtn" class="animate-pulse-slow w-full py-4 rounded-2xl font-black text-lg tracking-wider uppercase text-slate-950 bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-400 shadow-[0_0_30px_rgba(34,211,238,0.4)] active:scale-95 transition">
+                    Jetzt Starten
+                </button>
+                <p class="text-center text-[11px] text-slate-400 mt-3">
+                    Tipp: Knapp über Barrieren springen gibt <span class="text-amber-300 font-semibold">Near-Miss Bonus!</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Game-Over-Overlay (Blitzschneller Neustart) -->
+        <div id="gameOverScreen" class="hidden absolute inset-0 z-30 flex flex-col justify-center items-center p-6 bg-[#060911]/85 backdrop-blur-md">
+            <div class="glass-panel w-full rounded-3xl p-6 text-center border-white/10 shadow-2xl">
+                <div id="newRecordBadge" class="hidden inline-block px-3 py-1 mb-2 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                    🏆 Neuer Rekord!
+                </div>
+                <h2 class="text-3xl font-black tracking-tight text-white">VERBINDUNG GETRENNT</h2>
+                <p id="deathReason" class="text-xs text-slate-400 mt-1">Kollision auf der linken Bahn</p>
+
+                <div class="grid grid-cols-2 gap-3 my-6">
+                    <div class="bg-white/5 rounded-2xl p-3 border border-white/5">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Punkte</div>
+                        <div id="finalScore" class="text-3xl font-black text-white mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white/5 rounded-2xl p-3 border border-white/5">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Rekord</div>
+                        <div id="finalBest" class="text-3xl font-black text-cyan-400 mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <div class="flex justify-around text-xs text-slate-300 mb-6 px-2">
+                    <div>Max Combo: <span id="statMaxCombo" class="font-bold text-amber-300">1x</span></div>
+                    <div>Near-Misses: <span id="statNearMiss" class="font-bold text-emerald-300">0</span></div>
+                </div>
+
+                <button id="restartBtn" class="w-full py-4 rounded-2xl font-black text-lg tracking-wider uppercase text-slate-950 bg-gradient-to-r from-cyan-400 to-fuchsia-400 shadow-[0_0_25px_rgba(232,121,249,0.35)] active:scale-95 transition">
+                    Nochmal Spielen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DUAL PULSE - Dual-Lane Endless Runner (Mobile-First)
+         * Entwickelt für gleichzeitige Multi-Touch-Steuerung mit zwei Daumen.
+         */
+
+        // --- WEB AUDIO SYNTHESIZER (Keine externen Sound-Dateien nötig) ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playJump(isLeft) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                // Linke Bahn etwas tieferer Ton, rechte Bahn etwas höherer Ton für akustisches Feedback
+                const baseFreq = isLeft ? 260 : 330;
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.1, now + 0.14);
+
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            playOrb(combo) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                const pitch = Math.min(1200, 520 + combo * 45);
+                osc.frequency.setValueAtTime(pitch, now);
+                osc.frequency.exponentialRampToValueAtTime(pitch * 1.4, now + 0.1);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            playNearMiss(combo) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                const pitch = Math.min(1400, 440 + combo * 60);
+                osc.frequency.setValueAtTime(pitch, now);
+                osc.frequency.exponentialRampToValueAtTime(pitch * 1.6, now + 0.18);
+
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.19);
+            }
+
+            playCrash() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // Tiefer Bass-Drop + Rauschen
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(32, now + 0.35);
+
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        // --- SPIEL-KONFIGURATION & ZUSTAND ---
+        const shell = document.getElementById('app-shell');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const sound = new SoundEngine();
+
+        // UI Elemente
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        const comboBadge = document.getElementById('comboBadge');
+        const comboText = document.getElementById('comboText');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreEl = document.getElementById('finalScore');
+        const finalBestEl = document.getElementById('finalBest');
+        const newRecordBadge = document.getElementById('newRecordBadge');
+        const deathReasonEl = document.getElementById('deathReason');
+        const statMaxComboEl = document.getElementById('statMaxCombo');
+        const statNearMissEl = document.getElementById('statNearMiss');
+
+        // Highscore laden
+        let bestScore = parseInt(localStorage.getItem('dual_pulse_best') || '0', 10);
+        bestScoreDisplay.textContent = bestScore;
+
+        // Dynamische Canvas-Größe (HiDPI / Retina-Unterstützung)
+        let width = 0;
+        let height = 0;
+        let dpr = 1;
+
+        function resizeCanvas() {
+            const rect = shell.getBoundingClientRect();
+            width = rect.width;
+            height = rect.height;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Spielzustand
+        const STATE = {
+            MENU: 0,
+            PLAYING: 1,
+            GAMEOVER: 2
+        };
+
+        let currentState = STATE.MENU;
+        let lastTime = 0;
+        let score = 0;
+        let combo = 1;
+        let maxCombo = 1;
+        let nearMissCount = 0;
+        let baseSpeed = 340; // Pixel pro Sekunde
+        let currentSpeed = 340;
+        let distanceTraveled = 0;
+        let screenShake = 0;
+        let flashAlpha = 0;
+        let flashColor = '#ffffff';
+        let gridOffset = 0;
+
+        // Eingabe-Status für beide Daumen (unabhängig!)
+        const input = {
+            leftHeld: false,
+            rightHeld: false,
+            leftJustPressed: false,
+            rightJustPressed: false
+        };
+
+        // Läufer-Objekte (Links = Cyan, Rechts = Magenta)
+        function createRunner(side) {
+            return {
+                side: side, // 'left' oder 'right'
+                color: side === 'left' ? '#22d3ee' : '#e879f9',
+                glow: side === 'left' ? 'rgba(34, 211, 238, 0.6)' : 'rgba(232, 121, 249, 0.6)',
+                z: 0,           // Sprunghöhe (0 = auf der Bahn, > 0 = in der Luft)
+                vz: 0,          // Vertikale Sprunggeschwindigkeit
+                isJumping: false,
+                jumpHoldTimer: 0,
+                trail: [],      // Schweif-Historie
+                pulseScale: 1
+            };
+        }
+
+        let runners = {
+            left: createRunner('left'),
+            right: createRunner('right')
+        };
+
+        // Hindernisse, Orbs, Partikel & Floating Texts
+        let obstacles = [];
+        let orbs = [];
+        let particles = [];
+        let floatingTexts = [];
+        let spawnTimer = 0;
+        let lastPattern = -1;
+
+        // --- MULTI-TOUCH & KEYBOARD STEUERUNG ---
+        const activeTouches = new Map(); // touchId -> 'left' | 'right'
+
+        function triggerPress(side) {
+            sound.init();
+            if (side === 'left') {
+                if (!input.leftHeld) input.leftJustPressed = true;
+                input.leftHeld = true;
+            } else {
+                if (!input.rightHeld) input.rightJustPressed = true;
+                input.rightHeld = true;
+            }
+        }
+
+        function triggerRelease(side) {
+            if (side === 'left') {
+                input.leftHeld = false;
+            } else {
+                input.rightHeld = false;
+            }
+        }
+
+        function getSideFromClientX(clientX) {
+            const rect = shell.getBoundingClientRect();
+            const relX = clientX - rect.left;
+            return relX < rect.width / 2 ? 'left' : 'right';
+        }
+
+        // Echtes Multi-Touch für Smartphones/Tablets
+        shell.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button')) return;
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                const side = getSideFromClientX(t.clientX);
+                activeTouches.set(t.identifier, side);
+                triggerPress(side);
+            }
+        }, { passive: false });
+
+        shell.addEventListener('touchend', (e) => {
+            if (e.target.closest('button')) return;
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                const side = activeTouches.get(t.identifier);
+                activeTouches.delete(t.identifier);
+                if (side) {
+                    // Prüfen, ob noch ein anderer Finger auf derselben Seite liegt
+                    let stillHeld = false;
+                    activeTouches.forEach((s) => { if (s === side) stillHeld = true; });
+                    if (!stillHeld) triggerRelease(side);
+                }
+            }
+        }, { passive: false });
+
+        shell.addEventListener('touchcancel', (e) => {
+            activeTouches.clear();
+            triggerRelease('left');
+            triggerRelease('right');
+        });
+
+        // Maus-Support für Desktop-Klicks
+        let mouseSide = null;
+        shell.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button')) return;
+            mouseSide = getSideFromClientX(e.clientX);
+            triggerPress(mouseSide);
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (mouseSide) {
+                triggerRelease(mouseSide);
+                mouseSide = null;
+            }
+        });
+
+        // Tastatur-Support (Links: A, W, ArrowLeft | Rechts: D, ArrowUp, ArrowRight)
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const k = e.key.toLowerCase();
+            if (k === 'a' || k === 'w' || e.key === 'ArrowLeft') {
+                triggerPress('left');
+            } else if (k === 'd' || e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+                triggerPress('right');
+            } else if ((k === ' ' || k === 'enter') && currentState !== STATE.PLAYING) {
+                startGame();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'a' || k === 'w' || e.key === 'ArrowLeft') {
+                triggerRelease('left');
+            } else if (k === 'd' || e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+                triggerRelease('right');
+            }
+        });
+
+        // UI-Buttons
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+        const muteBtn = document.getElementById('muteBtn');
+        const iconSoundOn = document.getElementById('iconSoundOn');
+        const iconSoundOff = document.getElementById('iconSoundOff');
+
+        muteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sound.init();
+            const isMuted = sound.toggleMute();
+            iconSoundOn.classList.toggle('hidden', isMuted);
+            iconSoundOff.classList.toggle('hidden', !isMuted);
+        });
+
+        // --- SPIELLOGIK & SPAWNING ---
+        function startGame() {
+            sound.init();
+            currentState = STATE.PLAYING;
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            newRecordBadge.classList.add('hidden');
+
+            score = 0;
+            combo = 1;
+            maxCombo = 1;
+            nearMissCount = 0;
+            baseSpeed = 350;
+            currentSpeed = baseSpeed;
+            distanceTraveled = 0;
+            screenShake = 0;
+            flashAlpha = 0;
+
+            runners.left = createRunner('left');
+            runners.right = createRunner('right');
+
+            obstacles = [];
+            orbs = [];
+            particles = [];
+            floatingTexts = [];
+            spawnTimer = 0.45; // Kurze Atempause beim Start
+            lastPattern = -1;
+
+            updateHUD();
+        }
+
+        function triggerGameOver(side) {
+            currentState = STATE.GAMEOVER;
+            sound.playCrash();
+            screenShake = 18;
+            flashAlpha = 0.45;
+            flashColor = '#f43f5e';
+
+            // Haptisches Feedback (Vibration auf Android/unterstützten Geräten)
+            if (navigator.vibrate) {
+                navigator.vibrate([40, 30, 80]);
+            }
+
+            // Explosions-Partikel am Charakter
+            const rx = side === 'left' ? width * 0.25 : width * 0.75;
+            const ry = height * 0.76;
+            const col = side === 'left' ? '#22d3ee' : '#e879f9';
+            spawnParticles(rx, ry, col, 32, 320);
+            spawnParticles(rx, ry, '#ffffff', 16, 220);
+
+            const finalIntScore = Math.floor(score);
+            let isNewRecord = false;
+            if (finalIntScore > bestScore) {
+                bestScore = finalIntScore;
+                localStorage.setItem('dual_pulse_best', bestScore.toString());
+                bestScoreDisplay.textContent = bestScore;
+                isNewRecord = true;
+            }
+
+            // Overlay sofort aktualisieren und mit minimaler Verzögerung (180ms für Crash-Impact) zeigen
+            finalScoreEl.textContent = finalIntScore;
+            finalBestEl.textContent = bestScore;
+            statMaxComboEl.textContent = maxCombo + 'x';
+            statNearMissEl.textContent = nearMissCount;
+            deathReasonEl.textContent = side === 'left'
+                ? 'Kollision auf der linken Bahn (Cyan)'
+                : 'Kollision auf der rechten Bahn (Magenta)';
+
+            if (isNewRecord && finalIntScore > 0) {
+                newRecordBadge.classList.remove('hidden');
+            }
+
+            setTimeout(() => {
+                if (currentState === STATE.GAMEOVER) {
+                    gameOverScreen.classList.remove('hidden');
+                }
+            }, 180);
+        }
+
+        function updateHUD() {
+            scoreDisplay.textContent = Math.floor(score);
+            if (combo > 1) {
+                comboBadge.classList.remove('opacity-0', 'scale-90');
+                comboBadge.classList.add('opacity-100', 'scale-100');
+                comboText.textContent = `${combo}x COMBO`;
+            } else {
+                comboBadge.classList.add('opacity-0', 'scale-90');
+                comboBadge.classList.remove('opacity-100', 'scale-100');
+            }
+        }
+
+        function spawnParticles(x, y, color, count, speedMax) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 40 + Math.random() * speedMax;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    decay: 1.6 + Math.random() * 1.4,
+                    size: 2.5 + Math.random() * 4,
+                    color
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                life: 1.0
+            });
+        }
+
+        /**
+         * Erzeugt faire, aber fordernde Hindernis-Muster für beide Bahnen.
+         * Garantiert, dass jedes Muster mit zwei Daumen schaffbar ist!
+         */
+        function spawnWave() {
+            // 6 verschiedene Muster für Abwechslung & Rhythmus
+            let pattern;
+            do {
+                pattern = Math.floor(Math.random() * 6);
+            } while (pattern === lastPattern);
+            lastPattern = pattern;
+
+            const startY = -40;
+
+            switch (pattern) {
+                case 0: // Einzel-Barriere Links + Orb Rechts
+                    obstacles.push({ side: 'left', y: startY, h: 24, passed: false, nearMissed: false });
+                    orbs.push({ side: 'right', y: startY, collected: false });
+                    break;
+
+                case 1: // Einzel-Barriere Rechts + Orb Links
+                    obstacles.push({ side: 'right', y: startY, h: 24, passed: false, nearMissed: false });
+                    orbs.push({ side: 'left', y: startY, collected: false });
+                    break;
+
+                case 2: // Synchron-Sprung! Beide Seiten gleichzeitig
+                    obstacles.push({ side: 'left', y: startY, h: 24, passed: false, nearMissed: false });
+                    obstacles.push({ side: 'right', y: startY, h: 24, passed: false, nearMissed: false });
+                    break;
+
+                case 3: // Versetzter Doppelschlag (Links zuerst, dann Rechts)
+                    obstacles.push({ side: 'left', y: startY, h: 24, passed: false, nearMissed: false });
+                    obstacles.push({ side: 'right', y: startY - 145, h: 24, passed: false, nearMissed: false });
+                    orbs.push({ side: 'left', y: startY - 145, collected: false });
+                    break;
+
+                case 4: // Versetzter Doppelschlag (Rechts zuerst, dann Links)
+                    obstacles.push({ side: 'right', y: startY, h: 24, passed: false, nearMissed: false });
+                    obstacles.push({ side: 'left', y: startY - 145, h: 24, passed: false, nearMissed: false });
+                    orbs.push({ side: 'right', y: startY - 145, collected: false });
+                    break;
+
+                case 5: // Lange Laser-Zone auf einer Seite (erfordert gehaltenen hohen Sprung!)
+                    const side = Math.random() < 0.5 ? 'left' : 'right';
+                    const other = side === 'left' ? 'right' : 'left';
+                    obstacles.push({ side: side, y: startY, h: 68, passed: false, nearMissed: false });
+                    orbs.push({ side: other, y: startY - 20, collected: false });
+                    break;
+            }
+        }
+
+        function updateRunner(runner, justPressed, isHeld, dt) {
+            const runnerY = height * 0.76;
+            const runnerX = runner.side === 'left' ? width * 0.25 : width * 0.75;
+
+            // Sprung starten
+            if (justPressed && !runner.isJumping) {
+                runner.isJumping = true;
+                runner.vz = 560; // Initialer Sprungimpuls
+                runner.jumpHoldTimer = 0.16; // Max. Zeit für extra Sprunghöhe beim Halten
+                runner.pulseScale = 1.35;
+                sound.playJump(runner.side === 'left');
+                spawnParticles(runnerX, runnerY + 10, runner.color, 8, 120);
+            }
+
+            // Variable Sprunghöhe durch gedrückt halten (flach für schnelles Tippen, hoch für längeres Halten)
+            if (runner.isJumping && isHeld && runner.jumpHoldTimer > 0 && runner.vz > 0) {
+                runner.vz += 1450 * dt;
+                runner.jumpHoldTimer -= dt;
+            }
+
+            // Schwerkraft anwenden
+            if (runner.isJumping) {
+                runner.z += runner.vz * dt;
+                runner.vz -= 1950 * dt; // Knackige Gravitation für direktes Spielgefühl
+
+                if (runner.z <= 0) {
+                    runner.z = 0;
+                    runner.vz = 0;
+                    runner.isJumping = false;
+                    runner.pulseScale = 1.2;
+                    spawnParticles(runnerX, runnerY + 12, runner.color, 5, 80);
+                }
+            }
+
+            // Skalierung sanft zurückfedern lassen
+            runner.pulseScale += (1 - runner.pulseScale) * 12 * dt;
+
+            // Trail (Leuchtspur) aktualisieren
+            runner.trail.unshift({
+                x: runnerX,
+                y: runnerY - runner.z * 0.45,
+                z: runner.z
+            });
+            if (runner.trail.length > 14) {
+                runner.trail.pop();
+            }
+        }
+
+        function update(dt) {
+            // Bildschirm-Effekte abklingen lassen
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - 65 * dt);
+            }
+            if (flashAlpha > 0) {
+                flashAlpha = Math.max(0, flashAlpha - 1.8 * dt);
+            }
+
+            // Partikel & Floating Texts immer animieren (auch im Game Over)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= p.decay * dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 48 * dt;
+                ft.life -= 1.3 * dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (currentState !== STATE.PLAYING) {
+                // Sanfte Hintergrund-Bewegung im Menü
+                gridOffset = (gridOffset + 90 * dt) % 48;
+                input.leftJustPressed = false;
+                input.rightJustPressed = false;
+                return;
+            }
+
+            // Geschwindigkeit steigt sanft mit der Punktzahl
+            currentSpeed = Math.min(760, baseSpeed + score * 0.42);
+            gridOffset = (gridOffset + currentSpeed * dt) % 48;
+
+            // Distanz-Punkte
+            distanceTraveled += currentSpeed * dt;
+            score += (currentSpeed * dt) * 0.045;
+
+            // Beide Läufer unabhängig aktualisieren
+            updateRunner(runners.left, input.leftJustPressed, input.leftHeld, dt);
+            updateRunner(runners.right, input.rightJustPressed, input.rightHeld, dt);
+
+            // One-Frame-Trigger zurücksetzen
+            input.leftJustPressed = false;
+            input.rightJustPressed = false;
+
+            // Hindernisse spawnen
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+                spawnWave();
+                // Abstand passt sich dynamisch an die Geschwindigkeit an
+                const speedFactor = baseSpeed / currentSpeed;
+                spawnTimer = (0.72 + Math.random() * 0.35) * Math.max(0.58, speedFactor);
+            }
+
+            const runnerY = height * 0.76;
+            const runnerRadius = 15;
+
+            // Hindernisse bewegen & Kollisionen prüfen
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.y += currentSpeed * dt;
+
+                const runner = runners[obs.side];
+                const runnerX = obs.side === 'left' ? width * 0.25 : width * 0.75;
+
+                // Y-Bereich des Hindernisses
+                const obsTop = obs.y - obs.h / 2;
+                const obsBottom = obs.y + obs.h / 2;
+
+                // Kollisionsprüfung: Befindet sich der Läufer über dem Hindernis (Y) und zu tief (Z)?
+                const overlapsY = (runnerY + runnerRadius - 4) > obsTop && (runnerY - runnerRadius + 4) < obsBottom;
+
+                if (overlapsY) {
+                    // Mindesthöhe Z, um sicher über die Barriere zu springen
+                    if (runner.z < 22) {
+                        triggerGameOver(obs.side);
+                        return;
+                    } else if (!obs.nearMissed && runner.z < 46) {
+                        // NEAR-MISS BONUS! Knapp drüber gesprungen!
+                        obs.nearMissed = true;
+                        nearMissCount++;
+                        combo = Math.min(10, combo + 1);
+                        if (combo > maxCombo) maxCombo = combo;
+                        const bonus = 15 * combo;
+                        score += bonus;
+                        flashAlpha = 0.14;
+                        flashColor = runner.color;
+                        sound.playNearMiss(combo);
+                        spawnParticles(runnerX, runnerY, '#fbbf24', 12, 180);
+                        addFloatingText(runnerX, runnerY - 45, `KNAPP! +${bonus}`, '#fbbf24');
+                    }
+                }
+
+                // Erfolgreich passiert
+                if (!obs.passed && obsTop > runnerY + runnerRadius) {
+                    obs.passed = true;
+                    score += 5 * combo;
+                }
+
+                // Außerhalb des Bildschirms entfernen
+                if (obs.y - obs.h > height + 50) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // Energie-Orbs bewegen & einsammeln
+            for (let i = orbs.length - 1; i >= 0; i--) {
+                const orb = orbs[i];
+                orb.y += currentSpeed * dt;
+
+                const runner = runners[orb.side];
+                const runnerX = orb.side === 'left' ? width * 0.25 : width * 0.75;
+
+                if (!orb.collected && Math.abs(orb.y - runnerY) < 28 && runner.z < 45) {
+                    orb.collected = true;
+                    const orbPoints = 10 * combo;
+                    score += orbPoints;
+                    sound.playOrb(combo);
+                    spawnParticles(runnerX, orb.y, '#34d399', 10, 150);
+                    addFloatingText(runnerX, orb.y - 25, `+${orbPoints}`, '#34d399');
+                    orbs.splice(i, 1);
+                    continue;
+                }
+
+                if (orb.y > height + 40) {
+                    orbs.splice(i, 1);
+                }
+            }
+
+            updateHUD();
+        }
+
+        // --- RENDERING (60 FPS CANVAS) ---
+        function draw() {
+            ctx.save();
+
+            // Screen-Shake anwenden
+            if (screenShake > 0) {
+                const dx = (Math.random() - 0.5) * screenShake;
+                const dy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(dx, dy);
+            }
+
+            // Hintergrund löschen
+            ctx.clearRect(-20, -20, width + 40, height + 40);
+
+            const midX = width / 2;
+            const leftLaneX = width * 0.25;
+            const rightLaneX = width * 0.75;
+            const runnerY = height * 0.76;
+
+            // 1. Subtiles Feedback beim Gedrückthalten der linken / rechten Bildschirmhälfte
+            if (input.leftHeld) {
+                const gradL = ctx.createLinearGradient(0, height, 0, height * 0.35);
+                gradL.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
+                gradL.addColorStop(1, 'rgba(34, 211, 238, 0)');
+                ctx.fillStyle = gradL;
+                ctx.fillRect(0, 0, midX, height);
+            }
+            if (input.rightHeld) {
+                const gradR = ctx.createLinearGradient(0, height, 0, height * 0.35);
+                gradR.addColorStop(0, 'rgba(232, 121, 249, 0.14)');
+                gradR.addColorStop(1, 'rgba(232, 121, 249, 0)');
+                ctx.fillStyle = gradR;
+                ctx.fillRect(midX, 0, midX, height);
+            }
+
+            // 2. Bewegtes Cyber-Raster im Hintergrund für Geschwindigkeitsgefühl
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.lineWidth = 1;
+            for (let y = gridOffset; y < height; y += 48) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+
+            // Spur-Führungslinien (Mitte der linken und rechten Bahn)
+            ctx.setLineDash([8, 12]);
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.12)';
+            ctx.beginPath();
+            ctx.moveTo(leftLaneX, 0);
+            ctx.lineTo(leftLaneX, height);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(232, 121, 249, 0.12)';
+            ctx.beginPath();
+            ctx.moveTo(rightLaneX, 0);
+            ctx.lineTo(rightLaneX, height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 3. Leuchtende Mittellinie (Trennt linke und rechte Daumen-Zone)
+            const centerGrad = ctx.createLinearGradient(0, 0, 0, height);
+            centerGrad.addColorStop(0, 'rgba(34, 211, 238, 0.15)');
+            centerGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.35)');
+            centerGrad.addColorStop(1, 'rgba(232, 121, 249, 0.15)');
+            ctx.strokeStyle = centerGrad;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(midX, 0);
+            ctx.lineTo(midX, height);
+            ctx.stroke();
+
+            // 4. Energie-Orbs zeichnen
+            for (const orb of orbs) {
+                const ox = orb.side === 'left' ? leftLaneX : rightLaneX;
+                ctx.save();
+                ctx.shadowBlur = 14;
+                ctx.shadowColor = '#34d399';
+                ctx.fillStyle = '#34d399';
+                ctx.beginPath();
+                ctx.arc(ox, orb.y, 8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(ox, orb.y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 5. Laser-Barrieren (Hindernisse) zeichnen
+            const laneBarWidth = midX * 0.68;
+            for (const obs of obstacles) {
+                const cx = obs.side === 'left' ? leftLaneX : rightLaneX;
+                const x = cx - laneBarWidth / 2;
+                const y = obs.y - obs.h / 2;
+
+                ctx.save();
+                ctx.shadowBlur = 16;
+                ctx.shadowColor = '#fb7185';
+
+                // Äußerer Neon-Balken
+                ctx.fillStyle = '#f43f5e';
+                roundRect(ctx, x, y, laneBarWidth, obs.h, 8);
+                ctx.fill();
+
+                // Innerer heißer Kern
+                ctx.fillStyle = '#ffe4e6';
+                roundRect(ctx, x + 6, y + 5, laneBarWidth - 12, obs.h - 10, 4);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 6. Beide Läufer-Charaktere zeichnen
+            if (currentState !== STATE.GAMEOVER) {
+                drawRunner(runners.left, leftLaneX, runnerY);
+                drawRunner(runners.right, rightLaneX, runnerY);
+            }
+
+            // 7. Partikel & Floating Texts zeichnen
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            for (const ft of floatingTexts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = '800 14px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            // 8. Subtile Daumen-Indikatoren am unteren Rand
+            drawThumbZones(midX);
+
+            // 9. Bildschirm-Blitz (Near-Miss oder Crash)
+            if (flashAlpha > 0) {
+                ctx.fillStyle = flashColor;
+                ctx.globalAlpha = flashAlpha;
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            ctx.restore();
+        }
+
+        function drawRunner(runner, baseX, baseY) {
+            // Schweif (Trail)
+            for (let i = runner.trail.length - 1; i >= 0; i--) {
+                const pt = runner.trail[i];
+                const ratio = 1 - i / runner.trail.length;
+                ctx.save();
+                ctx.globalAlpha = ratio * 0.35;
+                ctx.fillStyle = runner.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y + i * 3.5, 13 * ratio, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Bodenschatten (wird kleiner & transparenter, je höher der Sprung)
+            const jumpRatio = Math.min(1, runner.z / 110);
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(
+                baseX,
+                baseY + 8,
+                16 * (1 - jumpRatio * 0.45),
+                6 * (1 - jumpRatio * 0.45),
+                0, 0, Math.PI * 2
+            );
+            ctx.fill();
+            ctx.restore();
+
+            // 3D-Höhen-Effekt: Skaliert leicht hoch & verschiebt sich nach oben beim Springen
+            const visualY = baseY - runner.z * 0.42;
+            const jumpScale = (1 + jumpRatio * 0.42) * runner.pulseScale;
+            const radius = 15 * jumpScale;
+
+            ctx.save();
+            ctx.shadowBlur = 22;
+            ctx.shadowColor = runner.color;
+
+            // Äußerer Energie-Ring
+            ctx.fillStyle = runner.color;
+            ctx.beginPath();
+            ctx.arc(baseX, visualY, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Weißer Leuchtkern
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(baseX, visualY, radius * 0.48, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawThumbZones(midX) {
+            if (currentState !== STATE.PLAYING) return;
+            const y = height - 26;
+
+            // Linker Daumen-Indikator
+            ctx.save();
+            ctx.fillStyle = input.leftHeld ? 'rgba(34, 211, 238, 0.35)' : 'rgba(255, 255, 255, 0.06)';
+            roundRect(ctx, 18, y - 10, midX - 28, 18, 9);
+            ctx.fill();
+
+            // Rechter Daumen-Indikator
+            ctx.fillStyle = input.rightHeld ? 'rgba(232, 121, 249, 0.35)' : 'rgba(255, 255, 255, 0.06)';
+            roundRect(ctx, midX + 10, y - 10, midX - 28, 18, 9);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+
+        // --- HAUPTSCHLEIFE ---
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000); // Delta-Time begrenzen
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
