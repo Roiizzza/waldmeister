@@ -35,7 +35,8 @@
   "schrottkran": "Schrottkran",
   "nachtweiche": "Nachtweiche",
   "dual-pulse": "DUAL PULSE",
-  "ink-runner": "INK RUNNER"
+  "ink-runner": "INK RUNNER",
+  "vortex-tunnel": "VORTEX TUNNEL"
  },
  "eintraege": [
   {
@@ -2187,6 +2188,13 @@
    "spiel": "ink-runner",
    "art": "neu",
    "text": "Endless Runner mit selbst gezeichneten Brücken und Rampen, Tinte-Ressourcenmanagement, Laserhindernissen, Orbs und lokalem Highscore.",
+   "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-04",
+   "spiel": "vortex-tunnel",
+   "art": "neu",
+   "text": "360°-Endless-Runner mit drehbarem Oktagon-Tunnel, Laserbarrieren, Abgründen, Energie-Orbs und Near-Miss-System.",
    "von": "ChatGPT"
   }
  ]
