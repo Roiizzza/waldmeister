@@ -1,0 +1,3100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pinguin-Rebellion 3D – 2.5D Endless Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #0c192c;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            z-index: 1;
+        }
+        #game-container canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #start-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10, 22, 40, 0.55);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            pointer-events: auto;
+        }
+        #start-overlay.is-hidden {
+            display: none !important;
+        }
+        .cartoon-panel {
+            border: 3.5px solid #09090b;
+            box-shadow: 0 6px 0 #09090b;
+        }
+        .cartoon-pill {
+            border: 2.5px solid #09090b;
+            box-shadow: 0 3px 0 #09090b;
+        }
+        .cartoon-btn {
+            border: 3px solid #09090b;
+            box-shadow: 0 5px 0 #09090b;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .cartoon-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #09090b;
+        }
+        .cartoon-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        @keyframes rotateDevice {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-90deg); }
+        }
+        .rotate-icon {
+            animation: rotateDevice 2s ease-in-out infinite;
+        }
+        @keyframes badgePop {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.25); }
+            100% { transform: scale(1); }
+        }
+        .badge-pop {
+            animation: badgePop 0.25s ease-out;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #09090b;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 3D WebGL Canvas wird per JS eingefügt -->
+
+    <!-- SCHWEBENDE 2D-BADGES ÜBER 3D-OBJEKTEN (Gruppengrößen, NOOT!, Drohnen-Warnung) -->
+    <div id="world-labels" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+    <!-- MINIMALISTISCHES HUD -->
+    <div id="hud" class="hidden fixed top-0 left-0 w-full px-3 py-2.5 sm:px-5 sm:py-3.5 pointer-events-none z-20 flex justify-between items-start">
+        <!-- Oben Links: Pinguin-Schwarm & Biom/Distanz -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div id="hud-swarm-pill" class="bg-white rounded-2xl px-3.5 py-1.5 cartoon-pill flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">🐧</span>
+                <span id="hud-swarm-count" class="text-xl sm:text-2xl font-bold text-zinc-950 leading-none">1</span>
+            </div>
+
+            <div class="bg-sky-100/95 rounded-2xl px-3.5 py-1.5 cartoon-pill flex flex-col justify-center">
+                <span id="hud-biome-label" class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-sky-800 leading-none">STADT-ZOO</span>
+                <span id="hud-distance-label" class="text-sm sm:text-lg font-bold text-zinc-950 leading-tight">0 m</span>
+            </div>
+        </div>
+
+        <!-- Oben Mitte: Aktives Power-Up -->
+        <div id="hud-powerup-box" class="hidden bg-white/95 rounded-2xl px-3.5 py-1.5 cartoon-pill flex items-center gap-2.5">
+            <span id="hud-powerup-icon" class="text-xl">❄️</span>
+            <div class="flex flex-col">
+                <span id="hud-powerup-name" class="text-[11px] sm:text-xs font-bold text-zinc-950 uppercase leading-none">RIESEN-SCHNEEBALL</span>
+                <div class="w-24 sm:w-32 h-2.5 bg-slate-200 rounded-full overflow-hidden border border-zinc-950 mt-1">
+                    <div id="hud-powerup-bar" class="h-full bg-sky-400 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Oben Rechts: Goldfische, Musik, Sound & Pause -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <div class="bg-amber-300 rounded-2xl px-3 py-1.5 cartoon-pill flex items-center gap-1.5">
+                <span class="text-base sm:text-lg">🐟</span>
+                <span id="hud-fish-count" class="text-lg sm:text-xl font-bold text-zinc-950 leading-none">0</span>
+            </div>
+
+            <button id="music-toggle-btn" title="Musik an/aus" class="bg-white hover:bg-zinc-100 w-10 h-10 sm:w-11 sm:h-11 rounded-xl cartoon-btn flex items-center justify-center cursor-pointer">
+                <span id="music-toggle-icon" class="text-base sm:text-lg">🎵</span>
+            </button>
+
+            <button id="sound-toggle-btn" title="Effekte an/aus" class="bg-white hover:bg-zinc-100 w-10 h-10 sm:w-11 sm:h-11 rounded-xl cartoon-btn flex items-center justify-center cursor-pointer">
+                <span id="sound-toggle-icon" class="text-base sm:text-lg">🔊</span>
+            </button>
+
+            <button id="pause-btn" title="Pause" class="bg-white hover:bg-zinc-100 w-10 h-10 sm:w-11 sm:h-11 rounded-xl cartoon-btn flex items-center justify-center cursor-pointer">
+                <span class="text-sm font-bold text-zinc-950">❚❚</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- TOUCH-STEUERUNG UNTEN LINKS & RECHTS -->
+    <div id="touch-controls" class="hidden fixed bottom-3 left-0 w-full px-4 sm:px-6 pointer-events-none z-20 flex justify-between items-end">
+        <button id="btn-slide" class="pointer-events-auto bg-sky-400/95 active:bg-sky-300 text-zinc-950 px-5 py-3.5 sm:px-7 sm:py-4 rounded-2xl cartoon-btn flex items-center gap-2 font-bold text-sm sm:text-base uppercase tracking-wider cursor-pointer">
+            <span class="text-xl">🐧💨</span>
+            <span>RUTSCHEN / GLEITEN</span>
+        </button>
+
+        <button id="btn-jump" class="pointer-events-auto bg-emerald-400/95 active:bg-emerald-300 text-zinc-950 px-6 py-3.5 sm:px-9 sm:py-4 rounded-2xl cartoon-btn flex items-center gap-2 font-bold text-sm sm:text-base uppercase tracking-wider cursor-pointer">
+            <span class="text-xl">⬆️</span>
+            <span>SPRINGEN</span>
+        </button>
+    </div>
+
+    <!-- MISSION COMPLETED TOAST -->
+    <div id="mission-toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 bg-emerald-400 text-zinc-950 px-4 py-2 rounded-2xl cartoon-pill z-30 pointer-events-none flex items-center gap-2 font-bold text-xs sm:text-sm">
+        <span>🏆</span>
+        <span id="mission-toast-text">Mission abgeschlossen!</span>
+    </div>
+</div>
+
+<!-- HOCHFORMAT-HINWEIS FÜR SMARTPHONES (direkt in body) -->
+<div id="portrait-overlay" class="hidden fixed inset-0 bg-slate-950/95 z-[120] flex flex-col items-center justify-center p-6 text-center text-white">
+    <div class="w-20 h-20 rounded-2xl bg-sky-400 border-4 border-white flex items-center justify-center mb-5 rotate-icon">
+        <span class="text-4xl">📱</span>
+    </div>
+    <h2 class="text-2xl font-bold mb-2">Bitte drehe dein Gerät ins Querformat</h2>
+    <p class="text-sky-200 text-sm max-w-xs mb-6">
+        Im Querformat siehst du die 3D-Eisbahn, Abgründe und herannahende Gegner rechtzeitig!
+    </p>
+    <button id="dismiss-portrait-btn" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border-2 border-white/50 text-xs font-bold uppercase tracking-wider cursor-pointer">
+        Trotzdem fortfahren
+    </button>
+</div>
+
+<!-- STARTMENÜ OVERLAY (direkt in body mit z-index: 100 über der laufenden 3D-Live-Szene) -->
+<div id="start-overlay" class="p-2.5 sm:p-4">
+    <div class="bg-white/95 w-full max-w-3xl rounded-3xl p-4 sm:p-6 cartoon-panel flex flex-col gap-3 max-h-[95vh] overflow-y-auto">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b-2 border-zinc-900 pb-2.5">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl sm:text-4xl">🐧</span>
+                <div>
+                    <span class="inline-block px-2 py-0.5 rounded-full bg-sky-400 text-zinc-950 text-[10px] font-bold uppercase tracking-wider border border-zinc-950">
+                        2.5D / 3D WebGL Action Runner
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight leading-none mt-0.5">
+                        PINGUIN-REBELLION 3D
+                    </h1>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <div class="bg-amber-300 px-3 py-1 rounded-xl cartoon-pill flex items-center gap-1.5">
+                    <span class="text-base">🐟</span>
+                    <span id="menu-fish-bank" class="text-lg font-bold text-zinc-950">0</span>
+                </div>
+                <div class="bg-slate-100 px-3 py-1 rounded-xl cartoon-pill text-right">
+                    <div class="text-[9px] font-bold text-zinc-500 uppercase leading-none">Rekord</div>
+                    <div id="menu-highscore" class="text-sm font-bold text-zinc-950">0 m</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl border-2 border-zinc-950">
+            <button id="tab-missions-btn" class="py-1.5 rounded-lg bg-sky-400 text-zinc-950 font-bold text-xs sm:text-sm border-2 border-zinc-950 cursor-pointer">
+                🎮 Missionen & 3D-Regeln
+            </button>
+            <button id="tab-shop-btn" class="py-1.5 rounded-lg bg-transparent text-zinc-700 font-bold text-xs sm:text-sm cursor-pointer">
+                👑 SHOP & UPGRADES
+            </button>
+        </div>
+
+        <!-- TAB 1: MISSIONEN & REGELN -->
+        <div id="tab-missions-content" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-sky-50 rounded-2xl p-3 border-2 border-zinc-950 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-900">Aktive Missionen</h3>
+                        <span class="text-[11px] font-semibold text-sky-700">Goldfisch-Bonus!</span>
+                    </div>
+                    <div id="menu-missions-list" class="space-y-1.5"></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-3 border-2 border-zinc-950 flex flex-col justify-between gap-2 text-xs text-zinc-800">
+                <div class="space-y-1.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-900">Schwarm, Höhenstufen & Gegner</h3>
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">🏔️</span>
+                        <span><b>Mehrere Höhenstufen:</b> Springe auf Hoch-Plattformen & Container für Bonus-Pinguine!</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">🐧</span>
+                        <span><b>Schwarm vergrößern:</b> Winkende Pinguine (+1) & 3D-Käfige (ab 2🐧 aufbrechen = +2🐧).</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">⛄</span>
+                        <span><b>Gegner & Schluchten:</b> Breite Eisschluchten überspringen; Schneemann (3🐧), Schneemobil (6🐧) & Eisbär (9🐧) umwerfen.</span>
+                    </div>
+                </div>
+                <div class="bg-white p-2 rounded-xl border border-zinc-300 text-[11px] text-center font-semibold text-zinc-700">
+                    Tastatur: <b>Leertaste / W / ↑</b> = Springen • <b>↓ / S / Shift</b> = Rutschen & Gleiten
+                </div>
+            </div>
+
+            <button id="start-run-btn" class="md:col-span-2 w-full py-3.5 sm:py-4 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xl sm:text-2xl uppercase tracking-wider cartoon-btn cursor-pointer">
+                🚀 SPIEL STARTEN
+            </button>
+        </div>
+
+        <!-- TAB 2: UPGRADES & 3D-HÜTE -->
+        <div id="tab-shop-content" class="hidden flex-col gap-3">
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-900 mb-1.5">Schwarm-Upgrades</h3>
+                <div id="shop-upgrades-grid" class="grid grid-cols-3 gap-2"></div>
+            </div>
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-900 mb-1.5">3D-Accessoires für alle Pinguine</h3>
+                <div id="shop-hats-grid" class="grid grid-cols-5 gap-2"></div>
+            </div>
+            <button id="shop-start-run-btn" class="w-full py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-lg uppercase tracking-wider cartoon-btn cursor-pointer">
+                🚀 SPIEL STARTEN
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- PAUSE OVERLAY (direkt in body) -->
+<div id="pause-overlay" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-[2px] flex items-center justify-center p-4 z-[90]">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 cartoon-panel flex flex-col gap-3">
+        <h2 class="text-2xl font-bold text-center text-zinc-950">PAUSE</h2>
+        <div class="bg-sky-50 rounded-2xl p-3 border-2 border-zinc-950">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Aktive Missionen</h3>
+            <div id="pause-missions-list" class="space-y-1.5"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+            <button id="pause-menu-btn" class="py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-zinc-950 font-bold text-sm uppercase cartoon-btn cursor-pointer">
+                HAUPTMENÜ
+            </button>
+            <button id="pause-resume-btn" class="py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-sm uppercase cartoon-btn cursor-pointer">
+                WEITER
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- GAME OVER OVERLAY (direkt in body) -->
+<div id="gameover-overlay" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-4 z-[90]">
+    <div class="bg-white w-full max-w-lg rounded-3xl p-5 cartoon-panel text-center flex flex-col gap-3">
+        <div>
+            <span class="inline-block px-3 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold uppercase tracking-wider border-2 border-zinc-950">
+                Schwarm gestoppt!
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-bold text-zinc-950 mt-1">LAUF BEENDET</h2>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-100 p-3 rounded-2xl border-2 border-zinc-950">
+            <div>
+                <div class="text-[10px] font-bold text-zinc-500 uppercase">Distanz</div>
+                <div id="go-distance" class="text-lg sm:text-xl font-bold text-zinc-950">0 m</div>
+            </div>
+            <div>
+                <div class="text-[10px] font-bold text-zinc-500 uppercase">Max Schwarm</div>
+                <div id="go-max-swarm" class="text-lg sm:text-xl font-bold text-sky-600">1</div>
+            </div>
+            <div>
+                <div class="text-[10px] font-bold text-zinc-500 uppercase">Goldfische</div>
+                <div id="go-fish" class="text-lg sm:text-xl font-bold text-amber-600">+0</div>
+            </div>
+        </div>
+
+        <div class="bg-sky-50 rounded-2xl p-2.5 border-2 border-zinc-950 text-left">
+            <div class="text-[11px] font-bold uppercase text-zinc-700 mb-1">Missionen</div>
+            <div id="go-missions-list" class="space-y-1"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+            <button id="go-menu-btn" class="py-3 rounded-2xl bg-amber-300 hover:bg-amber-200 text-zinc-950 font-bold text-sm sm:text-base uppercase cartoon-btn cursor-pointer">
+                SHOP & MENÜ
+            </button>
+            <button id="go-restart-btn" class="py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-sm sm:text-base uppercase cartoon-btn cursor-pointer">
+                NOCHMAL!
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * PINGUIN-REBELLION 3D – 2.5D WebGL Endless Runner mit Three.js
+ * X-Achse = Laufrichtung (rechts), Y-Achse = Höhe/Sprung (mehrere Höhenstufen), Z-Achse = Tiefe
+ */
+
+// ============================================================================
+// 1. WARMES WEB-AUDIO SYSTEM (Hintergrundmusik + gefilterte Marimba/Kalimba SFX)
+// ============================================================================
+class SoundSystem {
+    constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.sfxMuted = false;
+        this.musicMuted = false;
+        this.musicTimer = null;
+        this.step = 0;
+        this.isPlayingMusic = false;
+    }
+
+    init() {
+        try {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    this.ctx = new AudioCtx();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
+                    this.masterGain.connect(this.ctx.destination);
+                }
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+            if (!this.isPlayingMusic) {
+                this.startMusic();
+            }
+        } catch (e) {}
+    }
+
+    toggleSfx() {
+        this.sfxMuted = !this.sfxMuted;
+        const icon = document.getElementById('sound-toggle-icon');
+        if (icon) icon.textContent = this.sfxMuted ? '🔇' : '🔊';
+    }
+
+    toggleMusic() {
+        this.musicMuted = !this.musicMuted;
+        const icon = document.getElementById('music-toggle-icon');
+        if (icon) {
+            icon.textContent = this.musicMuted ? '🚫' : '🎵';
+            icon.style.opacity = this.musicMuted ? '0.5' : '1';
+        }
+    }
+
+    // Angenehme, rhythmische Hintergrundmusik (C-Dur / A-Moll Pentatonik, warme Tiefpass-Filter)
+    startMusic() {
+        if (this.isPlayingMusic) return;
+        this.isPlayingMusic = true;
+        this.step = 0;
+
+        // 16tel-Step alle 195ms (~77 BPM entspannter Abenteuer-Groove)
+        this.musicTimer = setInterval(() => {
+            if (!this.isPlayingMusic || this.musicMuted || !this.ctx || this.ctx.state !== 'running') return;
+            this.playMusicBeat(this.step);
+            this.step = (this.step + 1) % 32;
+        }, 195);
+    }
+
+    playMusicBeat(step) {
+        try {
+            const now = this.ctx.currentTime;
+            const inGameplay = (typeof gameState !== 'undefined' && gameState === 'PLAYING');
+
+            // 1. Warmer runder Bass (C3 -> A2 -> F2 -> G2)
+            const bassPattern = [
+                130.81, 0, 0, 130.81, 196.00, 0, 130.81, 0,
+                110.00, 0, 0, 110.00, 164.81, 0, 110.00, 0,
+                87.31,  0, 0, 87.31,  130.81, 0, 87.31,  0,
+                98.00,  0, 0, 98.00,  146.83, 0, 196.00, 0
+            ];
+            const bassFreq = bassPattern[step];
+            if (bassFreq > 0) {
+                const osc = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(bassFreq, now);
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(360, now);
+
+                const vol = inGameplay ? 0.095 : 0.055;
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            // 2. Sanfte Kalimba-/Marimba-Melodie
+            const melodyPattern = [
+                523.25, 0, 659.25, 587.33, 523.25, 0, 392.00, 0,
+                440.00, 0, 523.25, 659.25, 587.33, 0, 523.25, 0,
+                349.23, 0, 440.00, 523.25, 493.88, 0, 392.00, 0,
+                392.00, 493.88, 587.33, 0, 659.25, 587.33, 523.25, 0
+            ];
+            const melFreq = melodyPattern[step];
+            if (melFreq > 0) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(melFreq, now);
+
+                const vol = inGameplay ? 0.055 : 0.032;
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.29);
+            }
+
+            // 3. Weiche Besen-Percussion (nur im aktiven Spiel auf Off-Beats)
+            if (inGameplay && (step % 4 === 2)) {
+                this.playSoftBrush(now, 0.018);
+            }
+        } catch (e) {}
+    }
+
+    playSoftBrush(now, vol) {
+        const bufferSize = this.ctx.sampleRate * 0.06;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1800, now);
+        filter.Q.setValueAtTime(1.5, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        noise.start(now);
+    }
+
+    // Freundlicher, weicher Doppel-Pluck beim Pinguin-Befreien
+    playNoot() {
+        if (this.sfxMuted || !this.ctx) return;
+        const notes = [523.25, 659.25];
+        notes.forEach((freq, i) => {
+            setTimeout(() => {
+                if (this.sfxMuted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.09);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.11, now + 0.012);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 0.17);
+                } catch (e) {}
+            }, i * 65);
+        });
+    }
+
+    // Sanfter, runder Sprung-Ton
+    playJump() {
+        if (this.sfxMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.08, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.17);
+        } catch (e) {}
+    }
+
+    // Warmer Marimba-Pluck für Goldfische
+    playFish() {
+        if (this.sfxMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(659.25, now);
+            osc.frequency.setValueAtTime(783.99, now + 0.04);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.075, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.16);
+        } catch (e) {}
+    }
+
+    // Dumpfer, kräftiger Tiefpass-Impact (ohne schrilles Rechteck-Piepen)
+    playCrash() {
+        if (this.sfxMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(280, now);
+
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.25);
+        } catch (e) {}
+    }
+
+    // Weiches Wasser-Platsch beim Hineinfallen in eine Schlucht
+    playSplash() {
+        if (this.sfxMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            this.playSoftBrush(now, 0.12);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.2);
+
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.23);
+        } catch (e) {}
+    }
+
+    // Sanfter Dur-Akkord-Arpeggio für Power-Ups
+    playPowerup() {
+        if (this.sfxMuted || !this.ctx) return;
+        const notes = [392.00, 493.88, 587.33, 783.99];
+        notes.forEach((freq, idx) => {
+            setTimeout(() => {
+                if (this.sfxMuted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.085, now + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 0.23);
+                } catch (e) {}
+            }, idx * 60);
+        });
+    }
+}
+
+const sfx = new SoundSystem();
+
+// ============================================================================
+// 2. SPEICHERSTAND, MISSIONEN, UPGRADES & 3D-HÜTE (localStorage)
+// ============================================================================
+const STORAGE_KEY = 'pinguin_rebellion_3d_v1';
+
+const UPGRADE_DEFS = [
+    { id: 'startSwarm', name: 'Start-Pinguine', desc: '+1 Pinguin zu Beginn', max: 2, costs: [80, 190], icon: '🐧' },
+    { id: 'powerDuration', name: 'Power-Up-Dauer', desc: '+2s Power-Up-Zeit', max: 3, costs: [70, 160, 320], icon: '⏳' },
+    { id: 'fishMagnet', name: 'Fisch-Magnet', desc: 'Zieht Goldfische an', max: 3, costs: [50, 120, 250], icon: '🧲' }
+];
+
+const HAT_DEFS = [
+    { id: 'none', name: 'Klassik', cost: 0, icon: '🐧' },
+    { id: 'viking', name: 'Wikinger', cost: 75, icon: '🪖' },
+    { id: 'crown', name: 'Krone', cost: 140, icon: '👑' },
+    { id: 'propeller', name: 'Propeller', cost: 105, icon: '🧢' },
+    { id: 'goggles', name: 'Taucher', cost: 90, icon: '🥽' }
+];
+
+const MISSION_POOL = [
+    { type: 'smash', target: 3, reward: 50, text: 'Wirf 3 Hindernisse um' },
+    { type: 'fish', target: 40, reward: 45, text: 'Sammle 40 Goldfische' },
+    { type: 'swarm', target: 8, reward: 60, text: 'Erreiche 8 Pinguine im Schwarm' },
+    { type: 'recruit', target: 6, reward: 50, text: 'Befreie 6 Pinguine' },
+    { type: 'distance', target: 400, reward: 65, text: 'Laufe 400 Meter weit' },
+    { type: 'powerup', target: 2, reward: 55, text: 'Aktiviere 2 Power-Up-Kisten' },
+    { type: 'smash', target: 6, reward: 90, text: 'Wirf 6 Hindernisse um' },
+    { type: 'swarm', target: 12, reward: 100, text: 'Erreiche 12 Pinguine im Schwarm' }
+];
+
+function loadSaveData() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+            const p = JSON.parse(raw);
+            return {
+                fish: p.fish || 0,
+                highscore: p.highscore || 0,
+                upgrades: { startSwarm: 0, powerDuration: 0, fishMagnet: 0, ...(p.upgrades || {}) },
+                unlockedHats: p.unlockedHats || ['none'],
+                equippedHat: p.equippedHat || 'none',
+                missions: (p.missions && p.missions.length === 3) ? p.missions : [
+                    { ...MISSION_POOL[0], progress: 0 },
+                    { ...MISSION_POOL[1], progress: 0 },
+                    { ...MISSION_POOL[2], progress: 0 }
+                ]
+            };
+        }
+    } catch (e) {}
+    return {
+        fish: 0,
+        highscore: 0,
+        upgrades: { startSwarm: 0, powerDuration: 0, fishMagnet: 0 },
+        unlockedHats: ['none'],
+        equippedHat: 'none',
+        missions: [
+            { ...MISSION_POOL[0], progress: 0 },
+            { ...MISSION_POOL[1], progress: 0 },
+            { ...MISSION_POOL[2], progress: 0 }
+        ]
+    };
+}
+
+let saveData = loadSaveData();
+
+function persistSave() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+}
+
+function advanceMission(type, amount, isMax = false) {
+    let changed = false;
+    saveData.missions.forEach((m, i) => {
+        if (m.type === type) {
+            const prev = m.progress;
+            m.progress = isMax ? Math.max(m.progress, amount) : m.progress + amount;
+            if (m.progress !== prev) changed = true;
+
+            if (m.progress >= m.target) {
+                saveData.fish += m.reward;
+                runFish += m.reward;
+                showMissionToast(`${m.text} (+${m.reward} 🐟)`);
+                sfx.playPowerup();
+
+                const pool = MISSION_POOL.filter(c => !saveData.missions.some(ex => ex.text === c.text));
+                const next = pool[Math.floor(Math.random() * pool.length)] || MISSION_POOL[0];
+                saveData.missions[i] = { ...next, progress: 0 };
+                changed = true;
+            }
+        }
+    });
+    if (changed) persistSave();
+}
+
+function showMissionToast(text) {
+    const toast = document.getElementById('mission-toast');
+    const lbl = document.getElementById('mission-toast-text');
+    if (!toast || !lbl) return;
+    lbl.textContent = text;
+    toast.classList.remove('hidden');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toast.classList.add('hidden'), 2800);
+}
+
+// ============================================================================
+// 3. THREE.JS 2.5D-SZENE, BELEUCHTUNG & SCHATTEN
+// ============================================================================
+const container = document.getElementById('game-container');
+const labelsContainer = document.getElementById('world-labels');
+
+let scene, camera, renderer, dirLight, hemiLight;
+let waterMesh;
+let ignorePortrait = false;
+
+// 3D-Objekt-Pools & Gruppen
+let penguins = [];        // Schwarm-Pinguine
+let jumpEvents = [];      // Wellen-Sprung-Queue (75ms Abstand)
+let platforms = [];       // 3D-Eisplattformen (inkl. Höhenstufen y = 0, 2.3, 4.4)
+let bgDecorations = [];   // 3D-Hintergrund-Kulissen
+let worldItems = [];      // Gegner, Hindernisse, Käfige, Fische, Power-Up-Boxen, Orcas
+let particles3D = [];     // 3D-Schnee-/Eis-/Sternenpartikel
+let vfxRings = [];        // 3D-Schockwellen, Lichtsäulen & Wasserwellen-Ringe
+
+// Power-Up-3D-Meshes & Auren
+let giantSnowballMesh = null;
+let mechaPenguinMesh = null;
+let ufoMesh = null;
+let powerAuraRing = null;
+
+// Spielzustand – DEUTLICH LANGSAMERES START-TEMPO & BESSERES PACING
+let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+let isHoldingJump = false;
+let isHoldingSlide = false;
+let distance = 0;
+let runFish = 0;
+let maxSwarm = 1;
+let baseSpeed = 7.6;      // Angenehmes, gut lesbares Start-Tempo!
+let currentSpeed = 7.6;
+let screenShake = 0;
+
+let activePowerup = null; // 'snowball' | 'mecha' | 'jetpack' | 'ufo' | 'frost' | null
+let powerupTimer = 0;
+let powerupMaxTime = 10;
+let ufoBeamTimer = 0;
+let jumpSequenceId = 0;
+
+const GROUND_Y = 0;
+const GRAVITY = -26.5;    // Kontrolliertere, angenehmere Sprungkurve
+const JUMP_VEL = 13.8;    // Erreicht sicher Höhenstufe 1 (y=2.3) und von dort Höhenstufe 2 (y=4.4)
+const WAVE_DELAY_MS = 75;
+const MATS = {
+    black: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.35 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }),
+    orange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 }),
+    yellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.25, metalness: 0.5 }),
+    iceTop: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }),
+    iceSide: new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 }),
+    iceBarrier: new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, transparent: true, opacity: 0.88 }),
+    frozenIce: new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.15, transparent: true, opacity: 0.85 }),
+    cageBar: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.3 }),
+    red: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 }),
+    purple: new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.3 }),
+    darkMetal: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 }),
+    polarBear: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 }),
+    glowRed: new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 0.8 })
+};
+
+function initThree() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x38bdf8);
+    scene.fog = new THREE.Fog(0x38bdf8, 28, 72);
+
+    // 2.5D-Kamera: Leicht erhöhte, schräge Seitenansicht
+    const aspect = (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight);
+    camera = new THREE.PerspectiveCamera(44, aspect, 0.1, 120);
+    camera.position.set(3.2, 4.3, 14.8);
+    camera.lookAt(4.2, 1.8, 0);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Beleuchtung
+    hemiLight = new THREE.HemisphereLight(0xffffff, 0x0369a1, 0.78);
+    hemiLight.position.set(0, 20, 0);
+    scene.add(hemiLight);
+
+    dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(8, 18, 12);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 48;
+    const d = 18;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.001;
+    scene.add(dirLight);
+
+    // Endlose 3D-Wasserfläche unter den Eisplattformen
+    const waterGeo = new THREE.PlaneGeometry(140, 50, 32, 8);
+    const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x0369a1,
+        roughness: 0.25,
+        metalness: 0.15
+    });
+    waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.set(15, -0.55, -2);
+    waterMesh.receiveShadow = true;
+    scene.add(waterMesh);
+
+    createPowerupMeshes();
+}
+
+// ============================================================================
+// 4. 3D-MODELLE BAUEN (Pinguine, Hüte, Gegner, Power-Ups)
+// ============================================================================
+function build3DPenguinMesh(hatId) {
+    const root = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    root.add(bodyPivot);
+
+    // Schwarzer Körper (Kapsel / Ellipsoid)
+    const bodyGeo = new THREE.SphereGeometry(0.42, 16, 16);
+    bodyGeo.scale(0.88, 1.28, 0.85);
+    const body = new THREE.Mesh(bodyGeo, MATS.black);
+    body.position.y = 0.56;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    bodyPivot.add(body);
+
+    // Weißer Bauch (leicht nach vorne versetzt)
+    const bellyGeo = new THREE.SphereGeometry(0.35, 16, 16);
+    bellyGeo.scale(0.85, 1.15, 0.65);
+    const belly = new THREE.Mesh(bellyGeo, MATS.white);
+    belly.position.set(0.14, 0.52, 0);
+    bodyPivot.add(belly);
+
+    // Orangefarbener 3D-Schnabel (zeigt nach +X = rechts)
+    const beakGeo = new THREE.ConeGeometry(0.12, 0.32, 12);
+    beakGeo.rotateZ(-Math.PI / 2);
+    const beak = new THREE.Mesh(beakGeo, MATS.orange);
+    beak.position.set(0.42, 0.82, 0);
+    beak.castShadow = true;
+    bodyPivot.add(beak);
+
+    // Augen
+    const eyeWhiteGeo = new THREE.SphereGeometry(0.085, 10, 10);
+    const pupilGeo = new THREE.SphereGeometry(0.045, 8, 8);
+    [-0.14, 0.14].forEach(zSide => {
+        const ew = new THREE.Mesh(eyeWhiteGeo, MATS.white);
+        ew.position.set(0.28, 0.89, zSide);
+        const ep = new THREE.Mesh(pupilGeo, MATS.black);
+        ep.position.set(0.35, 0.89, zSide * 1.05);
+        bodyPivot.add(ew, ep);
+    });
+
+    // Zwei animierte Flossen
+    const wingGeo = new THREE.SphereGeometry(0.14, 10, 10);
+    wingGeo.scale(0.65, 1.9, 0.35);
+
+    const leftWing = new THREE.Mesh(wingGeo, MATS.black);
+    leftWing.position.set(0, 0.56, -0.38);
+    leftWing.castShadow = true;
+    bodyPivot.add(leftWing);
+
+    const rightWing = new THREE.Mesh(wingGeo, MATS.black);
+    rightWing.position.set(0, 0.56, 0.38);
+    rightWing.castShadow = true;
+    bodyPivot.add(rightWing);
+
+    // Zwei animierte Füße
+    const footGeo = new THREE.BoxGeometry(0.28, 0.08, 0.18);
+    const leftFoot = new THREE.Mesh(footGeo, MATS.orange);
+    leftFoot.position.set(0.06, 0.04, -0.15);
+    leftFoot.castShadow = true;
+    root.add(leftFoot);
+
+    const rightFoot = new THREE.Mesh(footGeo, MATS.orange);
+    rightFoot.position.set(0.06, 0.04, 0.15);
+    rightFoot.castShadow = true;
+    root.add(rightFoot);
+
+    // Jetpack-Rucksack (wird nur bei Jetpack-Power-Up eingeblendet)
+    const jetpackGroup = new THREE.Group();
+    [-0.11, 0.11].forEach(zOff => {
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.48, 10), MATS.red);
+        tank.position.set(-0.34, 0.62, zOff);
+        const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 8), MATS.yellow);
+        nozzle.position.set(-0.34, 0.34, zOff);
+        jetpackGroup.add(tank, nozzle);
+    });
+    jetpackGroup.visible = false;
+    bodyPivot.add(jetpackGroup);
+
+    // 3D-Accessoire / Hut
+    let propellerBlade = null;
+    if (hatId === 'viking') {
+        const helm = new THREE.Mesh(
+            new THREE.SphereGeometry(0.31, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+            MATS.darkMetal
+        );
+        helm.position.set(0, 1.0, 0);
+        bodyPivot.add(helm);
+
+        [-0.3, 0.3].forEach(zHorn => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.28, 8), MATS.white);
+            horn.position.set(0, 1.15, zHorn * 1.15);
+            horn.rotation.x = zHorn > 0 ? 0.55 : -0.55;
+            bodyPivot.add(horn);
+        });
+    } else if (hatId === 'crown') {
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.2, 8), MATS.gold);
+        crown.position.set(0, 1.12, 0);
+        bodyPivot.add(crown);
+    } else if (hatId === 'propeller') {
+        const cap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.29, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+            new THREE.MeshStandardMaterial({ color: 0x3b82f6 })
+        );
+        cap.position.set(0, 1.01, 0);
+        propellerBlade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 0.09), MATS.yellow);
+        propellerBlade.position.set(0, 1.32, 0);
+        bodyPivot.add(cap, propellerBlade);
+    } else if (hatId === 'goggles') {
+        const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.08, 14), MATS.black);
+        strap.position.set(0, 0.9, 0);
+        bodyPivot.add(strap);
+        [-0.13, 0.13].forEach(zLens => {
+            const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), MATS.iceBarrier);
+            lens.rotation.z = Math.PI / 2;
+            lens.position.set(0.32, 0.9, zLens);
+            bodyPivot.add(lens);
+        });
+    }
+
+    root.userData = {
+        bodyPivot,
+        leftWing,
+        rightWing,
+        leftFoot,
+        rightFoot,
+        jetpackGroup,
+        propellerBlade
+    };
+
+    return root;
+}
+
+function createPowerupMeshes() {
+    // 1. Riesen-Schneeball
+    const snowGeo = new THREE.IcosahedronGeometry(1.45, 2);
+    giantSnowballMesh = new THREE.Mesh(snowGeo, MATS.white);
+    giantSnowballMesh.castShadow = true;
+    giantSnowballMesh.visible = false;
+    // Orange Karottennasen ragen heraus
+    for (let i = 0; i < 6; i++) {
+        const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.45, 8), MATS.orange);
+        const theta = (i / 6) * Math.PI * 2;
+        carrot.position.set(Math.cos(theta) * 1.45, Math.sin(theta) * 1.45, (i % 2 === 0 ? 0.4 : -0.4));
+        carrot.rotation.z = theta - Math.PI / 2;
+        giantSnowballMesh.add(carrot);
+    }
+    scene.add(giantSnowballMesh);
+
+    // 2. Kaiser-Mecha-Pinguin
+    mechaPenguinMesh = new THREE.Group();
+    const mBody = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 1.4), MATS.darkMetal);
+    mBody.position.y = 1.4;
+    mBody.castShadow = true;
+    const mChest = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.3, 1.0), MATS.yellow);
+    mChest.position.set(0.68, 1.35, 0);
+    const mVisor = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.24, 1.1), MATS.glowRed);
+    mVisor.position.set(0.68, 2.15, 0);
+    const mBeak = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 4), MATS.orange);
+    mBeak.rotation.z = -Math.PI / 2;
+    mBeak.position.set(1.0, 1.85, 0);
+    const mFootL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.45), MATS.orange);
+    mFootL.position.set(0.1, 0.18, -0.4);
+    const mFootR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.45), MATS.orange);
+    mFootR.position.set(0.1, 0.18, 0.4);
+    mechaPenguinMesh.add(mBody, mChest, mVisor, mBeak, mFootL, mFootR);
+    mechaPenguinMesh.userData = { mFootL, mFootR };
+    mechaPenguinMesh.visible = false;
+    scene.add(mechaPenguinMesh);
+
+    // 3. 3D-UFO
+    ufoMesh = new THREE.Group();
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.35, 0.38, 18), MATS.purple);
+    saucer.castShadow = true;
+    const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.62, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        MATS.iceBarrier
+    );
+    dome.position.y = 0.18;
+    const beam = new THREE.Mesh(
+        new THREE.ConeGeometry(1.15, 5.2, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+    );
+    beam.position.y = -2.6;
+    ufoMesh.add(saucer, dome, beam);
+    ufoMesh.visible = false;
+    scene.add(ufoMesh);
+
+    // 4. Leuchtende Power-Up-Energie-Aura am Boden unter dem Schwarm
+    const auraGeo = new THREE.RingGeometry(0.7, 1.35, 28);
+    const auraMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide
+    });
+    powerAuraRing = new THREE.Mesh(auraGeo, auraMat);
+    powerAuraRing.rotation.x = -Math.PI / 2;
+    powerAuraRing.visible = false;
+    scene.add(powerAuraRing);
+}
+
+// ============================================================================
+// 5. SCHWARM-VERWALTUNG & WELLEN-SPRUNGPHYSIK
+// ============================================================================
+function getSwarmTargetX(index) {
+    return -index * 0.52;
+}
+
+function addPenguinToSwarm(spawnX = null, spawnY = GROUND_Y) {
+    const idx = penguins.length;
+    const mesh = build3DPenguinMesh(saveData.equippedHat);
+    const zOffset = idx === 0 ? 0 : ((idx % 2 === 0 ? 1 : -1) * Math.min(1.1, 0.25 + (idx % 4) * 0.26));
+    const p = {
+        index: idx,
+        mesh,
+        x: spawnX !== null ? spawnX : getSwarmTargetX(idx),
+        y: spawnY,
+        z: zOffset,
+        vy: 0,
+        grounded: spawnY <= GROUND_Y + 0.01,
+        sliding: false,
+        waddlePhase: idx * 0.9,
+        popScale: 1.35,
+        lastJumpId: -1
+    };
+    mesh.position.set(p.x, p.y, p.z);
+    scene.add(mesh);
+    penguins.push(p);
+
+    if (penguins.length > maxSwarm) {
+        maxSwarm = penguins.length;
+        advanceMission('swarm', maxSwarm, true);
+    }
+
+    const badge = document.getElementById('hud-swarm-pill');
+    if (badge) {
+        badge.classList.remove('badge-pop');
+        void badge.offsetWidth;
+        badge.classList.add('badge-pop');
+    }
+
+    // Leuchtende 3D-Rekrutierungs-Lichtsäule + Bodenring spawnen
+    spawnRecruitBeacon(p.x, p.y, p.z);
+    updateHUD();
+}
+
+function removePenguinAt(idx, splash = true) {
+    const p = penguins[idx];
+    if (!p) return;
+    if (splash) {
+        sfx.playSplash();
+        spawn3DParticles(p.x, -0.35, p.z, 0x7dd3fc, 14);
+        spawnShockwaveRing(p.x, -0.45, p.z, 0x38bdf8, 2.2);
+    } else {
+        sfx.playCrash();
+        spawn3DParticles(p.x, p.y + 0.5, p.z, 0xffffff, 12);
+        spawnShockwaveRing(p.x, p.y + 0.2, p.z, 0xf87171, 1.8);
+    }
+    scene.remove(p.mesh);
+    penguins.splice(idx, 1);
+    penguins.forEach((pg, i) => pg.index = i);
+    updateHUD();
+
+    if (penguins.length === 0 && gameState === 'PLAYING') {
+        triggerGameOver();
+    }
+}
+
+function rebuildSwarmHats() {
+    penguins.forEach(p => {
+        const pos = p.mesh.position.clone();
+        scene.remove(p.mesh);
+        p.mesh = build3DPenguinMesh(saveData.equippedHat);
+        p.mesh.position.copy(pos);
+        scene.add(p.mesh);
+    });
+}
+
+function triggerJump() {
+    if (gameState !== 'PLAYING') return;
+    isHoldingJump = true;
+
+    if (activePowerup === 'jetpack') {
+        penguins.forEach(p => {
+            p.vy = 7.8;
+            p.grounded = false;
+        });
+        sfx.playJump();
+        return;
+    }
+
+    if (activePowerup === 'snowball' || activePowerup === 'mecha') {
+        if (penguins.length > 0 && penguins[0].grounded) {
+            penguins[0].vy = JUMP_VEL;
+            penguins[0].grounded = false;
+            sfx.playJump();
+        }
+        return;
+    }
+
+    if (penguins.length > 0 && penguins[0].grounded) {
+        jumpSequenceId++;
+        const jId = jumpSequenceId;
+        executeSingleJump(penguins[0], jId);
+        sfx.playJump();
+
+        for (let i = 1; i < penguins.length; i++) {
+            jumpEvents.push({
+                triggerAt: performance.now() + i * WAVE_DELAY_MS,
+                penguinIndex: i,
+                jumpId: jId
+            });
+        }
+    }
+}
+
+function releaseJump() {
+    isHoldingJump = false;
+}
+
+function startSlide() {
+    if (gameState !== 'PLAYING') return;
+    isHoldingSlide = true;
+}
+
+function stopSlide() {
+    isHoldingSlide = false;
+}
+
+function executeSingleJump(p, jId) {
+    if (!p || p.lastJumpId === jId) return;
+    p.lastJumpId = jId;
+    p.vy = JUMP_VEL;
+    p.grounded = false;
+    p.sliding = false;
+    spawn3DParticles(p.x, p.y + 0.1, p.z, 0xffffff, 4);
+}
+
+// ============================================================================
+// 6. 3D-TERRAIN, HÖHENSTUFEN (y=0, y=2.3, y=4.4) & GEGNER-GENERIERUNG
+// ============================================================================
+function clearWorld() {
+    platforms.forEach(pl => scene.remove(pl.mesh));
+    platforms = [];
+    bgDecorations.forEach(bg => scene.remove(bg.mesh));
+    bgDecorations = [];
+    worldItems.forEach(item => {
+        scene.remove(item.mesh);
+        if (item.labelEl) item.labelEl.remove();
+    });
+    worldItems = [];
+    particles3D.forEach(pt => scene.remove(pt.mesh));
+    particles3D = [];
+    vfxRings.forEach(r => scene.remove(r.mesh));
+    vfxRings = [];
+    labelsContainer.innerHTML = '';
+}
+
+function createPlatformMesh(xStart, width, yTop = 0, isElevated = false) {
+    const group = new THREE.Group();
+    group.position.set(xStart + width * 0.5, yTop, 0);
+
+    if (!isElevated) {
+        // Hauptboden (y = 0)
+        const iceBase = new THREE.Mesh(new THREE.BoxGeometry(width, 1.4, 4.4), MATS.iceSide);
+        iceBase.position.y = -0.82;
+        iceBase.receiveShadow = true;
+        group.add(iceBase);
+
+        const snowTop = new THREE.Mesh(new THREE.BoxGeometry(width, 0.24, 4.5), MATS.iceTop);
+        snowTop.position.y = -0.12;
+        snowTop.receiveShadow = true;
+        group.add(snowTop);
+    } else {
+        // Erhöhte 3D-Plattform / Eisbrücke / Containerdach (von unten durchspringbar!)
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.34, 3.8), MATS.iceTop);
+        deck.position.y = -0.17;
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        group.add(deck);
+
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.14, 3.92), MATS.iceBarrier);
+        trim.position.y = -0.36;
+        group.add(trim);
+
+        // Stützpfeiler im Hintergrund (z = -1.75), damit Pinguine optisch & physisch frei darunter durchlaufen können
+        [-width * 0.36, width * 0.36].forEach(px => {
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, yTop, 8), MATS.darkMetal);
+            pillar.position.set(px, -yTop * 0.5 - 0.2, -1.75);
+            group.add(pillar);
+        });
+    }
+
+    scene.add(group);
+    return { x: xStart, width, y: yTop, isElevated, mesh: group };
+}
+
+function spawnBgDecoration(xPos) {
+    const biomeIdx = Math.floor(distance / 350) % 3;
+    const group = new THREE.Group();
+    const zDepth = -5.5 - Math.random() * 8;
+    group.position.set(xPos, -0.3, zDepth);
+
+    if (biomeIdx === 0) {
+        // Stadt-Zoo: Gehege-Zaun & runde Schneekuppeln
+        const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(2.2 + Math.random() * 1.5, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+            MATS.iceTop
+        );
+        group.add(dome);
+        const fence = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.8, 0.2), MATS.orange);
+        fence.position.set(0, 0.4, 2.2);
+        group.add(fence);
+    } else if (biomeIdx === 1) {
+        // Verschneite Hafenstadt: Leuchtturm & Frachtcontainer
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.0, 5.2, 12), MATS.white);
+        tower.position.y = 2.6;
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 1.2, 12), MATS.red);
+        stripe.position.y = 2.8;
+        const topLight = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), MATS.yellow);
+        topLight.position.y = 5.4;
+        group.add(tower, stripe, topLight);
+    } else {
+        // Antarktis-Station: Eisberge & Radar-Kuppel
+        const berg = new THREE.Mesh(new THREE.ConeGeometry(2.8 + Math.random() * 1.8, 5.5 + Math.random() * 3, 5), MATS.iceTop);
+        berg.position.y = 2.5;
+        group.add(berg);
+    }
+
+    scene.add(group);
+    bgDecorations.push({ x: xPos, mesh: group });
+}
+
+function initWorld() {
+    clearWorld();
+    const startPlat = createPlatformMesh(-12, 34, 0, false);
+    platforms.push(startPlat);
+
+    for (let bx = -10; bx < 55; bx += 9) {
+        spawnBgDecoration(bx);
+    }
+    generateWorldAhead();
+}
+
+function generateWorldAhead() {
+    // Wir orientieren uns am rechten Ende der untersten Hauptebene (y = 0)
+    let basePlats = platforms.filter(p => !p.isElevated);
+    let lastBase = basePlats[basePlats.length - 1];
+
+    while (lastBase && lastBase.x + lastBase.width < 60) {
+        // Deutlich breitere Schluchten (4.4 bis 7.2 Einheiten), damit man wirklich aktiv abspringen muss!
+        const makeChasm = distance > 22 && Math.random() < 0.42;
+
+        if (makeChasm) {
+            const gapW = 4.4 + Math.min(2.8, distance * 0.0035) + Math.random() * 1.4;
+            const gapCenter = lastBase.x + lastBase.width + gapW * 0.5;
+
+            // Springender 3D-Orca im Eisloch
+            if (distance > 55 && Math.random() < 0.62) {
+                spawnOrca(gapCenter);
+            }
+
+            // Optional: Schwebende Tritt-Eisscholle in der Mitte sehr breiter Schluchten
+            if (gapW > 5.8 && Math.random() < 0.45) {
+                const islandW = 2.6;
+                const island = createPlatformMesh(gapCenter - islandW * 0.5, islandW, 1.35, true);
+                platforms.push(island);
+                spawnFish(gapCenter, 2.0);
+            } else {
+                // Klassischer Goldfisch-Sprungbogen über der Schlucht
+                for (let i = 0; i < 4; i++) {
+                    const fx = lastBase.x + lastBase.width + (gapW / 5) * (i + 1);
+                    const fy = 1.6 + Math.sin((i / 3) * Math.PI) * 1.45;
+                    spawnFish(fx, fy);
+                }
+            }
+
+            const nextX = lastBase.x + lastBase.width + gapW;
+            const nextW = 13 + Math.random() * 10;
+            const nextPlat = createPlatformMesh(nextX, nextW, 0, false);
+            platforms.push(nextPlat);
+            populateMultiTierSection(nextPlat);
+            lastBase = nextPlat;
+        } else {
+            const nextX = lastBase.x + lastBase.width;
+            const nextW = 13 + Math.random() * 10;
+            const nextPlat = createPlatformMesh(nextX, nextW, 0, false);
+            platforms.push(nextPlat);
+            populateMultiTierSection(nextPlat);
+            lastBase = nextPlat;
+        }
+    }
+
+    let lastBg = bgDecorations[bgDecorations.length - 1];
+    while (lastBg && lastBg.x < 62) {
+        spawnBgDecoration(lastBg.x + 8 + Math.random() * 5);
+        lastBg = bgDecorations[bgDecorations.length - 1];
+    }
+}
+
+function createFloatingBadge(text, bgColor, textColor = '#09090b') {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.backgroundColor = bgColor;
+    el.style.color = textColor;
+    el.className = 'absolute px-2 py-0.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-zinc-950 shadow-[0_2px_0_#09090b] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap';
+    labelsContainer.appendChild(el);
+    return el;
+}
+
+function spawnFish(x, y) {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), MATS.gold);
+    body.scale.set(1.4, 0.85, 0.55);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.26, 6), MATS.orange);
+    tail.rotation.z = Math.PI / 2;
+    tail.position.x = -0.34;
+    group.add(body, tail);
+    group.position.set(x, y, 0);
+    scene.add(group);
+    worldItems.push({ type: 'fish', x, y, baseY: y, mesh: group, collected: false, phase: x });
+}
+// Mehrstufige Level-Architektur (Ebene 0 = Boden, Ebene 1 = y:2.25, Ebene 2 = y:4.35)
+function populateMultiTierSection(basePlat) {
+    const startX = basePlat.x + 2.4;
+    const endX = basePlat.x + basePlat.width - 2.4;
+    const span = endX - startX;
+    if (span < 4.5) return;
+
+    // 65% Chance auf erhöhte 3D-Plattformen (1 oder 2 Etagen hoch!)
+    const hasUpperTiers = span >= 7.0 && Math.random() < 0.68;
+
+    if (hasUpperTiers) {
+        // Erste Höhenstufe (y = 2.25)
+        const tier1W = Math.min(7.5, span * 0.52);
+        const tier1X = startX + 0.8;
+        const tier1Y = 2.25;
+        const tier1Plat = createPlatformMesh(tier1X, tier1W, tier1Y, true);
+        platforms.push(tier1Plat);
+
+        // Auf Stufe 1: Winkender Bonus-Pinguin oder Mystery-Box + Goldfische
+        if (Math.random() < 0.65) {
+            spawnRecruitAt(tier1X + tier1W * 0.5, tier1Y, false);
+            spawnFish(tier1X + 1.0, tier1Y + 0.65);
+            spawnFish(tier1X + tier1W - 1.0, tier1Y + 0.65);
+        } else {
+            spawnMysteryBoxAt(tier1X + tier1W * 0.5, tier1Y + 1.25);
+        }
+
+        // Zweite Höhenstufe (y = 4.35) bei langen Plattformen für spektakuläre High-Altitude-Routen!
+        if (span >= 12.0 && Math.random() < 0.55) {
+            const tier2W = 5.2;
+            const tier2X = tier1X + tier1W * 0.55;
+            const tier2Y = 4.35;
+            const tier2Plat = createPlatformMesh(tier2X, tier2W, tier2Y, true);
+            platforms.push(tier2Plat);
+
+            // Belohnung ganz oben: 2er-Käfig oder Power-Up-Box + Goldfisch-Reihe
+            spawnMysteryBoxAt(tier2X + tier2W * 0.65, tier2Y + 1.25);
+            for (let f = 0; f < 3; f++) {
+                spawnFish(tier2X + 0.8 + f * 0.85, tier2Y + 0.65);
+            }
+        }
+
+        // Unten auf Ebene 0 (unterhalb der Hochplattform): Taktische Wahl (Gegner oder tiefe Rutsch-Schranke)
+        const lowerX = tier1X + tier1W * 0.52;
+        if (Math.random() < 0.55) {
+            spawnGroupObstacleAt(lowerX, 0);
+        } else {
+            spawnLowBarrierAt(lowerX, 0);
+        }
+        return;
+    }
+
+    // Standard-Ebene (y = 0) ohne Hochplattform
+    const roll = Math.random();
+    const midX = startX + span * 0.5;
+
+    if (roll < 0.30) {
+        const isCage = Math.random() < 0.45;
+        spawnRecruitAt(midX, 0, isCage);
+        for (let f = 0; f < 3; f++) spawnFish(startX + f * 0.9, 0.65);
+    } else if (roll < 0.66) {
+        spawnGroupObstacleAt(startX + span * 0.65, 0);
+    } else if (roll < 0.88) {
+        const hRoll = Math.random();
+        if (hRoll < 0.38) spawnLowBarrierAt(midX, 0);
+        else if (hRoll < 0.72) spawnDroneAt(midX, 0);
+        else spawnHeaterAt(midX, 0);
+    } else {
+        spawnMysteryBoxAt(midX, 1.35);
+    }
+}
+
+function spawnRecruitAt(wx, wy, isCage) {
+    const group = new THREE.Group();
+    group.position.set(wx, wy, 0);
+
+    const count = isCage ? 2 : 1;
+    for (let c = 0; c < count; c++) {
+        const pg = build3DPenguinMesh('none');
+        pg.rotation.y = Math.PI;
+        pg.position.x = (c - (count - 1) * 0.5) * 0.75;
+        group.add(pg);
+    }
+
+    if (isCage) {
+        const cageW = 1.9;
+        const cageH = 1.45;
+        const cageD = 1.4;
+        for (let bx = -0.8; bx <= 0.8; bx += 0.4) {
+            [-cageD * 0.5, cageD * 0.5].forEach(bz => {
+                const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, cageH, 6), MATS.cageBar);
+                bar.position.set(bx, cageH * 0.5, bz);
+                group.add(bar);
+            });
+        }
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(cageW, 0.1, cageD), MATS.iceBarrier);
+        roof.position.y = cageH;
+        group.add(roof);
+    }
+
+    scene.add(group);
+    const badge = createFloatingBadge(isCage ? '🐧 2' : 'NOOT!', isCage ? '#38bdf8' : '#facc15');
+    worldItems.push({
+        type: 'recruit',
+        x: wx,
+        y: wy,
+        mesh: group,
+        labelEl: badge,
+        labelOffsetY: 1.85,
+        inCage: isCage,
+        required: isCage ? 2 : 1,
+        count,
+        rescued: false,
+        phase: 0
+    });
+}
+
+function spawnGroupObstacleAt(ox, oy) {
+    const diff = Math.random();
+    let obsType = 'snowman';
+    let required = 3;
+    let rewardRecruits = 1;
+    let patrolSpeed = 0;
+    let height = 1.7;
+    const group = new THREE.Group();
+
+    if (distance > 260 && diff > 0.68) {
+        obsType = 'polar_bear';
+        required = 9;
+        rewardRecruits = 3;
+        height = 2.2;
+
+        const bearBody = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 1.2), MATS.polarBear);
+        bearBody.position.set(0.25, 0.9, 0);
+        bearBody.castShadow = true;
+        const bearHead = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12), MATS.polarBear);
+        bearHead.position.set(0.2, 1.95, 0);
+        const shield = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.65, 1.6), MATS.iceBarrier);
+        shield.position.set(-0.55, 0.85, 0);
+        shield.castShadow = true;
+        group.add(bearBody, bearHead, shield);
+    } else if (distance > 75 && diff > 0.34) {
+        obsType = 'snowmobile';
+        required = 6;
+        rewardRecruits = 2;
+        patrolSpeed = 1.6;
+        height = 1.55;
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.75, 1.25), MATS.orange);
+        chassis.position.y = 0.55;
+        chassis.castShadow = true;
+        const tracks = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 1.35), MATS.darkMetal);
+        tracks.position.y = 0.14;
+        const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), MATS.yellow);
+        headlight.position.set(-1.05, 0.65, 0);
+        const driver = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), MATS.darkMetal);
+        driver.position.set(0.15, 1.15, 0);
+        group.add(chassis, tracks, headlight, driver);
+    } else {
+        const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 14), MATS.white);
+        b1.position.y = 0.58;
+        b1.castShadow = true;
+        const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), MATS.white);
+        b2.position.y = 1.42;
+        b2.castShadow = true;
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.35, 8), MATS.orange);
+        nose.rotation.z = Math.PI / 2;
+        nose.position.set(-0.5, 1.42, 0);
+        group.add(b1, b2, nose);
+    }
+
+    group.position.set(ox, oy, 0);
+    scene.add(group);
+
+    const badge = createFloatingBadge(`🐧 ${required}`, '#f87171');
+    worldItems.push({
+        type: 'obstacle',
+        obsType,
+        x: ox,
+        y: oy,
+        height,
+        required,
+        rewardRecruits,
+        patrolSpeed,
+        mesh: group,
+        labelEl: badge,
+        labelOffsetY: height + 0.55,
+        frozen: false,
+        smashed: false,
+        vx: 0,
+        vy: 0,
+        rotVel: 0
+    });
+}
+
+function spawnLowBarrierAt(gx, gy) {
+    const group = new THREE.Group();
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.45, 2.8), MATS.iceBarrier);
+    beam.position.y = 1.45;
+    beam.castShadow = true;
+    [-1.35, 1.35].forEach(zPillar => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.15, 8), MATS.darkMetal);
+        pillar.position.set(0, 1.08, zPillar);
+        group.add(pillar);
+    });
+    group.add(beam);
+    group.position.set(gx, gy, 0);
+    scene.add(group);
+
+    const badge = createFloatingBadge('⬇ RUTSCHEN ⬇', '#38bdf8');
+    worldItems.push({
+        type: 'low_barrier',
+        x: gx,
+        y: gy,
+        width: 2.6,
+        minClearY: 0.72,
+        mesh: group,
+        labelEl: badge,
+        labelOffsetY: 2.5,
+        frozen: false,
+        cooldown: 0
+    });
+
+    for (let f = -1; f <= 1; f++) spawnFish(gx + f * 0.9, gy + 0.35);
+}
+
+function spawnDroneAt(gx, gy) {
+    const group = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 1.2), MATS.yellow);
+    hull.castShadow = true;
+    const rotor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 0.16), MATS.darkMetal);
+    rotor.position.y = 0.3;
+    group.add(hull, rotor);
+    group.position.set(gx, gy + 1.15, 0);
+    scene.add(group);
+
+    const badge = createFloatingBadge('⚠️ DUCKEN!', '#ef4444', '#ffffff');
+    worldItems.push({
+        type: 'drone',
+        x: gx,
+        y: gy + 1.15,
+        rotor,
+        mesh: group,
+        labelEl: badge,
+        labelOffsetY: 0.75,
+        frozen: false,
+        cooldown: 0
+    });
+}
+
+function spawnHeaterAt(gx, gy) {
+    const group = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.35, 8), MATS.darkMetal);
+    pole.position.y = 0.68;
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), MATS.glowRed);
+    dish.position.y = 1.35;
+    group.add(pole, dish);
+    group.position.set(gx, gy, 0);
+    scene.add(group);
+
+    const badge = createFloatingBadge('🔥 HEISS', '#fb923c');
+    worldItems.push({
+        type: 'heater',
+        x: gx,
+        y: gy,
+        mesh: group,
+        labelEl: badge,
+        labelOffsetY: 2.0,
+        frozen: false,
+        cooldown: 0
+    });
+}
+
+function spawnMysteryBoxAt(bx, by) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), MATS.purple);
+    box.position.set(bx, by, 0);
+    box.castShadow = true;
+    scene.add(box);
+
+    const badge = createFloatingBadge('❓ POWER-UP', '#e879f9');
+    worldItems.push({
+        type: 'mystery_box',
+        x: bx,
+        y: by,
+        baseY: by,
+        mesh: box,
+        labelEl: badge,
+        labelOffsetY: 0.95,
+        collected: false,
+        phase: 0
+    });
+}
+
+// Exakte Boden-/Plattform-Erkennung für alle Höhenstufen (Einweg-Kollision von oben)
+function findSupportingSurfaceY(xPos, prevY, nextY) {
+    let bestY = null;
+    for (let i = 0; i < platforms.length; i++) {
+        const pl = platforms[i];
+        // Strenge Kanten-Toleranz: wenn Pinguin-Mitte über der Schlucht ist, fällt er sofort!
+        if (xPos >= pl.x + 0.08 && xPos <= pl.x + pl.width - 0.08) {
+            if (prevY >= pl.y - 0.12 && nextY <= pl.y + 0.08) {
+                if (bestY === null || pl.y > bestY) {
+                    bestY = pl.y;
+                }
+            }
+        }
+    }
+    return bestY;
+}
+
+function populatePlatformItems(plat) {
+    const startX = plat.x + 2.8;
+    const endX = plat.x + plat.width - 2.8;
+    if (endX - startX < 4.5) return;
+
+    const roll = Math.random();
+
+    // 1. Winkende Streuner-Pinguine & 3D-Gitterkäfige
+    if (roll < 0.28) {
+        const isCage = Math.random() < 0.45;
+        const wx = startX + (endX - startX) * 0.5;
+        const group = new THREE.Group();
+        group.position.set(wx, 0, 0);
+
+        const count = isCage ? 2 : 1;
+        for (let c = 0; c < count; c++) {
+            const pg = build3DPenguinMesh('none');
+            pg.rotation.y = Math.PI; // Schaut zum ankommenden Schwarm
+            pg.position.x = (c - (count - 1) * 0.5) * 0.75;
+            group.add(pg);
+        }
+
+        if (isCage) {
+            const cageW = 1.9;
+            const cageH = 1.45;
+            const cageD = 1.4;
+            // Gitterstäbe
+            for (let bx = -0.8; bx <= 0.8; bx += 0.4) {
+                [-cageD * 0.5, cageD * 0.5].forEach(bz => {
+                    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, cageH, 6), MATS.cageBar);
+                    bar.position.set(bx, cageH * 0.5, bz);
+                    group.add(bar);
+                });
+            }
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(cageW, 0.1, cageD), MATS.iceBarrier);
+            roof.position.y = cageH;
+            group.add(roof);
+        }
+
+        scene.add(group);
+        const badge = createFloatingBadge(isCage ? '🐧 2' : 'NOOT!', isCage ? '#38bdf8' : '#facc15');
+        worldItems.push({
+            type: 'recruit',
+            x: wx,
+            y: 0,
+            mesh: group,
+            labelEl: badge,
+            labelOffsetY: 1.85,
+            inCage: isCage,
+            required: isCage ? 2 : 1,
+            count,
+            rescued: false,
+            phase: 0
+        });
+
+        for (let f = 0; f < 3; f++) {
+            spawnFish(startX + f * 0.9, 0.65);
+        }
+    }
+    // 2. Gruppengrößen-Gegner (Schneemann 3, Patrouillierendes Schneemobil 6, Eisbär-Wächter 9)
+    else if (roll < 0.65) {
+        const ox = startX + (endX - startX) * 0.68;
+        const diff = Math.random();
+        let obsType = 'snowman';
+        let required = 3;
+        let rewardRecruits = 1;
+        let patrolSpeed = 0;
+        let height = 1.7;
+        const group = new THREE.Group();
+
+        if (distance > 280 && diff > 0.68) {
+            obsType = 'polar_bear';
+            required = 9;
+            rewardRecruits = 3;
+            height = 2.2;
+
+            // Eisbär-Wächter + Eisschild
+            const bearBody = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 1.2), MATS.polarBear);
+            bearBody.position.set(0.25, 0.9, 0);
+            bearBody.castShadow = true;
+            const bearHead = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12), MATS.polarBear);
+            bearHead.position.set(0.2, 1.95, 0);
+            const shield = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.65, 1.6), MATS.iceBarrier);
+            shield.position.set(-0.55, 0.85, 0);
+            shield.castShadow = true;
+            group.add(bearBody, bearHead, shield);
+        } else if (distance > 85 && diff > 0.34) {
+            obsType = 'snowmobile';
+            required = 6;
+            rewardRecruits = 2;
+            patrolSpeed = 2.2;
+            height = 1.55;
+
+            // Patrouillierendes 3D-Schneemobil mit Scheinwerfer
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.75, 1.25), MATS.orange);
+            chassis.position.y = 0.55;
+            chassis.castShadow = true;
+            const tracks = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 1.35), MATS.darkMetal);
+            tracks.position.y = 0.14;
+            const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), MATS.yellow);
+            headlight.position.set(-1.05, 0.65, 0);
+            const driver = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), MATS.darkMetal);
+            driver.position.set(0.15, 1.15, 0);
+            group.add(chassis, tracks, headlight, driver);
+        } else {
+            // Schneemann (3 Pinguine)
+            const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 14), MATS.white);
+            b1.position.y = 0.58;
+            b1.castShadow = true;
+            const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), MATS.white);
+            b2.position.y = 1.42;
+            b2.castShadow = true;
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.35, 8), MATS.orange);
+            nose.rotation.z = Math.PI / 2;
+            nose.position.set(-0.5, 1.42, 0);
+            group.add(b1, b2, nose);
+        }
+
+        group.position.set(ox, 0, 0);
+        scene.add(group);
+
+        const badge = createFloatingBadge(`🐧 ${required}`, '#f87171');
+        worldItems.push({
+            type: 'obstacle',
+            obsType,
+            x: ox,
+            y: 0,
+            height,
+            required,
+            rewardRecruits,
+            patrolSpeed,
+            mesh: group,
+            labelEl: badge,
+            labelOffsetY: height + 0.55,
+            frozen: false,
+            smashed: false,
+            vx: 0,
+            vy: 0,
+            rotVel: 0
+        });
+    }
+    // 3. Gefahren zum Drunter-Durchrutschen & Heizstrahler
+    else if (roll < 0.88) {
+        const gx = startX + (endX - startX) * 0.55;
+        const hRoll = Math.random();
+
+        if (hRoll < 0.38) {
+            // Tiefe Eis-Schranke auf Stelzen
+            const group = new THREE.Group();
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 2.8), MATS.iceBarrier);
+            beam.position.y = 1.48;
+            beam.castShadow = true;
+            [-1.35, 1.35].forEach(zPillar => {
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.2, 8), MATS.darkMetal);
+                pillar.position.set(0, 1.1, zPillar);
+                group.add(pillar);
+            });
+            group.add(beam);
+            group.position.set(gx, 0, 0);
+            scene.add(group);
+
+            const badge = createFloatingBadge('⬇ RUTSCHEN ⬇', '#38bdf8');
+            worldItems.push({
+                type: 'low_barrier',
+                x: gx,
+                y: 0,
+                width: 2.6,
+                minClearY: 0.72,
+                mesh: group,
+                labelEl: badge,
+                labelOffsetY: 2.55,
+                frozen: false,
+                cooldown: 0
+            });
+
+            for (let f = -1; f <= 1; f++) spawnFish(gx + f * 0.9, 0.35);
+        } else if (hRoll < 0.72) {
+            // Tieffliegende Möwen-Drohne mit blinkendem Warnindikator
+            const group = new THREE.Group();
+            const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 1.2), MATS.yellow);
+            hull.castShadow = true;
+            const rotor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 0.16), MATS.darkMetal);
+            rotor.position.y = 0.3;
+            group.add(hull, rotor);
+            group.position.set(gx, 1.15, 0);
+            scene.add(group);
+
+            const badge = createFloatingBadge('⚠️ DUCKEN!', '#ef4444', '#ffffff');
+            worldItems.push({
+                type: 'drone',
+                x: gx,
+                y: 1.15,
+                rotor,
+                mesh: group,
+                labelEl: badge,
+                labelOffsetY: 0.75,
+                frozen: false,
+                cooldown: 0
+            });
+        } else {
+            // Glühender Heizstrahler
+            const group = new THREE.Group();
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.35, 8), MATS.darkMetal);
+            pole.position.y = 0.68;
+            const dish = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), MATS.glowRed);
+            dish.position.y = 1.35;
+            group.add(pole, dish);
+            group.position.set(gx, 0, 0);
+            scene.add(group);
+
+            const badge = createFloatingBadge('🔥 HEISS', '#fb923c');
+            worldItems.push({
+                type: 'heater',
+                x: gx,
+                y: 0,
+                mesh: group,
+                labelEl: badge,
+                labelOffsetY: 2.0,
+                frozen: false,
+                cooldown: 0
+            });
+        }
+    }
+    // 4. Rotierende 3D-Power-Up-Mystery-Box
+    else {
+        const bx = startX + (endX - startX) * 0.5;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), MATS.purple);
+        box.position.set(bx, 1.35, 0);
+        box.castShadow = true;
+        scene.add(box);
+
+        const badge = createFloatingBadge('❓ POWER-UP', '#e879f9');
+        worldItems.push({
+            type: 'mystery_box',
+            x: bx,
+            y: 1.35,
+            mesh: box,
+            labelEl: badge,
+            labelOffsetY: 0.95,
+            collected: false,
+            phase: 0
+        });
+    }
+}
+
+function isPlatformUnder(xPos) {
+    for (let i = 0; i < platforms.length; i++) {
+        const pl = platforms[i];
+        if (xPos >= pl.x - 0.15 && xPos <= pl.x + pl.width + 0.15) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ============================================================================
+// 7. ALLE 5 3D-POWER-UPS
+// ============================================================================
+function activateRandomPowerup() {
+    const list = ['snowball', 'mecha', 'jetpack', 'ufo', 'frost'];
+    const chosen = list[Math.floor(Math.random() * list.length)];
+    activePowerup = chosen;
+    powerupMaxTime = 10 + (saveData.upgrades.powerDuration || 0) * 2;
+    powerupTimer = powerupMaxTime;
+    ufoBeamTimer = 0.4;
+
+    sfx.playPowerup();
+    advanceMission('powerup', 1);
+
+    if (chosen === 'frost') {
+        freezeVisibleEnemies();
+    }
+
+    const meta = {
+        snowball: { icon: '❄️', name: 'RIESEN-SCHNEEBALL', color: '#38bdf8' },
+        mecha:    { icon: '🤖', name: 'KAISER-MECHA-PINGUIN', color: '#facc15' },
+        jetpack:  { icon: '🚀', name: 'JETPACK-GESCHWADER', color: '#f97316' },
+        ufo:      { icon: '🛸', name: 'UFO-ENTFÜHRUNG', color: '#c084fc' },
+        frost:    { icon: '🧊', name: 'FROST-ATEM', color: '#22d3ee' }
+    }[chosen];
+
+    document.getElementById('hud-powerup-box').classList.remove('hidden');
+    document.getElementById('hud-powerup-icon').textContent = meta.icon;
+    document.getElementById('hud-powerup-name').textContent = meta.name;
+    document.getElementById('hud-powerup-bar').style.backgroundColor = meta.color;
+
+    if (powerAuraRing) {
+        powerAuraRing.material.color.set(meta.color);
+        powerAuraRing.visible = true;
+    }
+    const lead = penguins[0];
+    if (lead) {
+        spawnShockwaveRing(lead.x, lead.y + 0.2, 0, new THREE.Color(meta.color).getHex(), 4.2);
+        spawn3DParticles(lead.x, lead.y + 0.7, 0, new THREE.Color(meta.color).getHex(), 18, true);
+    }
+}
+
+const tempVec3 = new THREE.Vector3();
+function updateWorldLabels() {
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+
+    worldItems.forEach(item => {
+        if (!item.labelEl) return;
+        if (item.smashed || item.rescued || item.collected || item.x < -8 || item.x > 26) {
+            item.labelEl.style.display = 'none';
+            return;
+        }
+        tempVec3.set(item.x, item.y + (item.labelOffsetY || 1.8), 0);
+        tempVec3.project(camera);
+
+        if (tempVec3.z > 1) {
+            item.labelEl.style.display = 'none';
+            return;
+        }
+
+        const screenX = (tempVec3.x * 0.5 + 0.5) * w;
+        const screenY = (-tempVec3.y * 0.5 + 0.5) * h;
+        item.labelEl.style.display = 'block';
+        item.labelEl.style.left = `${screenX}px`;
+        item.labelEl.style.top = `${screenY}px`;
+    });
+}
+
+// ============================================================================
+// 8. 3D-PARTIKEL, SCHOCKWELLEN, LICHTSÄULEN & 2D-BADGE-PROJEKTION
+// ============================================================================
+function spawn3DParticles(x, y, z, hexColor, count = 10, burst = false) {
+    if (particles3D.length > 110) return;
+    const mat = new THREE.MeshBasicMaterial({ color: hexColor });
+    const geo = burst ? new THREE.OctahedronGeometry(0.18, 0) : new THREE.BoxGeometry(0.16, 0.16, 0.16);
+
+    for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+        const speedMult = burst ? 1.55 : 1.0;
+        particles3D.push({
+            mesh,
+            vx: (Math.random() - 0.5) * 7.5 * speedMult,
+            vy: (3.0 + Math.random() * 6.5) * speedMult,
+            vz: (Math.random() - 0.5) * 6.0 * speedMult,
+            rotSpeed: (Math.random() - 0.5) * 14,
+            life: 0.5 + Math.random() * 0.25
+        });
+    }
+}
+
+function spawnShockwaveRing(x, y, z, hexColor, maxRadius = 3.2) {
+    const geo = new THREE.RingGeometry(0.35, 0.65, 28);
+    const mat = new THREE.MeshBasicMaterial({
+        color: hexColor,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y + 0.05, z);
+    scene.add(mesh);
+    vfxRings.push({ mesh, life: 0.42, maxLife: 0.42, maxScale: maxRadius, isPillar: false });
+}
+
+function spawnRecruitBeacon(x, y, z) {
+    // Vertikale leuchtende Lichtsäule + Bodenring
+    const geo = new THREE.CylinderGeometry(0.45, 0.65, 3.6, 16, 1, true);
+    const mat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y + 1.8, z);
+    scene.add(mesh);
+    vfxRings.push({ mesh, life: 0.45, maxLife: 0.45, maxScale: 1.6, isPillar: true });
+    spawnShockwaveRing(x, y, z, 0xfacc15, 2.4);
+}
+
+function spawnOrca(ox) {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 14), MATS.black);
+    body.scale.set(0.85, 1.85, 0.85);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), MATS.white);
+    belly.scale.set(0.7, 1.5, 0.6);
+    belly.position.set(0.18, -0.05, 0);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 6), MATS.black);
+    fin.position.set(-0.42, 0.1, 0);
+    fin.rotation.z = 0.65;
+    group.add(body, belly, fin);
+    group.position.set(ox, -1.2, 0);
+    scene.add(group);
+
+    worldItems.push({
+        type: 'orca',
+        x: ox,
+        y: -1.2,
+        mesh: group,
+        phase: Math.random() * Math.PI,
+        active: true
+    });
+}
+
+function freezeVisibleEnemies() {
+    worldItems.forEach(item => {
+        if (item.type === 'obstacle' || item.type === 'low_barrier' || item.type === 'drone' || item.type === 'heater') {
+            item.frozen = true;
+            item.patrolSpeed = 0;
+            item.mesh.traverse(child => {
+                if (child.isMesh) {
+                    child.material = MATS.frozenIce;
+                }
+            });
+            if (item.labelEl) {
+                item.labelEl.textContent = '❄️ EINGEFROREN';
+                item.labelEl.style.backgroundColor = '#67e8f9';
+            }
+        }
+    });
+}
+
+function updateBiomeAtmosphere() {
+    const cycle = Math.floor(distance / 350) % 3;
+    const biomeLabel = document.getElementById('hud-biome-label');
+    if (cycle === 0) {
+        if (biomeLabel) biomeLabel.textContent = 'STADT-ZOO';
+        scene.background.setHex(0x38bdf8);
+        scene.fog.color.setHex(0x38bdf8);
+    } else if (cycle === 1) {
+        if (biomeLabel) biomeLabel.textContent = 'HAFENSTADT';
+        scene.background.setHex(0x4f46e5);
+        scene.fog.color.setHex(0x4f46e5);
+    } else {
+        if (biomeLabel) biomeLabel.textContent = 'ARKTIS-STATION';
+        scene.background.setHex(0x0f172a);
+        scene.fog.color.setHex(0x0f172a);
+    }
+}
+
+function updateSimulation(dt) {
+    // Wasserwellen animieren
+    if (waterMesh) {
+        waterMesh.position.x = ((distance * 2) % 8);
+    }
+
+    // Live-Vorschau im Startmenü
+    if (gameState === 'MENU') {
+        const previewMove = 5.5 * dt;
+        platforms.forEach(pl => {
+            pl.x -= previewMove;
+            pl.mesh.position.x = pl.x + pl.width * 0.5;
+        });
+        if (platforms[0] && platforms[0].x + platforms[0].width < -18) {
+            scene.remove(platforms[0].mesh);
+            platforms.shift();
+        }
+        let lastPl = platforms[platforms.length - 1];
+        while (lastPl && lastPl.x + lastPl.width < 45) {
+            const np = createPlatformMesh(lastPl.x + lastPl.width, 20);
+            platforms.push(np);
+            lastPl = np;
+        }
+
+        bgDecorations.forEach(bg => {
+            bg.x -= previewMove * 0.45;
+            bg.mesh.position.x = bg.x;
+        });
+
+        penguins.forEach((p, idx) => {
+            p.x = getSwarmTargetX(idx);
+            p.y = 0;
+            p.waddlePhase += dt * 13;
+            p.mesh.position.set(p.x, p.y, p.z);
+            p.mesh.userData.bodyPivot.rotation.x = Math.sin(p.waddlePhase) * 0.14;
+            p.mesh.userData.leftFoot.position.x = 0.06 + Math.sin(p.waddlePhase) * 0.14;
+            p.mesh.userData.rightFoot.position.x = 0.06 - Math.sin(p.waddlePhase) * 0.14;
+        });
+        return;
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    const wantsSlideOrGlide = isHoldingSlide || isHoldingJump;
+    const slideSpeedMult = (isHoldingSlide && penguins.some(p => p.grounded) && activePowerup !== 'jetpack') ? 1.18 : 1.0;
+    const powerSpeedMult = (activePowerup === 'snowball' || activePowerup === 'mecha') ? 1.24 : 1.0;
+
+    // Angenehmes, gut kontrollierbares Start-Tempo (7.6) mit sanfter Steigerung bis max. 16.5
+    baseSpeed = Math.min(16.5, 7.6 + distance * 0.0042);
+    currentSpeed = baseSpeed * slideSpeedMult * powerSpeedMult;
+
+    const moveDx = currentSpeed * dt;
+    const prevDist = distance;
+    distance += moveDx * 1.35;
+    if (Math.floor(distance) > Math.floor(prevDist)) {
+        advanceMission('distance', Math.floor(distance) - Math.floor(prevDist));
+        updateHUD();
+    }
+    updateBiomeAtmosphere();
+
+    // Power-Up-Status
+    if (activePowerup) {
+        powerupTimer -= dt;
+        const ratio = Math.max(0, powerupTimer / powerupMaxTime);
+        document.getElementById('hud-powerup-bar').style.width = `${ratio * 100}%`;
+
+        if (activePowerup === 'frost') {
+            freezeVisibleEnemies();
+        }
+
+        if (activePowerup === 'ufo') {
+            ufoBeamTimer -= dt;
+            if (ufoBeamTimer <= 0 && penguins.length < 22) {
+                ufoBeamTimer = 1.65;
+                addPenguinToSwarm(-0.4, 3.8);
+                sfx.playNoot();
+            }
+        }
+
+        if (powerupTimer <= 0) {
+            activePowerup = null;
+            giantSnowballMesh.visible = false;
+            mechaPenguinMesh.visible = false;
+            ufoMesh.visible = false;
+            if (powerAuraRing) powerAuraRing.visible = false;
+            penguins.forEach(p => {
+                p.mesh.visible = true;
+                p.mesh.userData.jetpackGroup.visible = false;
+            });
+            document.getElementById('hud-powerup-box').classList.add('hidden');
+        }
+    }
+
+    // Verzögerte Wellen-Sprünge (60ms pro Pinguin)
+    const now = performance.now();
+    for (let i = jumpEvents.length - 1; i >= 0; i--) {
+        const ev = jumpEvents[i];
+        if (now >= ev.triggerAt) {
+            const p = penguins[ev.penguinIndex];
+            if (p && p.grounded) {
+                executeSingleJump(p, ev.jumpId);
+            }
+            jumpEvents.splice(i, 1);
+        }
+    }
+
+    // Plattformen & Hintergrund bewegen
+    for (let i = platforms.length - 1; i >= 0; i--) {
+        const pl = platforms[i];
+        pl.x -= moveDx;
+        pl.mesh.position.x = pl.x + pl.width * 0.5;
+        if (pl.x + pl.width < -18) {
+            scene.remove(pl.mesh);
+            platforms.splice(i, 1);
+        }
+    }
+    for (let i = bgDecorations.length - 1; i >= 0; i--) {
+        const bg = bgDecorations[i];
+        bg.x -= moveDx * 0.42;
+        bg.mesh.position.x = bg.x;
+        if (bg.x < -22) {
+            scene.remove(bg.mesh);
+            bgDecorations.splice(i, 1);
+        }
+    }
+    generateWorldAhead();
+
+    // Pinguin-Schwarm aktualisieren
+    const magnetRange = 1.9 + (saveData.upgrades.fishMagnet || 0) * 1.45;
+    for (let i = penguins.length - 1; i >= 0; i--) {
+        const p = penguins[i];
+        const ud = p.mesh.userData;
+        const targetX = getSwarmTargetX(i);
+        p.x += (targetX - p.x) * Math.min(1, dt * 11);
+        p.waddlePhase += dt * (12 + currentSpeed * 0.5);
+        if (p.popScale > 1) p.popScale = Math.max(1, p.popScale - dt * 2.5);
+
+        ud.jetpackGroup.visible = (activePowerup === 'jetpack');
+        if (ud.propellerBlade) {
+            ud.propellerBlade.rotation.y += dt * 22;
+        }
+
+        // Riesen-Schneeball oder Kaiser-Mecha-Pinguin (rollt auch über Schluchten!)
+        if (activePowerup === 'snowball' || activePowerup === 'mecha') {
+            p.mesh.visible = false;
+            p.x = penguins[0].x;
+            if (i === 0) {
+                const prevY = p.y;
+                p.vy += GRAVITY * dt;
+                const nextY = prevY + p.vy * dt;
+                const surfY = p.vy <= 0 ? findSupportingSurfaceY(p.x, prevY, nextY) : null;
+                if (surfY !== null) {
+                    p.y = surfY;
+                    p.vy = 0;
+                    p.grounded = true;
+                } else if (nextY <= GROUND_Y) {
+                    // Überbrückt Abgründe auf y=0 sicher!
+                    p.y = GROUND_Y;
+                    p.vy = 0;
+                    p.grounded = true;
+                } else {
+                    p.y = nextY;
+                    p.grounded = false;
+                }
+            } else {
+                p.y = penguins[0].y;
+                p.grounded = penguins[0].grounded;
+            }
+            continue;
+        } else {
+            p.mesh.visible = true;
+        }
+
+        // Jetpack-Geschwader
+        if (activePowerup === 'jetpack') {
+            p.sliding = false;
+            const jetGrav = wantsSlideOrGlide ? 13 : -15;
+            p.vy += jetGrav * dt;
+            p.vy = Math.max(-7.5, Math.min(7.5, p.vy));
+            p.y += p.vy * dt;
+            if (p.y > 5.8) { p.y = 5.8; p.vy = 0; }
+            if (p.y <= GROUND_Y) { p.y = GROUND_Y; p.vy = 0; p.grounded = true; }
+            if (Math.random() < 0.25) spawn3DParticles(p.x - 0.4, p.y + 0.35, p.z, 0xf97316, 1);
+        } else {
+            // Standard-Physik für ALLE Höhenstufen + echte Fallphysik über Schluchten!
+            const prevY = p.y;
+            const stillSupported = p.grounded && (findSupportingSurfaceY(p.x, prevY + 0.05, prevY - 0.05) !== null);
+
+            if (!stillSupported || !p.grounded) {
+                p.grounded = false;
+                p.sliding = false;
+                const grav = (wantsSlideOrGlide && p.vy < 0) ? GRAVITY * 0.34 : GRAVITY;
+                p.vy += grav * dt;
+                const nextY = prevY + p.vy * dt;
+
+                const landedY = p.vy <= 0 ? findSupportingSurfaceY(p.x, prevY, nextY) : null;
+                if (landedY !== null) {
+                    p.y = landedY;
+                    p.vy = 0;
+                    p.grounded = true;
+                    spawn3DParticles(p.x, landedY + 0.05, p.z, 0xffffff, 3);
+                } else {
+                    p.y = nextY;
+                }
+
+                // Ins eiskalte Wasser unter den Schluchten gefallen!
+                if (p.y < -0.55) {
+                    removePenguinAt(i, true);
+                    continue;
+                }
+            } else {
+                p.vy = 0;
+                p.sliding = isHoldingSlide || isHoldingJump;
+                if (p.sliding && Math.random() < 0.3) {
+                    spawn3DParticles(p.x - 0.35, p.y + 0.08, p.z, 0xe0f2fe, 1);
+                }
+            }
+        }
+
+        // 3D-Pose & Animation des Pinguins anwenden
+        p.mesh.position.set(p.x, p.y, p.z);
+        p.mesh.scale.setScalar(p.popScale);
+
+        if (p.sliding) {
+            // Horizontal auf den weißen Bauch kippen!
+            ud.bodyPivot.rotation.z = -Math.PI * 0.46;
+            ud.bodyPivot.position.y = 0.24;
+            ud.leftWing.rotation.z = 0.4;
+            ud.rightWing.rotation.z = -0.4;
+        } else {
+            ud.bodyPivot.rotation.z = p.grounded ? Math.sin(p.waddlePhase * 0.5) * 0.06 : (p.vy > 0 ? 0.18 : -0.15);
+            ud.bodyPivot.rotation.x = p.grounded ? Math.sin(p.waddlePhase) * 0.14 : 0;
+            ud.bodyPivot.position.y = 0;
+
+            const flap = (!p.grounded && wantsSlideOrGlide) ? Math.sin(now * 0.03) * 0.9 + 0.8 : 0.15;
+            ud.leftWing.rotation.x = flap;
+            ud.rightWing.rotation.x = -flap;
+
+            const stride = p.grounded ? Math.sin(p.waddlePhase) * 0.16 : 0.08;
+            ud.leftFoot.position.x = 0.06 + stride;
+            ud.rightFoot.position.x = 0.06 - stride;
+        }
+    }
+
+    // Power-Up-Spezial-3D-Meshes & leuchtende Aura aktualisieren
+    const lead = penguins[0];
+    if (lead) {
+        if (powerAuraRing && powerAuraRing.visible) {
+            const pulse = 1 + Math.sin(now * 0.015) * 0.16;
+            powerAuraRing.position.set(lead.x, lead.y + 0.06, 0);
+            powerAuraRing.scale.setScalar(pulse);
+        }
+
+        if (activePowerup === 'snowball') {
+            giantSnowballMesh.visible = true;
+            const r = Math.min(2.1, 1.35 + penguins.length * 0.06);
+            giantSnowballMesh.scale.setScalar(r / 1.45);
+            giantSnowballMesh.position.set(lead.x, lead.y + r, 0);
+            giantSnowballMesh.rotation.z -= dt * 7;
+        } else {
+            giantSnowballMesh.visible = false;
+        }
+
+        if (activePowerup === 'mecha') {
+            mechaPenguinMesh.visible = true;
+            mechaPenguinMesh.position.set(lead.x, lead.y, 0);
+            const stomp = Math.sin(now * 0.015) * 0.25;
+            mechaPenguinMesh.userData.mFootL.position.x = 0.1 + stomp;
+            mechaPenguinMesh.userData.mFootR.position.x = 0.1 - stomp;
+        } else {
+            mechaPenguinMesh.visible = false;
+        }
+
+        if (activePowerup === 'ufo') {
+            ufoMesh.visible = true;
+            ufoMesh.position.set(lead.x - 0.8, lead.y + 4.8 + Math.sin(now * 0.005) * 0.2, 0);
+            ufoMesh.rotation.y += dt * 3.5;
+        } else {
+            ufoMesh.visible = false;
+        }
+    }
+
+    // Welt-Objekte & Kollisionen aktualisieren
+    if (!lead) return;
+    const isMega = (activePowerup === 'snowball' || activePowerup === 'mecha');
+
+    for (let i = worldItems.length - 1; i >= 0; i--) {
+        const item = worldItems[i];
+
+        if (item.type === 'obstacle' && item.smashed) {
+            item.x += item.vx * dt;
+            item.y += item.vy * dt;
+            item.vy += GRAVITY * 0.7 * dt;
+            item.mesh.position.set(item.x, item.y, 0);
+            item.mesh.rotation.z += item.rotVel * dt;
+            item.mesh.rotation.x += item.rotVel * 0.6 * dt;
+            if (item.y < -8) {
+                scene.remove(item.mesh);
+                if (item.labelEl) item.labelEl.remove();
+                worldItems.splice(i, 1);
+            }
+            continue;
+        }
+
+        const patrolDx = (item.type === 'obstacle' && item.patrolSpeed && !item.frozen) ? item.patrolSpeed * dt : 0;
+        const droneDx = (item.type === 'drone' && !item.frozen) ? 2.4 * dt : 0;
+        item.x -= (moveDx + patrolDx + droneDx);
+        item.mesh.position.x = item.x;
+
+        if (item.x < -14) {
+            scene.remove(item.mesh);
+            if (item.labelEl) item.labelEl.remove();
+            worldItems.splice(i, 1);
+            continue;
+        }
+
+        // 1. GOLDFISCHE
+        if (item.type === 'fish' && !item.collected) {
+            item.phase += dt * 5;
+            item.mesh.rotation.y += dt * 3.5;
+            item.mesh.position.y = item.baseY + Math.sin(item.phase) * 0.14;
+
+            const effMag = activePowerup === 'jetpack' ? 6.5 : magnetRange;
+            const dx = lead.x - item.x;
+            const dy = (lead.y + 0.5) - item.baseY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < effMag) {
+                item.x += (dx / dist) * 16 * dt;
+                item.baseY += (dy / dist) * 16 * dt;
+                item.mesh.position.set(item.x, item.baseY, 0);
+            }
+
+            for (let p of penguins) {
+                if (Math.hypot(p.x - item.x, (p.y + 0.5) - item.baseY) < 0.95) {
+                    item.collected = true;
+                    item.mesh.visible = false;
+                    runFish++;
+                    saveData.fish++;
+                    sfx.playFish();
+                    spawn3DParticles(item.x, item.baseY, 0, 0xfbbf24, 6, true);
+                    advanceMission('fish', 1);
+                    updateHUD();
+                    break;
+                }
+            }
+        }
+        // 2. SPRINGENDER ORCA IM EISLOCH
+        else if (item.type === 'orca' && item.active) {
+            item.phase += dt * 3.1;
+            const arc = Math.sin(item.phase);
+            item.y = -1.1 + Math.max(0, arc) * 3.1;
+            item.mesh.position.y = item.y;
+            item.mesh.rotation.z = Math.cos(item.phase) * -0.55;
+
+            if (!isMega && arc > 0.25) {
+                for (let idx = penguins.length - 1; idx >= 0; idx--) {
+                    const p = penguins[idx];
+                    if (Math.hypot(p.x - item.x, (p.y + 0.5) - item.y) < 1.05) {
+                        item.active = false;
+                        item.mesh.visible = false;
+                        removePenguinAt(idx, true);
+                        break;
+                    }
+                }
+            }
+        }
+        // 3. REKRUTIERUNG (Winkende Streuner & 3D-Käfige auf beliebiger Höhenstufe)
+        else if (item.type === 'recruit' && !item.rescued) {
+            item.phase += dt * 7;
+            if (!item.inCage) {
+                item.mesh.position.y = item.y + Math.abs(Math.sin(item.phase)) * 0.22;
+            }
+
+            for (let p of penguins) {
+                if (Math.abs(p.x - item.x) < 1.1 && Math.abs(p.y - item.y) < 1.2) {
+                    if (item.inCage && !isMega && penguins.length < item.required) {
+                        item.rescued = true;
+                        if (item.labelEl) {
+                            item.labelEl.textContent = 'ZU WENIGE!';
+                            item.labelEl.style.backgroundColor = '#f87171';
+                        }
+                        break;
+                    }
+                    item.rescued = true;
+                    item.mesh.visible = false;
+                    sfx.playNoot();
+                    if (item.inCage) {
+                        sfx.playCrash();
+                        spawn3DParticles(item.x, item.y + 0.7, 0, 0x38bdf8, 16, true);
+                        spawnShockwaveRing(item.x, item.y + 0.1, 0, 0x38bdf8, 3.0);
+                    }
+                    for (let c = 0; c < item.count; c++) {
+                        addPenguinToSwarm(item.x - c * 0.4, item.y);
+                    }
+                    advanceMission('recruit', item.count);
+                    break;
+                }
+            }
+        }
+
+        // 4. MYSTERY-BOX
+        else if (item.type === 'mystery_box' && !item.collected) {
+            item.phase += dt * 4;
+            item.mesh.rotation.y += dt * 2.5;
+            item.mesh.rotation.x += dt * 1.5;
+            item.mesh.position.y = item.baseY + Math.sin(item.phase) * 0.18;
+
+            for (let p of penguins) {
+                if (Math.hypot(p.x - item.x, (p.y + 0.6) - item.baseY) < 1.15) {
+                    item.collected = true;
+                    item.mesh.visible = false;
+                    spawn3DParticles(item.x, item.baseY, 0, 0xc084fc, 16, true);
+                    activateRandomPowerup();
+                    break;
+                }
+            }
+        }
+
+        // 5. GRUPPENGRÖSSEN-HINDERNISSE (Schneemann 3, Schneemobil 6, Eisbär-Wächter 9)
+        else if (item.type === 'obstacle' && !item.smashed) {
+            if (Math.abs(lead.x - item.x) < 1.05 && lead.y >= item.y - 0.2 && lead.y < item.y + item.height - 0.15) {
+                if (isMega || item.frozen || penguins.length >= item.required) {
+                    item.smashed = true;
+                    item.vx = 8.5 + Math.random() * 4.5;
+                    item.vy = 11.2;
+                    item.rotVel = 9;
+                    screenShake = 0.28;
+                    sfx.playCrash();
+                    spawn3DParticles(item.x, item.y + 0.8, 0, item.frozen ? 0x67e8f9 : 0xffffff, 18, true);
+                    spawnShockwaveRing(item.x, item.y + 0.1, 0, 0x4ade80, 3.5);
+
+                    const bonusFish = item.required * 2;
+                    runFish += bonusFish;
+                    saveData.fish += bonusFish;
+                    advanceMission('fish', bonusFish);
+                    advanceMission('smash', 1);
+
+                    for (let r = 0; r < item.rewardRecruits; r++) {
+                        addPenguinToSwarm(item.x + r * 0.35, item.y);
+                    }
+                    updateHUD();
+                } else {
+                    item.smashed = true;
+                    item.vx = 6;
+                    item.vy = 7;
+                    item.rotVel = 6;
+                    screenShake = 0.34;
+                    removePenguinAt(penguins.length - 1, false);
+                }
+            }
+        }
+
+        // 6. TIEFE EIS-SCHRANKE & MÖWEN-DROHNE (Bauch-Rutschen!)
+        else if (item.type === 'low_barrier' || item.type === 'drone') {
+            if (item.type === 'drone' && item.rotor) item.rotor.rotation.y += dt * 30;
+            if (item.cooldown > 0) {
+                item.cooldown -= dt;
+                continue;
+            }
+            const halfW = item.type === 'low_barrier' ? 1.25 : 0.75;
+            for (let idx = penguins.length - 1; idx >= 0; idx--) {
+                const p = penguins[idx];
+                const relY = p.y - item.y;
+                const pTop = p.sliding ? (relY + 0.42) : (relY + 1.05);
+                const hitHeight = item.type === 'low_barrier' ? (pTop > item.minClearY && relY < 2.1) : (pTop > 0.72 && relY < 1.55);
+
+                if (Math.abs(p.x - item.x) < halfW && hitHeight) {
+                    if (isMega || item.frozen) {
+                        scene.remove(item.mesh);
+                        if (item.labelEl) item.labelEl.remove();
+                        worldItems.splice(i, 1);
+                        runFish += 6;
+                        saveData.fish += 6;
+                        sfx.playCrash();
+                        spawn3DParticles(item.x, item.y + 1.0, 0, 0x67e8f9, 14, true);
+                        updateHUD();
+                    } else {
+                        item.cooldown = 0.55;
+                        screenShake = 0.25;
+                        removePenguinAt(idx, false);
+                    }
+                    break;
+                }
+            }
+        }
+
+        // 7. HEIZSTRAHLER
+        else if (item.type === 'heater') {
+            if (item.cooldown > 0) {
+                item.cooldown -= dt;
+                continue;
+            }
+            for (let idx = penguins.length - 1; idx >= 0; idx--) {
+                const p = penguins[idx];
+                const relY = p.y - item.y;
+                if (Math.abs(p.x - item.x) < 0.65 && relY >= -0.2 && relY < 1.45) {
+                    if (isMega || item.frozen) {
+                        scene.remove(item.mesh);
+                        if (item.labelEl) item.labelEl.remove();
+                        worldItems.splice(i, 1);
+                        runFish += 5;
+                        saveData.fish += 5;
+                        sfx.playCrash();
+                        spawn3DParticles(item.x, item.y + 0.8, 0, 0x67e8f9, 14, true);
+                        updateHUD();
+                    } else {
+                        item.cooldown = 0.55;
+                        screenShake = 0.25;
+                        removePenguinAt(idx, false);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    // 3D-Partikel animieren
+    for (let i = particles3D.length - 1; i >= 0; i--) {
+        const pt = particles3D[i];
+        pt.life -= dt;
+        pt.mesh.position.x += pt.vx * dt;
+        pt.mesh.position.y += pt.vy * dt;
+        pt.mesh.position.z += pt.vz * dt;
+        pt.mesh.rotation.x += (pt.rotSpeed || 5) * dt;
+        pt.mesh.rotation.y += (pt.rotSpeed || 5) * dt;
+        pt.vy += GRAVITY * 0.45 * dt;
+        pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 2.1));
+        if (pt.life <= 0) {
+            scene.remove(pt.mesh);
+            particles3D.splice(i, 1);
+        }
+    }
+
+    // 3D-Schockwellen & Lichtsäulen animieren
+    for (let i = vfxRings.length - 1; i >= 0; i--) {
+        const r = vfxRings[i];
+        r.life -= dt;
+        const progress = 1 - Math.max(0, r.life / r.maxLife);
+        if (r.isPillar) {
+            const s = 1 + progress * 0.6;
+            r.mesh.scale.set(s, 1, s);
+            r.mesh.material.opacity = (1 - progress) * 0.55;
+        } else {
+            const s = 0.4 + progress * r.maxScale;
+            r.mesh.scale.setScalar(s);
+            r.mesh.material.opacity = (1 - progress) * 0.85;
+        }
+        if (r.life <= 0) {
+            scene.remove(r.mesh);
+            vfxRings.splice(i, 1);
+        }
+    }
+
+    // Dynamische Kamera folgt sanft den Höhenstufen & zoomt bei großem Schwarm leicht heraus
+    const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 1.6);
+
+    const swarmZoom = Math.min(2.6, Math.max(0, (penguins.length - 1) * 0.14));
+    const targetCamY = 4.3 + (lead ? lead.y * 0.55 : 0) + swarmZoom * 0.35;
+    const targetCamZ = 14.8 + swarmZoom;
+    camera.position.x = 3.2 + shakeX;
+    camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 5) + shakeY;
+    camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 4);
+    camera.lookAt(4.2, 1.8 + (lead ? lead.y * 0.35 : 0), 0);
+
+    updateWorldLabels();
+}
+
+// ============================================================================
+// 10. HUD, SHOP & SPIELZUSTANDS-STEUERUNG
+// ============================================================================
+function updateHUD() {
+    document.getElementById('hud-swarm-count').textContent = penguins.length;
+    document.getElementById('hud-distance-label').textContent = `${Math.floor(distance)} m`;
+    document.getElementById('hud-fish-count').textContent = runFish;
+}
+
+function renderMissions(listId) {
+    const el = document.getElementById(listId);
+    if (!el) return;
+    el.innerHTML = saveData.missions.map(m => {
+        const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+        return `
+            <div class="bg-white rounded-xl p-2 border-2 border-zinc-900">
+                <div class="flex justify-between text-[11px] font-bold text-zinc-900 mb-0.5">
+                    <span>${m.text}</span>
+                    <span class="text-amber-600">+${m.reward} 🐟 (${Math.min(m.progress, m.target)}/${m.target})</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden border border-zinc-900">
+                    <div class="h-full bg-emerald-400 transition-all duration-200" style="width: ${pct}%"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderShop() {
+    document.getElementById('menu-fish-bank').textContent = saveData.fish;
+    document.getElementById('menu-highscore').textContent = `${saveData.highscore} m`;
+
+    const upGrid = document.getElementById('shop-upgrades-grid');
+    upGrid.innerHTML = UPGRADE_DEFS.map(u => {
+        const lvl = saveData.upgrades[u.id] || 0;
+        const isMax = lvl >= u.max;
+        const cost = isMax ? 0 : u.costs[lvl];
+        const canBuy = !isMax && saveData.fish >= cost;
+
+        return `
+            <div class="bg-slate-50 rounded-xl p-2.5 border-2 border-zinc-950 flex flex-col justify-between gap-1.5">
+                <div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-lg">${u.icon}</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-200 border border-zinc-950">Lv ${lvl}/${u.max}</span>
+                    </div>
+                    <div class="font-bold text-xs text-zinc-950 mt-0.5">${u.name}</div>
+                    <div class="text-[10px] text-zinc-600 leading-tight">${u.desc}</div>
+                </div>
+                <button data-upg="${u.id}" ${canBuy ? '' : 'disabled'} class="buy-upg-btn w-full py-1 rounded-lg ${isMax ? 'bg-emerald-300' : 'bg-amber-300 hover:bg-amber-200'} text-zinc-950 font-bold text-[11px] cartoon-btn cursor-pointer">
+                    ${isMax ? 'MAXIMAL' : cost + ' 🐟'}
+                </button>
+            </div>
+        `;
+    }).join('');
+
+    const hatGrid = document.getElementById('shop-hats-grid');
+    hatGrid.innerHTML = HAT_DEFS.map(h => {
+        const owned = saveData.unlockedHats.includes(h.id);
+        const equipped = saveData.equippedHat === h.id;
+        const canBuy = !owned && saveData.fish >= h.cost;
+
+        let lbl = `${h.cost} 🐟`;
+        let bg = 'bg-amber-300 hover:bg-amber-200';
+        if (equipped) { lbl = 'AKTIV'; bg = 'bg-emerald-400'; }
+        else if (owned) { lbl = 'WÄHLEN'; bg = 'bg-sky-300 hover:bg-sky-200'; }
+
+        return `
+            <div class="bg-slate-50 rounded-xl p-2 border-2 border-zinc-950 flex flex-col items-center text-center gap-1">
+                <span class="text-xl">${h.icon}</span>
+                <span class="font-bold text-[11px] text-zinc-950">${h.name}</span>
+                <button data-hat="${h.id}" ${(!owned && !canBuy) ? 'disabled' : ''} class="hat-btn w-full py-1 rounded-lg ${bg} text-zinc-950 font-bold text-[10px] cartoon-btn cursor-pointer">
+                    ${lbl}
+                </button>
+            </div>
+        `;
+    }).join('');
+
+    document.querySelectorAll('.buy-upg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-upg');
+            const def = UPGRADE_DEFS.find(x => x.id === id);
+            const lvl = saveData.upgrades[id] || 0;
+            if (def && lvl < def.max && saveData.fish >= def.costs[lvl]) {
+                saveData.fish -= def.costs[lvl];
+                saveData.upgrades[id] = lvl + 1;
+                persistSave();
+                sfx.playPowerup();
+                renderShop();
+            }
+        });
+    });
+
+    document.querySelectorAll('.hat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-hat');
+            const def = HAT_DEFS.find(x => x.id === id);
+            if (!def) return;
+            if (saveData.unlockedHats.includes(id)) {
+                saveData.equippedHat = id;
+                persistSave();
+                sfx.playFish();
+                rebuildSwarmHats();
+                renderShop();
+            } else if (saveData.fish >= def.cost) {
+                saveData.fish -= def.cost;
+                saveData.unlockedHats.push(id);
+                saveData.equippedHat = id;
+                persistSave();
+                sfx.playPowerup();
+                rebuildSwarmHats();
+                renderShop();
+            }
+        });
+    });
+}
+
+function startRun() {
+    sfx.init();
+    distance = 0;
+    runFish = 0;
+    activePowerup = null;
+    powerupTimer = 0;
+    isHoldingJump = false;
+    isHoldingSlide = false;
+    jumpEvents = [];
+
+    giantSnowballMesh.visible = false;
+    mechaPenguinMesh.visible = false;
+    ufoMesh.visible = false;
+    if (powerAuraRing) powerAuraRing.visible = false;
+    penguins.forEach(p => scene.remove(p.mesh));
+    penguins = [];
+
+    const startCount = 1 + (saveData.upgrades.startSwarm || 0);
+    for (let i = 0; i < startCount; i++) {
+        addPenguinToSwarm();
+    }
+    maxSwarm = penguins.length;
+
+    initWorld();
+    updateHUD();
+
+    const startOverlayEl = document.getElementById('start-overlay');
+    startOverlayEl.classList.add('hidden', 'is-hidden');
+    document.getElementById('pause-overlay').classList.add('hidden');
+    document.getElementById('gameover-overlay').classList.add('hidden');
+    document.getElementById('hud-powerup-box').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('touch-controls').classList.remove('hidden');
+
+    gameState = 'PLAYING';
+}
+
+function triggerGameOver() {
+    gameState = 'GAMEOVER';
+    const dInt = Math.floor(distance);
+    if (dInt > saveData.highscore) saveData.highscore = dInt;
+    persistSave();
+
+    document.getElementById('go-distance').textContent = `${dInt} m`;
+    document.getElementById('go-max-swarm').textContent = maxSwarm;
+    document.getElementById('go-fish').textContent = `+${runFish}`;
+    renderMissions('go-missions-list');
+
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touch-controls').classList.add('hidden');
+    document.getElementById('hud-powerup-box').classList.add('hidden');
+    document.getElementById('gameover-overlay').classList.remove('hidden');
+}
+
+function openMainMenu() {
+    gameState = 'MENU';
+    distance = 0;
+    activePowerup = null;
+    giantSnowballMesh.visible = false;
+    mechaPenguinMesh.visible = false;
+    ufoMesh.visible = false;
+    if (powerAuraRing) powerAuraRing.visible = false;
+
+    penguins.forEach(p => scene.remove(p.mesh));
+    penguins = [];
+    for (let i = 0; i < 3; i++) addPenguinToSwarm();
+
+    clearWorld();
+    platforms.push(createPlatformMesh(-12, 55, 0, false));
+    for (let bx = -10; bx < 50; bx += 9) spawnBgDecoration(bx);
+
+    renderMissions('menu-missions-list');
+    renderShop();
+
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touch-controls').classList.add('hidden');
+    document.getElementById('hud-powerup-box').classList.add('hidden');
+    document.getElementById('pause-overlay').classList.add('hidden');
+    document.getElementById('gameover-overlay').classList.remove('hidden');
+}
+
+function openMainMenu() {
+    gameState = 'MENU';
+    distance = 0;
+    activePowerup = null;
+    giantSnowballMesh.visible = false;
+    mechaPenguinMesh.visible = false;
+    ufoMesh.visible = false;
+    if (powerAuraRing) powerAuraRing.visible = false;
+
+    penguins.forEach(p => scene.remove(p.mesh));
+    penguins = [];
+    for (let i = 0; i < 3; i++) addPenguinToSwarm();
+
+    clearWorld();
+    platforms.push(createPlatformMesh(-12, 55, 0, false));
+    for (let bx = -10; bx < 50; bx += 9) spawnBgDecoration(bx);
+
+    renderMissions('menu-missions-list');
+    renderShop();
+
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touch-controls').classList.add('hidden');
+    document.getElementById('hud-powerup-box').classList.add('hidden');
+    document.getElementById('pause-overlay').classList.add('hidden');
+    document.getElementById('gameover-overlay').classList.add('hidden');
+    const startOverlayEl = document.getElementById('start-overlay');
+    startOverlayEl.classList.remove('hidden', 'is-hidden');
+}
+
+// ============================================================================
+// 11. INPUTS, RESIZE & ORIENTATION CHECK
+// ============================================================================
+function checkOrientationAndResize() {
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+
+    if (camera && renderer) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    }
+
+    const isPortrait = h > w && w < 768;
+    const pOverlay = document.getElementById('portrait-overlay');
+    if (pOverlay) {
+        if (isPortrait && !ignorePortrait) pOverlay.classList.remove('hidden');
+        else pOverlay.classList.add('hidden');
+    }
+}
+
+window.addEventListener('resize', checkOrientationAndResize);
+window.addEventListener('orientationchange', checkOrientationAndResize);
+document.getElementById('dismiss-portrait-btn').addEventListener('click', () => {
+    ignorePortrait = true;
+    checkOrientationAndResize();
+});
+
+window.addEventListener('keydown', (e) => {
+    if (gameState === 'MENU' && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        startRun();
+        return;
+    }
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        if (!e.repeat) triggerJump();
+    }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        e.preventDefault();
+        startSlide();
+    }
+    if (e.code === 'Escape' && gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        isHoldingJump = false;
+        isHoldingSlide = false;
+        renderMissions('pause-missions-list');
+        document.getElementById('pause-overlay').classList.remove('hidden');
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') releaseJump();
+    if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') stopSlide();
+});
+
+const btnJump = document.getElementById('btn-jump');
+const btnSlide = document.getElementById('btn-slide');
+
+btnJump.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); triggerJump(); }, { passive: false });
+btnJump.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); releaseJump(); }, { passive: false });
+btnJump.addEventListener('mousedown', (e) => { e.stopPropagation(); triggerJump(); });
+btnJump.addEventListener('mouseup', (e) => { e.stopPropagation(); releaseJump(); });
+
+btnSlide.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); startSlide(); }, { passive: false });
+btnSlide.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); stopSlide(); }, { passive: false });
+btnSlide.addEventListener('mousedown', (e) => { e.stopPropagation(); startSlide(); });
+btnSlide.addEventListener('mouseup', (e) => { e.stopPropagation(); stopSlide(); });
+
+window.addEventListener('mouseup', () => { releaseJump(); stopSlide(); });
+
+document.getElementById('start-run-btn').addEventListener('click', startRun);
+document.getElementById('shop-start-run-btn').addEventListener('click', startRun);
+document.getElementById('go-restart-btn').addEventListener('click', startRun);
+document.getElementById('go-menu-btn').addEventListener('click', openMainMenu);
+document.getElementById('pause-menu-btn').addEventListener('click', openMainMenu);
+
+document.getElementById('pause-btn').addEventListener('click', () => {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        isHoldingJump = false;
+        isHoldingSlide = false;
+        renderMissions('pause-missions-list');
+        document.getElementById('pause-overlay').classList.remove('hidden');
+    }
+});
+
+document.getElementById('pause-resume-btn').addEventListener('click', () => {
+    if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        lastFrameTime = performance.now();
+        document.getElementById('pause-overlay').classList.add('hidden');
+    }
+});
+
+document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+    sfx.init();
+    sfx.toggleSfx();
+});
+
+document.getElementById('music-toggle-btn').addEventListener('click', () => {
+    sfx.init();
+    sfx.toggleMusic();
+});
+
+const tabMissionsBtn = document.getElementById('tab-missions-btn');
+const tabShopBtn = document.getElementById('tab-shop-btn');
+const tabMissionsContent = document.getElementById('tab-missions-content');
+const tabShopContent = document.getElementById('tab-shop-content');
+
+tabMissionsBtn.addEventListener('click', () => {
+    tabMissionsBtn.className = 'py-1.5 rounded-lg bg-sky-400 text-zinc-950 font-bold text-xs sm:text-sm border-2 border-zinc-950 cursor-pointer';
+    tabShopBtn.className = 'py-1.5 rounded-lg bg-transparent text-zinc-700 font-bold text-xs sm:text-sm cursor-pointer';
+    tabMissionsContent.classList.remove('hidden');
+    tabShopContent.classList.add('hidden');
+    tabShopContent.classList.remove('flex');
+});
+
+tabShopBtn.addEventListener('click', () => {
+    tabShopBtn.className = 'py-1.5 rounded-lg bg-amber-300 text-zinc-950 font-bold text-xs sm:text-sm border-2 border-zinc-950 cursor-pointer';
+    tabMissionsBtn.className = 'py-1.5 rounded-lg bg-transparent text-zinc-700 font-bold text-xs sm:text-sm cursor-pointer';
+    tabShopContent.classList.remove('hidden');
+    tabShopContent.classList.add('flex');
+    tabMissionsContent.classList.add('hidden');
+    renderShop();
+});
+
+// ============================================================================
+// 12. INITIALISIERUNG & RENDER-LOOP
+// ============================================================================
+let lastFrameTime = performance.now();
+
+function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+    lastFrameTime = now;
+
+    updateSimulation(dt);
+    renderer.render(scene, camera);
+}
+
+initThree();
+checkOrientationAndResize();
+openMainMenu();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
