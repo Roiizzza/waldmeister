@@ -1,0 +1,3675 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>DUAL PULSE 3D — Bunter Zwei-Daumen Endless Runner</title>
+    <meta name="description" content="Farbenfroher Third-Person 3D Endless Runner mit zwei Läufern, Sprüngen, Power-Slides, Münzen und bunter Park-Welt." />
+    <meta property="og:title" content="DUAL PULSE 3D — Bunter Zwei-Daumen Endless Runner" />
+    <meta property="og:description" content="Steuere zwei bunte Läufer gleichzeitig durch eine farbenfrohe 3D-Welt." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script type="importmap">{
+  "imports": {
+    "react": "https://esm.sh/react@19.3.1",
+    "react/jsx-runtime": "https://esm.sh/react@19.3.1/jsx-runtime?external=react",
+    "react-dom/client": "https://esm.sh/react-dom@19.3.1/client?external=react",
+    "lucide-react": "https://esm.sh/lucide-react@0.546.0?external=react",
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}</script>
+<style>
+@layer base {
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background-color: #38bdf8;
+    font-family: 'Nunito', system-ui, sans-serif;
+    touch-action: none;
+  }
+}
+
+.font-display {
+  font-family: 'Fredoka', system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes floatUpFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.84);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -48px) scale(0.96);
+  }
+}
+
+.animate-popup {
+  animation: floatUpFade 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+</style>
+</head>
+  <body class="bg-[#38bdf8] text-slate-900 antialiased overflow-hidden select-none">
+    <div id="root"></div>
+    <script type="module">
+import * as react from 'react';
+import * as jsxRuntime from 'react/jsx-runtime';
+import * as reactDomClient from 'react-dom/client';
+import * as lucide from 'lucide-react';
+import * as three from 'three';
+import * as roomEnvironment from 'three/addons/environments/RoomEnvironment.js';
+const external = {'react':react,'react/jsx-runtime':jsxRuntime,'react-dom/client':reactDomClient,'lucide-react':lucide,'three':three,'three/addons/environments/RoomEnvironment.js':roomEnvironment};
+const modules = {
+"App": function(require,module,exports) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = App;
+const jsx_runtime_1 = require("react/jsx-runtime");
+const react_1 = require("react");
+const HudOverlay_1 = require("./components/HudOverlay");
+const MenuOverlays_1 = require("./components/MenuOverlays");
+const engine_1 = require("./game/engine");
+const INITIAL_HUD = {
+    phase: 'menu',
+    score: 0,
+    bestScore: 0,
+    distanceMeters: 0,
+    speedKmh: 94,
+    combo: 1,
+    maxCombo: 1,
+    nearMisses: 0,
+    orbsCollected: 0,
+    overdriveCharge: 0,
+    overdriveActive: false,
+    overdriveRemaining: 0,
+    shieldActive: false,
+    magnetRemaining: 0,
+    isNewRecord: false,
+    deathReason: '',
+    sectorName: 'Sonnen-Park',
+    leftPressed: false,
+    rightPressed: false,
+    leftSliding: false,
+    rightSliding: false,
+    cameraPreset: 'chase',
+    muted: false,
+    webglError: null,
+};
+function App() {
+    const mountRef = (0, react_1.useRef)(null);
+    const engineRef = (0, react_1.useRef)(null);
+    const touchesRef = (0, react_1.useRef)(new Map());
+    const mouseStateRef = (0, react_1.useRef)(null);
+    const phaseRef = (0, react_1.useRef)(INITIAL_HUD.phase);
+    const [hud, setHud] = (0, react_1.useState)(INITIAL_HUD);
+    const [popups, setPopups] = (0, react_1.useState)([]);
+    // Mount Three.js engine once inside isolated container ref
+    (0, react_1.useEffect)(() => {
+        const container = mountRef.current;
+        if (!container)
+            return;
+        const engine = new engine_1.DualPulseEngine(container, {
+            onHudUpdate: (snapshot) => {
+                phaseRef.current = snapshot.phase;
+                setHud(snapshot);
+            },
+            onPopup: (popup) => {
+                setPopups((prev) => [...prev.slice(-5), popup]);
+                window.setTimeout(() => {
+                    setPopups((prev) => prev.filter((item) => item.id !== popup.id));
+                }, 880);
+            },
+        });
+        engineRef.current = engine;
+        return () => {
+            engine.dispose();
+            engineRef.current = null;
+        };
+    }, []);
+    // Keyboard Controls (Dual-Lane Jump + Slide/Fast-Drop + Utilities)
+    (0, react_1.useEffect)(() => {
+        const onKeyDown = (e) => {
+            const engine = engineRef.current;
+            if (!engine)
+                return;
+            const k = e.key.toLowerCase();
+            if (k === 'm') {
+                engine.toggleMute();
+                return;
+            }
+            if (k === 'c') {
+                engine.cycleCameraPreset();
+                return;
+            }
+            if (k === 'p' || e.key === 'Escape') {
+                engine.togglePause();
+                return;
+            }
+            if ((e.key === ' ' || e.key === 'Enter') && phaseRef.current !== 'playing') {
+                e.preventDefault();
+                if (phaseRef.current === 'paused') {
+                    engine.togglePause();
+                }
+                else {
+                    engine.startGame();
+                }
+                return;
+            }
+            if (e.repeat)
+                return;
+            // Left Lane: A, W, ArrowLeft = Jump | S, Q = Slide / Fast-Drop
+            if (k === 'a' || k === 'w' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                engine.pressJump('left');
+            }
+            else if (k === 's' || k === 'q') {
+                e.preventDefault();
+                engine.triggerSlide('left');
+            }
+            // Right Lane: D, ArrowUp, ArrowRight, L = Jump | ArrowDown, K = Slide / Fast-Drop
+            else if (k === 'd' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || k === 'l') {
+                e.preventDefault();
+                engine.pressJump('right');
+            }
+            else if (e.key === 'ArrowDown' || k === 'k') {
+                e.preventDefault();
+                engine.triggerSlide('right');
+            }
+        };
+        const onKeyUp = (e) => {
+            const engine = engineRef.current;
+            if (!engine)
+                return;
+            const k = e.key.toLowerCase();
+            if (k === 'a' || k === 'w' || e.key === 'ArrowLeft') {
+                engine.releaseJump('left');
+            }
+            else if (k === 'd' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || k === 'l') {
+                engine.releaseJump('right');
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('keyup', onKeyUp);
+        };
+    }, []);
+    // Multi-Touch & Pointer Controls (Independent Left/Right Tap-Jump + Down-Swipe Slide)
+    (0, react_1.useEffect)(() => {
+        const getSide = (clientX) => clientX < window.innerWidth * 0.5 ? 'left' : 'right';
+        const onTouchStart = (e) => {
+            if (e.target?.closest('button'))
+                return;
+            if (phaseRef.current !== 'playing')
+                return;
+            e.preventDefault();
+            const engine = engineRef.current;
+            if (!engine)
+                return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                const side = getSide(t.clientX);
+                touchesRef.current.set(t.identifier, {
+                    side,
+                    startY: t.clientY,
+                    slidTriggered: false,
+                });
+                engine.pressJump(side);
+            }
+        };
+        const onTouchMove = (e) => {
+            if (phaseRef.current !== 'playing')
+                return;
+            const engine = engineRef.current;
+            if (!engine)
+                return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                const tracked = touchesRef.current.get(t.identifier);
+                if (tracked && !tracked.slidTriggered && t.clientY - tracked.startY > 36) {
+                    tracked.slidTriggered = true;
+                    engine.releaseJump(tracked.side);
+                    engine.triggerSlide(tracked.side);
+                }
+            }
+        };
+        const releaseTouch = (e) => {
+            const engine = engineRef.current;
+            if (!engine)
+                return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                const tracked = touchesRef.current.get(t.identifier);
+                touchesRef.current.delete(t.identifier);
+                if (tracked) {
+                    let stillHeld = false;
+                    touchesRef.current.forEach((other) => {
+                        if (other.side === tracked.side && !other.slidTriggered)
+                            stillHeld = true;
+                    });
+                    if (!stillHeld)
+                        engine.releaseJump(tracked.side);
+                }
+            }
+        };
+        const onMouseDown = (e) => {
+            if (e.target?.closest('button'))
+                return;
+            if (phaseRef.current !== 'playing')
+                return;
+            const side = getSide(e.clientX);
+            mouseStateRef.current = { side, startY: e.clientY, slid: false };
+            engineRef.current?.pressJump(side);
+        };
+        const onMouseMove = (e) => {
+            const ms = mouseStateRef.current;
+            if (!ms || ms.slid || phaseRef.current !== 'playing')
+                return;
+            if (e.clientY - ms.startY > 38) {
+                ms.slid = true;
+                engineRef.current?.releaseJump(ms.side);
+                engineRef.current?.triggerSlide(ms.side);
+            }
+        };
+        const onMouseUp = () => {
+            const ms = mouseStateRef.current;
+            if (ms) {
+                engineRef.current?.releaseJump(ms.side);
+                mouseStateRef.current = null;
+            }
+        };
+        window.addEventListener('touchstart', onTouchStart, { passive: false });
+        window.addEventListener('touchmove', onTouchMove, { passive: true });
+        window.addEventListener('touchend', releaseTouch);
+        window.addEventListener('touchcancel', releaseTouch);
+        window.addEventListener('mousedown', onMouseDown);
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+        return () => {
+            window.removeEventListener('touchstart', onTouchStart);
+            window.removeEventListener('touchmove', onTouchMove);
+            window.removeEventListener('touchend', releaseTouch);
+            window.removeEventListener('touchcancel', releaseTouch);
+            window.removeEventListener('mousedown', onMouseDown);
+            window.removeEventListener('mousemove', onMouseMove);
+            window.removeEventListener('mouseup', onMouseUp);
+        };
+    }, []);
+    const handleStart = (0, react_1.useCallback)(() => {
+        engineRef.current?.startGame();
+    }, []);
+    const handleTogglePause = (0, react_1.useCallback)(() => {
+        engineRef.current?.togglePause();
+    }, []);
+    const handleCycleCamera = (0, react_1.useCallback)(() => {
+        engineRef.current?.cycleCameraPreset();
+    }, []);
+    const handleSelectCamera = (0, react_1.useCallback)((preset) => {
+        engineRef.current?.setCameraPreset(preset);
+    }, []);
+    const handleToggleMute = (0, react_1.useCallback)(() => {
+        engineRef.current?.toggleMute();
+    }, []);
+    return ((0, jsx_runtime_1.jsxs)("main", { className: "relative w-screen h-[100dvh] overflow-hidden bg-sky-400", children: [(0, jsx_runtime_1.jsx)("div", { ref: mountRef, className: "fixed inset-0 w-full h-full z-0" }), (0, jsx_runtime_1.jsx)(HudOverlay_1.HudOverlay, { hud: hud, popups: popups, onTogglePause: handleTogglePause, onCycleCamera: handleCycleCamera, onToggleMute: handleToggleMute }), (0, jsx_runtime_1.jsx)(MenuOverlays_1.MenuOverlays, { hud: hud, onStart: handleStart, onResume: handleTogglePause, onSelectCamera: handleSelectCamera })] }));
+}
+
+},
+"components/HudOverlay": function(require,module,exports) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.HudOverlay = HudOverlay;
+const jsx_runtime_1 = require("react/jsx-runtime");
+const lucide_react_1 = require("lucide-react");
+const CAMERA_LABELS = {
+    chase: 'Standard',
+    low: 'Action',
+    high: 'Weitblick',
+};
+function HudOverlay({ hud, popups, onTogglePause, onCycleCamera, onToggleMute, }) {
+    const isPlaying = hud.phase === 'playing' || hud.phase === 'paused';
+    return ((0, jsx_runtime_1.jsxs)("div", { className: "pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6", children: [(0, jsx_runtime_1.jsxs)("div", { className: "flex items-start justify-between gap-4", children: [(0, jsx_runtime_1.jsxs)("div", { className: "flex flex-col gap-2 min-w-0", children: [(0, jsx_runtime_1.jsxs)("div", { className: "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 border-2 border-slate-900/15 shadow-md text-xs sm:text-sm text-slate-700 font-bold w-fit", children: [(0, jsx_runtime_1.jsx)("span", { className: "text-slate-500", children: "Rekord" }), (0, jsx_runtime_1.jsx)("span", { className: "font-mono-num font-extrabold text-slate-900", children: hud.bestScore.toLocaleString('de-DE') }), isPlaying && ((0, jsx_runtime_1.jsxs)(jsx_runtime_1.Fragment, { children: [(0, jsx_runtime_1.jsx)("span", { "aria-hidden": "true", className: "text-slate-300", children: "\u00B7" }), (0, jsx_runtime_1.jsxs)("span", { className: "font-mono-num text-sky-600", children: [hud.distanceMeters, " m"] }), (0, jsx_runtime_1.jsx)("span", { "aria-hidden": "true", className: "hidden sm:inline text-slate-300", children: "\u00B7" }), (0, jsx_runtime_1.jsx)("span", { className: "hidden sm:inline text-emerald-600", children: hud.sectorName })] }))] }), isPlaying && ((0, jsx_runtime_1.jsxs)("div", { className: "flex flex-col gap-1.5 w-44 sm:w-52 px-3 py-2 rounded-xl bg-white/92 border-2 border-slate-900/12 shadow-md", children: [(0, jsx_runtime_1.jsxs)("div", { className: "flex items-center justify-between text-[11px] font-extrabold", children: [(0, jsx_runtime_1.jsx)("span", { className: hud.overdriveActive ? 'text-orange-600' : 'text-slate-700', children: hud.overdriveActive ? 'Turbo-Rausch!' : 'Turbo-Leiste' }), (0, jsx_runtime_1.jsx)("span", { className: "font-mono-num text-slate-600", children: hud.overdriveActive
+                                                    ? `${hud.overdriveRemaining.toFixed(1)}s`
+                                                    : `${Math.round(hud.overdriveCharge)}%` })] }), (0, jsx_runtime_1.jsx)("div", { className: "h-2.5 w-full rounded-md bg-slate-200 overflow-hidden", children: (0, jsx_runtime_1.jsx)("div", { className: `h-full transition-all duration-100 ${hud.overdriveActive
+                                                ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500'
+                                                : 'bg-gradient-to-r from-sky-500 via-emerald-400 to-yellow-400'}`, style: { width: `${Math.min(100, hud.overdriveCharge)}%` } }) }), (hud.shieldActive || hud.magnetRemaining > 0) && ((0, jsx_runtime_1.jsxs)("div", { className: "flex items-center gap-3 text-xs font-extrabold pt-0.5", children: [hud.shieldActive && (0, jsx_runtime_1.jsx)("span", { className: "text-sky-600", children: "Blasen-Schild" }), hud.magnetRemaining > 0 && ((0, jsx_runtime_1.jsxs)("span", { className: "text-red-600 font-mono-num", children: ["Magnet ", hud.magnetRemaining.toFixed(1), "s"] }))] }))] }))] }), isPlaying && ((0, jsx_runtime_1.jsxs)("div", { className: "text-center shrink-0", children: [(0, jsx_runtime_1.jsx)("div", { className: "font-display font-mono-num text-4xl sm:text-5xl font-bold tracking-tight text-white [text-shadow:0_3px_0_#0f172a,0_6px_14px_rgba(15,23,42,0.35)]", children: hud.score.toLocaleString('de-DE') }), (0, jsx_runtime_1.jsxs)("div", { className: "mt-1 inline-flex items-center justify-center gap-2 px-3 py-0.5 rounded-lg bg-slate-900/80 text-xs font-bold", children: [(0, jsx_runtime_1.jsxs)("span", { className: "font-mono-num text-white", children: [hud.speedKmh, " km/h"] }), hud.combo > 1 && ((0, jsx_runtime_1.jsxs)(jsx_runtime_1.Fragment, { children: [(0, jsx_runtime_1.jsx)("span", { "aria-hidden": "true", className: "text-slate-400", children: "\u00B7" }), (0, jsx_runtime_1.jsxs)("span", { className: "text-yellow-300 font-mono-num font-extrabold", children: [hud.combo, "x Combo"] })] }))] })] })), (0, jsx_runtime_1.jsxs)("div", { className: "pointer-events-auto flex items-center gap-2 shrink-0", children: [(0, jsx_runtime_1.jsxs)("button", { type: "button", onClick: onCycleCamera, title: "Kamera wechseln (Taste C)", "aria-label": "Kameraperspektive wechseln", className: "h-11 px-3.5 rounded-xl bg-white hover:bg-yellow-50 active:scale-95 border-2 border-slate-900/15 shadow-md text-slate-900 flex items-center gap-2 text-xs font-extrabold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900", children: [(0, jsx_runtime_1.jsx)(lucide_react_1.Camera, { className: "w-4 h-4 text-sky-600" }), (0, jsx_runtime_1.jsx)("span", { className: "hidden sm:inline", children: CAMERA_LABELS[hud.cameraPreset] })] }), isPlaying && ((0, jsx_runtime_1.jsx)("button", { type: "button", onClick: onTogglePause, title: "Pause (Taste P / Esc)", "aria-label": hud.phase === 'paused' ? 'Fortsetzen' : 'Pausieren', className: "w-11 h-11 rounded-xl bg-white hover:bg-yellow-50 active:scale-95 border-2 border-slate-900/15 shadow-md text-slate-900 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900", children: hud.phase === 'paused' ? ((0, jsx_runtime_1.jsx)(lucide_react_1.Play, { className: "w-4 h-4 text-emerald-600 fill-current" })) : ((0, jsx_runtime_1.jsx)(lucide_react_1.Pause, { className: "w-4 h-4 text-slate-800" })) })), (0, jsx_runtime_1.jsx)("button", { type: "button", onClick: onToggleMute, title: "Ton umschalten (Taste M)", "aria-label": "Ton umschalten", className: "w-11 h-11 rounded-xl bg-white hover:bg-yellow-50 active:scale-95 border-2 border-slate-900/15 shadow-md text-slate-900 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900", children: hud.muted ? ((0, jsx_runtime_1.jsx)(lucide_react_1.VolumeX, { className: "w-4 h-4 text-rose-600" })) : ((0, jsx_runtime_1.jsx)(lucide_react_1.Volume2, { className: "w-4 h-4 text-slate-800" })) })] })] }), (0, jsx_runtime_1.jsx)("div", { className: "pointer-events-none fixed inset-0 overflow-hidden", children: popups.map((p) => ((0, jsx_runtime_1.jsxs)("div", { className: "animate-popup absolute text-center whitespace-nowrap", style: {
+                        left: `${p.xPercent}%`,
+                        top: `${p.yPercent}%`,
+                    }, children: [(0, jsx_runtime_1.jsx)("div", { className: "font-display text-lg sm:text-xl font-bold tracking-wide [text-shadow:0_2px_0_#0f172a,0_4px_10px_rgba(15,23,42,0.45)]", style: { color: p.color }, children: p.text }), p.subtext && ((0, jsx_runtime_1.jsx)("div", { className: "text-xs font-extrabold text-white [text-shadow:0_2px_0_#0f172a]", children: p.subtext }))] }, p.id))) }), hud.phase === 'playing' && ((0, jsx_runtime_1.jsxs)("div", { className: "grid grid-cols-2 gap-4 max-w-2xl w-full mx-auto pb-1", children: [(0, jsx_runtime_1.jsxs)("div", { className: "flex flex-col items-start gap-1", children: [(0, jsx_runtime_1.jsx)("div", { className: `h-2.5 w-full rounded-md border border-slate-900/20 transition-all duration-100 ${hud.leftSliding
+                                    ? 'bg-yellow-400 scale-y-110'
+                                    : hud.leftPressed
+                                        ? 'bg-sky-500 scale-y-110'
+                                        : 'bg-sky-500/45'}` }), (0, jsx_runtime_1.jsx)("span", { className: "text-xs font-extrabold text-white [text-shadow:0_1px_3px_rgba(15,23,42,0.8)] hidden sm:inline", children: "Blau: A / W Sprung \u00B7 S Slide" })] }), (0, jsx_runtime_1.jsxs)("div", { className: "flex flex-col items-end gap-1", children: [(0, jsx_runtime_1.jsx)("div", { className: `h-2.5 w-full rounded-md border border-slate-900/20 transition-all duration-100 ${hud.rightSliding
+                                    ? 'bg-yellow-400 scale-y-110'
+                                    : hud.rightPressed
+                                        ? 'bg-rose-500 scale-y-110'
+                                        : 'bg-rose-500/45'}` }), (0, jsx_runtime_1.jsx)("span", { className: "text-xs font-extrabold text-white [text-shadow:0_1px_3px_rgba(15,23,42,0.8)] hidden sm:inline", children: "Pink: D / \u2191 Sprung \u00B7 \u2193 Slide" })] })] }))] }));
+}
+
+},
+"components/MenuOverlays": function(require,module,exports) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MenuOverlays = MenuOverlays;
+const jsx_runtime_1 = require("react/jsx-runtime");
+const lucide_react_1 = require("lucide-react");
+const CAMERA_OPTIONS = [
+    { id: 'chase', label: 'Standard' },
+    { id: 'low', label: 'Action' },
+    { id: 'high', label: 'Weitblick' },
+];
+function MenuOverlays({ hud, onStart, onResume, onSelectCamera, }) {
+    if (hud.webglError) {
+        return ((0, jsx_runtime_1.jsx)("div", { className: "fixed inset-0 z-30 flex items-center justify-center p-6 bg-sky-400", children: (0, jsx_runtime_1.jsxs)("div", { className: "max-w-md w-full rounded-3xl bg-white border-4 border-slate-900/15 p-6 text-center shadow-xl", children: [(0, jsx_runtime_1.jsx)("h2", { className: "font-display text-2xl font-bold text-slate-900", children: "3D-Ansicht nicht verf\u00FCgbar" }), (0, jsx_runtime_1.jsx)("p", { className: "mt-2 text-sm text-slate-600 leading-relaxed", children: hud.webglError })] }) }));
+    }
+    if (hud.phase === 'menu') {
+        return ((0, jsx_runtime_1.jsxs)("div", { className: "fixed inset-0 z-30 flex flex-col items-center justify-between p-5 sm:p-8 pointer-events-none", children: [(0, jsx_runtime_1.jsxs)("div", { className: "mt-10 sm:mt-12 text-center max-w-xl", children: [(0, jsx_runtime_1.jsx)("p", { className: "text-xs sm:text-sm font-extrabold tracking-wide text-slate-900 bg-yellow-300 inline-block px-3.5 py-1 rounded-lg shadow-sm", children: "Bunter Zwei-Daumen 3D-Parkour" }), (0, jsx_runtime_1.jsxs)("h1", { className: "font-display mt-3 text-5xl sm:text-6xl font-bold tracking-tight text-white [text-shadow:0_4px_0_#0f172a,0_8px_20px_rgba(15,23,42,0.35)] [text-wrap:balance]", children: ["DUAL ", (0, jsx_runtime_1.jsx)("span", { className: "text-yellow-300", children: "PULSE" })] }), (0, jsx_runtime_1.jsx)("p", { className: "mt-3 text-sm sm:text-base font-bold text-white [text-shadow:0_2px_6px_rgba(15,23,42,0.75)] leading-relaxed", children: "Steuere beide L\u00E4ufer gleichzeitig durch den Sonnen-Park! Tippe f\u00FCr kleine H\u00FCpfer, halte f\u00FCr hohe Spr\u00FCnge und wische nach unten zum Durchrutschen." })] }), (0, jsx_runtime_1.jsxs)("div", { className: "pointer-events-auto w-full max-w-xl rounded-3xl bg-white border-4 border-slate-900/15 p-5 sm:p-6 shadow-2xl", children: [(0, jsx_runtime_1.jsxs)("div", { className: "grid grid-cols-2 gap-4 pb-4 border-b-2 border-slate-100", children: [(0, jsx_runtime_1.jsxs)("div", { className: "rounded-2xl bg-sky-50 p-3.5 border-2 border-sky-200", children: [(0, jsx_runtime_1.jsx)("div", { className: "font-display text-sm font-bold text-sky-700", children: "Linker L\u00E4ufer (Blau)" }), (0, jsx_runtime_1.jsxs)("p", { className: "mt-1 text-xs font-semibold text-slate-700 leading-relaxed", children: ["Links tippen = Springen", (0, jsx_runtime_1.jsx)("br", {}), "Runterwischen = Slide"] }), (0, jsx_runtime_1.jsx)("div", { className: "mt-1.5 text-[11px] font-mono-num font-bold text-sky-700", children: "A / W / \u2190 \u00B7 S Slide" })] }), (0, jsx_runtime_1.jsxs)("div", { className: "rounded-2xl bg-rose-50 p-3.5 border-2 border-rose-200", children: [(0, jsx_runtime_1.jsx)("div", { className: "font-display text-sm font-bold text-rose-600", children: "Rechter L\u00E4ufer (Pink)" }), (0, jsx_runtime_1.jsxs)("p", { className: "mt-1 text-xs font-semibold text-slate-700 leading-relaxed", children: ["Rechts tippen = Springen", (0, jsx_runtime_1.jsx)("br", {}), "Runterwischen = Slide"] }), (0, jsx_runtime_1.jsx)("div", { className: "mt-1.5 text-[11px] font-mono-num font-bold text-rose-600", children: "D / \u2191 / \u2192 \u00B7 \u2193 Slide" })] })] }), (0, jsx_runtime_1.jsxs)("div", { className: "mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3", children: [(0, jsx_runtime_1.jsx)("div", { className: "flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200", children: CAMERA_OPTIONS.map((opt) => ((0, jsx_runtime_1.jsx)("button", { type: "button", onClick: () => onSelectCamera(opt.id), className: `flex-1 sm:flex-initial px-3 py-2 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 ${hud.cameraPreset === opt.id
+                                            ? 'bg-sky-500 text-white shadow-sm'
+                                            : 'text-slate-600 hover:text-slate-900'}`, children: opt.label }, opt.id))) }), (0, jsx_runtime_1.jsxs)("button", { type: "button", onClick: onStart, className: "h-12 px-8 rounded-2xl font-display text-lg font-bold tracking-wide text-white bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] shadow-[0_4px_0_#047857] transition flex items-center justify-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900", children: [(0, jsx_runtime_1.jsx)(lucide_react_1.Play, { className: "w-5 h-5 fill-current" }), "Los geht's!"] })] })] })] }));
+    }
+    if (hud.phase === 'paused') {
+        return ((0, jsx_runtime_1.jsx)("div", { className: "fixed inset-0 z-30 flex items-center justify-center p-6 bg-slate-900/55", children: (0, jsx_runtime_1.jsxs)("div", { className: "w-full max-w-sm rounded-3xl bg-white border-4 border-slate-900/15 p-6 text-center shadow-2xl", children: [(0, jsx_runtime_1.jsx)("h2", { className: "font-display text-3xl font-bold text-slate-900", children: "Kurze Pause" }), (0, jsx_runtime_1.jsxs)("p", { className: "mt-1.5 text-sm font-bold text-slate-500", children: [hud.distanceMeters, " m \u00B7 ", hud.score.toLocaleString('de-DE'), " Punkte"] }), (0, jsx_runtime_1.jsxs)("div", { className: "mt-6 flex flex-col gap-3", children: [(0, jsx_runtime_1.jsxs)("button", { type: "button", onClick: onResume, className: "h-12 w-full rounded-2xl font-display text-base font-bold text-white bg-emerald-500 hover:bg-emerald-400 shadow-[0_4px_0_#047857] active:scale-[0.98] transition flex items-center justify-center gap-2", children: [(0, jsx_runtime_1.jsx)(lucide_react_1.Play, { className: "w-4 h-4 fill-current" }), "Weiterlaufen"] }), (0, jsx_runtime_1.jsxs)("button", { type: "button", onClick: onStart, className: "h-11 w-full rounded-2xl font-extrabold text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition flex items-center justify-center gap-2", children: [(0, jsx_runtime_1.jsx)(lucide_react_1.RotateCcw, { className: "w-4 h-4" }), "Neu starten"] })] })] }) }));
+    }
+    if (hud.phase === 'gameover') {
+        return ((0, jsx_runtime_1.jsx)("div", { className: "fixed inset-0 z-30 flex items-center justify-center p-5 bg-slate-900/50", children: (0, jsx_runtime_1.jsxs)("div", { className: "w-full max-w-md rounded-3xl bg-white border-4 border-slate-900/15 p-6 sm:p-7 text-center shadow-2xl", children: [hud.isNewRecord && hud.score > 0 && ((0, jsx_runtime_1.jsx)("div", { className: "inline-block px-3.5 py-1 rounded-lg bg-yellow-300 text-slate-900 text-xs font-extrabold mb-2", children: "Neuer Rekord!" })), (0, jsx_runtime_1.jsx)("h2", { className: "font-display text-3xl font-bold tracking-tight text-slate-900", children: "Runde vorbei!" }), (0, jsx_runtime_1.jsx)("p", { className: "mt-1.5 text-xs sm:text-sm font-bold text-rose-600", children: hud.deathReason }), (0, jsx_runtime_1.jsxs)("div", { className: "mt-5 grid grid-cols-2 gap-4 py-4 border-y-2 border-slate-100", children: [(0, jsx_runtime_1.jsxs)("div", { className: "rounded-2xl bg-sky-50 py-3 px-2", children: [(0, jsx_runtime_1.jsx)("div", { className: "text-xs text-sky-700 font-extrabold", children: "Punkte" }), (0, jsx_runtime_1.jsx)("div", { className: "font-display font-mono-num text-3xl font-bold text-slate-900 mt-0.5", children: hud.score.toLocaleString('de-DE') })] }), (0, jsx_runtime_1.jsxs)("div", { className: "rounded-2xl bg-amber-50 py-3 px-2", children: [(0, jsx_runtime_1.jsx)("div", { className: "text-xs text-amber-700 font-extrabold", children: "Rekord" }), (0, jsx_runtime_1.jsx)("div", { className: "font-display font-mono-num text-3xl font-bold text-amber-600 mt-0.5", children: hud.bestScore.toLocaleString('de-DE') })] })] }), (0, jsx_runtime_1.jsxs)("div", { className: "mt-4 flex items-center justify-between text-xs font-bold text-slate-600 px-1", children: [(0, jsx_runtime_1.jsxs)("div", { children: ["Distanz ", (0, jsx_runtime_1.jsxs)("span", { className: "font-mono-num font-extrabold text-slate-900 ml-1", children: [hud.distanceMeters, " m"] })] }), (0, jsx_runtime_1.jsx)("span", { "aria-hidden": "true", className: "text-slate-300", children: "\u00B7" }), (0, jsx_runtime_1.jsxs)("div", { children: ["Max Combo ", (0, jsx_runtime_1.jsxs)("span", { className: "font-mono-num font-extrabold text-orange-600 ml-1", children: [hud.maxCombo, "x"] })] }), (0, jsx_runtime_1.jsx)("span", { "aria-hidden": "true", className: "text-slate-300", children: "\u00B7" }), (0, jsx_runtime_1.jsxs)("div", { children: ["Knapp ", (0, jsx_runtime_1.jsx)("span", { className: "font-mono-num font-extrabold text-emerald-600 ml-1", children: hud.nearMisses })] })] }), (0, jsx_runtime_1.jsxs)("button", { type: "button", onClick: onStart, className: "mt-6 h-12 w-full rounded-2xl font-display text-lg font-bold tracking-wide text-white bg-rose-500 hover:bg-rose-400 shadow-[0_4px_0_#be123c] active:scale-[0.98] transition flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-slate-900", children: [(0, jsx_runtime_1.jsx)(lucide_react_1.RotateCcw, { className: "w-5 h-5" }), "Nochmal Spielen!"] }), (0, jsx_runtime_1.jsx)("p", { className: "mt-2.5 text-[11px] font-bold text-slate-400", children: "Leertaste oder Enter f\u00FCr sofortigen Neustart" })] }) }));
+    }
+    return null;
+}
+
+},
+"game/engine": function(require,module,exports) {
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DualPulseEngine = void 0;
+const THREE = __importStar(require("three"));
+const RoomEnvironment_js_1 = require("three/addons/environments/RoomEnvironment.js");
+const environment_1 = require("./environment");
+const models_1 = require("./models");
+const sound_1 = require("./sound");
+const textures_1 = require("./textures");
+const types_1 = require("./types");
+const BEST_SCORE_KEY = 'dual_pulse_3d_best';
+const MAX_PARTICLES = 180;
+const TRAIL_POINTS = 15;
+// Pre-allocated math helpers outside render loop (Zero GC)
+const _projVec = new THREE.Vector3();
+const _camTargetPos = new THREE.Vector3();
+const _camLookTarget = new THREE.Vector3();
+const _camCurrentLook = new THREE.Vector3(0, 1.4, -14);
+const _tmpColor = new THREE.Color();
+function detectSoftwareGl() {
+    try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl)
+            return true;
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param));
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    }
+    catch {
+        return true;
+    }
+}
+class DualPulseEngine {
+    container;
+    callbacks;
+    sound = new sound_1.SoundEngine();
+    renderer;
+    scene;
+    camera;
+    textures;
+    sharedMats;
+    env;
+    isSoftwareGl = false;
+    disposed = false;
+    contextLost = false;
+    frameId = 0;
+    lastPerfTime = 0;
+    elapsed = 0;
+    hudSyncTimer = 0;
+    nextEntityId = 1;
+    nextPopupId = 1;
+    // Game state
+    phase = 'menu';
+    score = 0;
+    bestScore = 0;
+    distanceMeters = 0;
+    baseSpeed = 26;
+    worldSpeed = 26;
+    combo = 1;
+    maxCombo = 1;
+    nearMisses = 0;
+    orbsCollected = 0;
+    overdriveCharge = 0;
+    overdriveActive = false;
+    overdriveRemaining = 0;
+    shieldActive = false;
+    magnetRemaining = 0;
+    isNewRecord = false;
+    deathReason = '';
+    hitstopTimer = 0;
+    cameraPreset = 'chase';
+    webglError = null;
+    // Camera juice
+    cameraShake = 0;
+    cameraDip = 0;
+    cameraRoll = 0;
+    cameraLateral = 0;
+    // Input states
+    input = {
+        leftHeld: false,
+        rightHeld: false,
+        leftJustPressed: false,
+        rightJustPressed: false,
+        leftJustSlid: false,
+        rightJustSlid: false,
+    };
+    // Entities
+    runners;
+    obstacles = [];
+    collectibles = [];
+    spawnTimer = 0.7;
+    lastWavePattern = -1;
+    wavesSpawned = 0;
+    // GPU Particle pool
+    particles = [];
+    particlePoints;
+    particlePosAttr;
+    particleColAttr;
+    particleGeo;
+    particleMat;
+    envMapTex = null;
+    resizeObserver = null;
+    constructor(container, callbacks) {
+        this.container = container;
+        this.callbacks = callbacks;
+        try {
+            const saved = localStorage.getItem(BEST_SCORE_KEY);
+            if (saved)
+                this.bestScore = Math.max(0, parseInt(saved, 10) || 0);
+        }
+        catch {
+            this.bestScore = 0;
+        }
+        this.initThree();
+    }
+    initThree() {
+        this.isSoftwareGl = detectSoftwareGl();
+        try {
+            this.renderer = new THREE.WebGLRenderer({
+                antialias: !this.isSoftwareGl,
+                powerPreference: 'high-performance',
+            });
+        }
+        catch {
+            this.webglError = 'WebGL konnte nicht initialisiert werden.';
+            this.emitHud(true);
+            return;
+        }
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.12;
+        this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        const width = Math.max(1, this.container.clientWidth);
+        const height = Math.max(1, this.container.clientHeight);
+        this.renderer.setSize(width, height);
+        this.renderer.domElement.style.display = 'block';
+        this.renderer.domElement.style.width = '100%';
+        this.renderer.domElement.style.height = '100%';
+        this.container.appendChild(this.renderer.domElement);
+        // WebGL context safety handlers
+        this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost, false);
+        this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored, false);
+        // Scene & Camera
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(60, width / height, 0.2, 360);
+        this.camera.position.set(0, 4.4, 9.2);
+        this.camera.lookAt(0, 1.4, -14);
+        // Mandatory studio environment map for crisp metallic & visor PBR reflections
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.envMapTex = pmrem.fromScene(new RoomEnvironment_js_1.RoomEnvironment(), 0.04).texture;
+        this.scene.environment = this.envMapTex;
+        pmrem.dispose();
+        // Procedural Textures, Shared Materials & World
+        this.textures = (0, textures_1.createProceduralTexturePack)(this.renderer);
+        this.sharedMats = (0, models_1.createSharedMaterials)(this.textures, this.isSoftwareGl);
+        this.env = new environment_1.SkywayEnvironment(this.scene, this.textures, this.isSoftwareGl);
+        // Build Twin Articulated 3D Runners
+        this.runners = {
+            left: this.createRunnerState('left'),
+            right: this.createRunnerState('right'),
+        };
+        this.scene.add(this.runners.left.rig.root);
+        this.scene.add(this.runners.right.rig.root);
+        this.scene.add(this.runners.left.rig.ribbonTrail);
+        this.scene.add(this.runners.right.rig.ribbonTrail);
+        // Initialize Particle Pool
+        this.initParticlePool();
+        // Pre-warm shaders on GPU
+        if (!this.isSoftwareGl) {
+            this.renderer.compile(this.scene, this.camera);
+        }
+        // Responsive ResizeObserver
+        this.resizeObserver = new ResizeObserver(() => this.handleResize());
+        this.resizeObserver.observe(this.container);
+        window.addEventListener('resize', this.handleResize);
+        this.emitHud(true);
+        this.lastPerfTime = performance.now();
+        this.scheduleNextFrame();
+    }
+    createRunnerState(side) {
+        const rig = (0, models_1.createRunnerRig)(side, this.sharedMats, this.textures);
+        rig.root.position.set(types_1.LANE_X[side], 0, 0);
+        const trailHistory = [];
+        for (let i = 0; i < TRAIL_POINTS; i++) {
+            trailHistory.push({ y: 1.05, z: i * 0.45 });
+        }
+        return {
+            side,
+            rig,
+            y: 0,
+            vy: 0,
+            isJumping: false,
+            jumpHoldTimer: 0,
+            jumpBufferTimer: 0,
+            coyoteTimer: 0.08,
+            slideTimer: 0,
+            queuedSlide: false,
+            squashY: 1,
+            runCycle: side === 'left' ? 0 : Math.PI * 0.65,
+            trailHistory,
+            invulnTimer: 0,
+        };
+    }
+    initParticlePool() {
+        const positions = new Float32Array(MAX_PARTICLES * 3);
+        const colors = new Float32Array(MAX_PARTICLES * 3);
+        for (let i = 0; i < MAX_PARTICLES; i++) {
+            positions[i * 3 + 1] = -999;
+            this.particles.push({
+                active: false,
+                x: 0,
+                y: -999,
+                z: 0,
+                vx: 0,
+                vy: 0,
+                vz: 0,
+                life: 0,
+                maxLife: 1,
+                r: 1,
+                g: 1,
+                b: 1,
+            });
+        }
+        this.particleGeo = new THREE.BufferGeometry();
+        this.particlePosAttr = new THREE.BufferAttribute(positions, 3);
+        this.particleColAttr = new THREE.BufferAttribute(colors, 3);
+        this.particleGeo.setAttribute('position', this.particlePosAttr);
+        this.particleGeo.setAttribute('color', this.particleColAttr);
+        this.particleMat = new THREE.PointsMaterial({
+            size: 0.5,
+            map: this.textures.sparkGlow,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.96,
+            blending: THREE.NormalBlending,
+            depthWrite: false,
+            sizeAttenuation: true,
+        });
+        this.particlePoints = new THREE.Points(this.particleGeo, this.particleMat);
+        this.particlePoints.frustumCulled = false;
+        this.scene.add(this.particlePoints);
+    }
+    spawnSparks(x, y, z, hexColor, count, speed) {
+        _tmpColor.setHex(hexColor);
+        let spawned = 0;
+        for (let i = 0; i < MAX_PARTICLES && spawned < count; i++) {
+            const p = this.particles[i];
+            if (!p.active) {
+                p.active = true;
+                p.x = x + (Math.random() - 0.5) * 0.35;
+                p.y = y + (Math.random() - 0.5) * 0.25;
+                p.z = z + (Math.random() - 0.5) * 0.35;
+                const theta = Math.random() * Math.PI * 2;
+                const spread = 0.4 + Math.random() * 0.8;
+                p.vx = Math.cos(theta) * speed * spread;
+                p.vy = (0.35 + Math.random() * 1.1) * speed * 0.7;
+                p.vz = Math.sin(theta) * speed * spread + 4;
+                p.maxLife = 0.28 + Math.random() * 0.38;
+                p.life = p.maxLife;
+                p.r = _tmpColor.r;
+                p.g = _tmpColor.g;
+                p.b = _tmpColor.b;
+                spawned++;
+            }
+        }
+    }
+    // --- PUBLIC CONTROLS API ---
+    pressJump(side) {
+        this.sound.init();
+        if (this.phase !== 'playing')
+            return;
+        if (side === 'left') {
+            if (!this.input.leftHeld)
+                this.input.leftJustPressed = true;
+            this.input.leftHeld = true;
+        }
+        else {
+            if (!this.input.rightHeld)
+                this.input.rightJustPressed = true;
+            this.input.rightHeld = true;
+        }
+    }
+    releaseJump(side) {
+        if (side === 'left') {
+            this.input.leftHeld = false;
+        }
+        else {
+            this.input.rightHeld = false;
+        }
+    }
+    triggerSlide(side) {
+        this.sound.init();
+        if (this.phase !== 'playing')
+            return;
+        if (side === 'left') {
+            this.input.leftJustSlid = true;
+        }
+        else {
+            this.input.rightJustSlid = true;
+        }
+    }
+    startGame() {
+        this.sound.init();
+        this.clearDynamicEntities();
+        this.phase = 'playing';
+        this.score = 0;
+        this.distanceMeters = 0;
+        this.worldSpeed = this.baseSpeed;
+        this.combo = 1;
+        this.maxCombo = 1;
+        this.nearMisses = 0;
+        this.orbsCollected = 0;
+        this.overdriveCharge = 0;
+        this.overdriveActive = false;
+        this.overdriveRemaining = 0;
+        this.shieldActive = false;
+        this.magnetRemaining = 0;
+        this.isNewRecord = false;
+        this.deathReason = '';
+        this.hitstopTimer = 0;
+        this.cameraShake = 0;
+        this.cameraDip = 0;
+        this.spawnTimer = 0.65;
+        this.lastWavePattern = -1;
+        this.wavesSpawned = 0;
+        this.input.leftHeld = false;
+        this.input.rightHeld = false;
+        this.input.leftJustPressed = false;
+        this.input.rightJustPressed = false;
+        this.input.leftJustSlid = false;
+        this.input.rightJustSlid = false;
+        for (const side of ['left', 'right']) {
+            const r = this.runners[side];
+            r.y = 0;
+            r.vy = 0;
+            r.isJumping = false;
+            r.jumpHoldTimer = 0;
+            r.jumpBufferTimer = 0;
+            r.coyoteTimer = 0.08;
+            r.slideTimer = 0;
+            r.queuedSlide = false;
+            r.squashY = 1;
+            r.invulnTimer = 0;
+            r.rig.root.visible = true;
+            r.rig.shieldShell.visible = false;
+            for (let i = 0; i < TRAIL_POINTS; i++) {
+                r.trailHistory[i].y = 1.05;
+                r.trailHistory[i].z = i * 0.4;
+            }
+        }
+        this.emitHud(true);
+    }
+    togglePause() {
+        if (this.phase === 'playing') {
+            this.phase = 'paused';
+            this.input.leftHeld = false;
+            this.input.rightHeld = false;
+            this.emitHud(true);
+        }
+        else if (this.phase === 'paused') {
+            this.phase = 'playing';
+            this.lastPerfTime = performance.now();
+            this.emitHud(true);
+        }
+    }
+    cycleCameraPreset() {
+        const order = ['chase', 'low', 'high'];
+        const idx = order.indexOf(this.cameraPreset);
+        this.cameraPreset = order[(idx + 1) % order.length];
+        this.emitHud(true);
+        return this.cameraPreset;
+    }
+    setCameraPreset(preset) {
+        this.cameraPreset = preset;
+        this.emitHud(true);
+    }
+    toggleMute() {
+        this.sound.init();
+        const muted = this.sound.toggleMute();
+        this.emitHud(true);
+        return muted;
+    }
+    clearDynamicEntities() {
+        for (const obs of this.obstacles) {
+            this.scene.remove(obs.mesh);
+        }
+        this.obstacles = [];
+        for (const col of this.collectibles) {
+            this.scene.remove(col.mesh);
+        }
+        this.collectibles = [];
+    }
+    // --- WAVE PATTERN GENERATOR ---
+    spawnObstacle(kind, side, z) {
+        const built = (0, models_1.createObstacleMesh)(kind, this.sharedMats);
+        const x = types_1.LANE_X[side];
+        built.group.position.set(x, 0, z);
+        this.scene.add(built.group);
+        this.obstacles.push({
+            id: this.nextEntityId++,
+            kind,
+            side,
+            mesh: built.group,
+            x,
+            z,
+            width: built.width,
+            height: built.height,
+            depth: built.depth,
+            clearanceY: built.clearanceY,
+            passed: false,
+            nearMissed: false,
+            triggeredBoost: false,
+        });
+    }
+    spawnCollectible(kind, side, z, y) {
+        const mesh = (0, models_1.createCollectibleMesh)(kind, this.sharedMats);
+        const x = types_1.LANE_X[side];
+        mesh.position.set(x, y, z);
+        this.scene.add(mesh);
+        this.collectibles.push({
+            id: this.nextEntityId++,
+            kind,
+            side,
+            mesh,
+            x,
+            y,
+            baseY: y,
+            z,
+            collected: false,
+            phase: Math.random() * Math.PI * 2,
+        });
+    }
+    spawnOrbArc(side, centerZ, peakY, count = 5, spanZ = 9) {
+        for (let i = 0; i < count; i++) {
+            const t = count === 1 ? 0.5 : i / (count - 1);
+            const z = centerZ - spanZ * 0.5 + t * spanZ;
+            // Parabolic arc guiding the jump trajectory!
+            const arch = 4 * t * (1 - t);
+            const y = 0.95 + arch * (peakY - 0.95);
+            this.spawnCollectible('orb', side, z, y);
+        }
+    }
+    spawnOrbLine(side, startZ, y = 0.95, count = 4, stepZ = 2.6) {
+        for (let i = 0; i < count; i++) {
+            this.spawnCollectible('orb', side, startZ - i * stepZ, y);
+        }
+    }
+    spawnWave() {
+        this.wavesSpawned++;
+        const spawnZ = -112;
+        // Unlock richer patterns progressively as distance climbs
+        const maxPattern = this.distanceMeters < 90 ? 4 : this.distanceMeters < 220 ? 7 : 10;
+        let pattern;
+        do {
+            pattern = Math.floor(Math.random() * maxPattern);
+        } while (pattern === this.lastWavePattern);
+        this.lastWavePattern = pattern;
+        const flip = Math.random() < 0.5;
+        const sideA = flip ? 'left' : 'right';
+        const sideB = flip ? 'right' : 'left';
+        switch (pattern) {
+            case 0: // Low Barrier on one lane with guiding jump arc + straight orb line on opposite lane
+                this.spawnObstacle('low_barrier', sideA, spawnZ);
+                this.spawnOrbArc(sideA, spawnZ, 2.55, 3, 6.5);
+                this.spawnOrbLine(sideB, spawnZ + 3, 0.95, 3, 2.8);
+                break;
+            case 1: // Synchronized Dual Hurdle! Both thumbs tap together
+                this.spawnObstacle('low_barrier', 'left', spawnZ);
+                this.spawnObstacle('low_barrier', 'right', spawnZ);
+                this.spawnOrbArc('left', spawnZ, 2.45, 3, 6);
+                this.spawnOrbArc('right', spawnZ, 2.45, 3, 6);
+                break;
+            case 2: // Staggered 1-2 Rhythm Beat (Left then Right, or vice versa)
+                this.spawnObstacle('low_barrier', sideA, spawnZ);
+                this.spawnObstacle('low_barrier', sideB, spawnZ - 12);
+                this.spawnOrbArc(sideA, spawnZ, 2.4, 3, 5.5);
+                this.spawnOrbArc(sideB, spawnZ - 12, 2.4, 3, 5.5);
+                break;
+            case 3: // Long Laser Zone (requires holding jump!) + low orbs on other side
+                this.spawnObstacle('laser_zone', sideA, spawnZ);
+                this.spawnOrbArc(sideA, spawnZ, 3.05, 5, 9.5);
+                this.spawnOrbLine(sideB, spawnZ + 3, 0.95, 4, 2.6);
+                break;
+            case 4: // Freight Pod Vault (Tall cargo pod requiring held high jump)
+                this.spawnObstacle('freight_pod', sideA, spawnZ);
+                this.spawnOrbArc(sideA, spawnZ, 3.35, 5, 9.5);
+                this.spawnObstacle('low_barrier', sideB, spawnZ - 11);
+                break;
+            case 5: // Dual Freight Pods staggered
+                this.spawnObstacle('freight_pod', sideA, spawnZ);
+                this.spawnObstacle('freight_pod', sideB, spawnZ - 14);
+                this.spawnOrbArc(sideA, spawnZ, 3.3, 3, 7);
+                this.spawnOrbArc(sideB, spawnZ - 14, 3.3, 3, 7);
+                break;
+            case 6: // Boost Ramp Launch! Sky-high aerial coin ribbon + obstacle on opposite lane
+                this.spawnObstacle('boost_ramp', sideA, spawnZ);
+                this.spawnOrbArc(sideA, spawnZ - 11, 5.2, 6, 16);
+                this.spawnObstacle('low_barrier', sideB, spawnZ - 8);
+                break;
+            case 7: // Overhead Security Gate (Slide Under!) + opposite lane hurdle jump!
+                this.spawnObstacle('overhead_gate', sideA, spawnZ);
+                this.spawnOrbLine(sideA, spawnZ + 2, 0.58, 3, 2.2);
+                this.spawnObstacle('low_barrier', sideB, spawnZ - 7);
+                break;
+            case 8: // Dual Overhead Security Gates (Slide both or fast-drop!)
+                this.spawnObstacle('overhead_gate', 'left', spawnZ);
+                this.spawnObstacle('overhead_gate', 'right', spawnZ);
+                this.spawnOrbLine('left', spawnZ + 2, 0.58, 3, 2.0);
+                this.spawnOrbLine('right', spawnZ + 2, 0.58, 3, 2.0);
+                break;
+            case 9: // High-Tempo Split: Laser Zone + Overhead Gate staggered
+                this.spawnObstacle('laser_zone', sideA, spawnZ);
+                this.spawnObstacle('overhead_gate', sideB, spawnZ - 13);
+                this.spawnOrbArc(sideA, spawnZ, 3.1, 3, 7);
+                this.spawnOrbLine(sideB, spawnZ - 11, 0.58, 3, 2.0);
+                break;
+        }
+        // Periodically spawn a Power-Up (Shield or Magnet)
+        if (this.wavesSpawned % 6 === 0) {
+            const powerKind = !this.shieldActive && Math.random() < 0.55 ? 'shield' : 'magnet';
+            this.spawnCollectible(powerKind, sideB, spawnZ - 20, 1.35);
+        }
+    }
+    // --- RUNNER PHYSICS & PROCEDURAL ANIMATION ---
+    updateRunnerPhysics(r, justPressed, isHeld, justSlid, dt) {
+        const x = types_1.LANE_X[r.side];
+        if (r.invulnTimer > 0)
+            r.invulnTimer = Math.max(0, r.invulnTimer - dt);
+        // Jump buffer so early taps right before landing always register crisply
+        if (justPressed) {
+            r.jumpBufferTimer = 0.13;
+        }
+        else if (r.jumpBufferTimer > 0) {
+            r.jumpBufferTimer = Math.max(0, r.jumpBufferTimer - dt);
+        }
+        if (!r.isJumping) {
+            r.coyoteTimer = 0.08;
+        }
+        else {
+            r.coyoteTimer = Math.max(0, r.coyoteTimer - dt);
+        }
+        // Power-Slide / Fast-Drop trigger
+        if (justSlid) {
+            if (r.isJumping && r.y > 0.15) {
+                // Subway Surfers style instant fast-drop slam!
+                r.vy = Math.min(r.vy, -26);
+                r.jumpHoldTimer = 0;
+                r.queuedSlide = true;
+                this.sound.playSlide(r.side);
+            }
+            else {
+                r.slideTimer = 0.68;
+                r.queuedSlide = false;
+                r.squashY = 0.78;
+                this.sound.playSlide(r.side);
+                this.spawnSparks(x, 0.15, 0.2, types_1.LANE_COLORS[r.side].primary, 10, 5.5);
+            }
+        }
+        // Execute Jump (can cancel slide immediately!)
+        if (r.jumpBufferTimer > 0 && (!r.isJumping || r.coyoteTimer > 0)) {
+            r.isJumping = true;
+            r.vy = 13.6;
+            r.jumpHoldTimer = 0.19;
+            r.jumpBufferTimer = 0;
+            r.coyoteTimer = 0;
+            r.slideTimer = 0;
+            r.queuedSlide = false;
+            r.squashY = 1.22;
+            this.sound.playJump(r.side);
+            this.spawnSparks(x, 0.15, 0.1, types_1.LANE_COLORS[r.side].primary, 12, 6.0);
+        }
+        // Variable jump height while held
+        if (r.isJumping && isHeld && r.jumpHoldTimer > 0 && r.vy > 0) {
+            r.vy += 26.5 * dt;
+            r.jumpHoldTimer = Math.max(0, r.jumpHoldTimer - dt);
+        }
+        // Gravity integration
+        if (r.isJumping) {
+            r.y += r.vy * dt;
+            r.vy -= 44.0 * dt;
+            if (r.y <= 0) {
+                r.y = 0;
+                r.vy = 0;
+                r.isJumping = false;
+                r.squashY = 0.82;
+                this.cameraDip = Math.min(0.22, this.cameraDip + 0.08);
+                this.sound.playLand();
+                this.spawnSparks(x, 0.1, 0.1, types_1.LANE_COLORS[r.side].primary, 7, 4.2);
+                if (r.queuedSlide) {
+                    r.slideTimer = 0.62;
+                    r.queuedSlide = false;
+                }
+            }
+        }
+        else if (r.slideTimer > 0) {
+            r.slideTimer = Math.max(0, r.slideTimer - dt);
+            if (Math.random() < 0.45) {
+                this.spawnSparks(x, 0.12, 0.35, 0xfbbf24, 1, 3.2);
+            }
+        }
+        // Spring-damped squash/stretch recovery
+        r.squashY = THREE.MathUtils.damp(r.squashY, 1.0, 14, dt);
+    }
+    animateRunnerRig(r, dt, speed) {
+        const rig = r.rig;
+        const isSliding = r.slideTimer > 0 && !r.isJumping;
+        // Advance athletic stride cycle proportional to ground speed
+        r.runCycle += dt * (speed * 0.56);
+        const s = Math.sin(r.runCycle);
+        const c = Math.cos(r.runCycle);
+        // Position root on lane
+        rig.root.position.set(types_1.LANE_X[r.side], 0, 0);
+        // Body height & stride bounce
+        const strideBob = !r.isJumping && !isSliding ? Math.abs(c) * 0.11 : 0;
+        const slideDrop = isSliding ? -0.44 : 0;
+        const targetBodyY = r.y + strideBob + slideDrop;
+        rig.bodyPivot.position.y = THREE.MathUtils.damp(rig.bodyPivot.position.y, targetBodyY, 24, dt);
+        // Squash & stretch
+        const invXZ = 1 / Math.sqrt(Math.max(0.5, r.squashY));
+        rig.bodyPivot.scale.set(invXZ, r.squashY, invXZ);
+        // Shield shell visibility & spin
+        rig.shieldShell.visible = this.shieldActive;
+        if (this.shieldActive) {
+            rig.shieldShell.rotation.y += dt * 1.8;
+            rig.shieldShell.rotation.x += dt * 0.7;
+        }
+        // Invulnerability blink after shield break
+        if (r.invulnTimer > 0) {
+            rig.bodyPivot.visible = Math.floor(r.invulnTimer * 18) % 2 === 0;
+        }
+        else {
+            rig.bodyPivot.visible = true;
+        }
+        if (r.isJumping) {
+            // Athletic Parkour Hurdle / Vault Pose
+            const riseFactor = THREE.MathUtils.clamp(r.vy / 15, -1, 1);
+            rig.torso.rotation.x = THREE.MathUtils.damp(rig.torso.rotation.x, -0.26 + riseFactor * 0.12, 12, dt);
+            rig.torso.rotation.y = THREE.MathUtils.damp(rig.torso.rotation.y, 0, 12, dt);
+            rig.legL.rotation.x = THREE.MathUtils.damp(rig.legL.rotation.x, -0.95, 14, dt);
+            rig.shinL.rotation.x = THREE.MathUtils.damp(rig.shinL.rotation.x, 1.25, 14, dt);
+            rig.legR.rotation.x = THREE.MathUtils.damp(rig.legR.rotation.x, 0.55, 14, dt);
+            rig.shinR.rotation.x = THREE.MathUtils.damp(rig.shinR.rotation.x, 0.85, 14, dt);
+            rig.armL.rotation.x = THREE.MathUtils.damp(rig.armL.rotation.x, -1.25, 12, dt);
+            rig.armR.rotation.x = THREE.MathUtils.damp(rig.armR.rotation.x, -1.05, 12, dt);
+            rig.armL.rotation.z = THREE.MathUtils.damp(rig.armL.rotation.z, 0.35, 12, dt);
+            rig.armR.rotation.z = THREE.MathUtils.damp(rig.armR.rotation.z, -0.35, 12, dt);
+        }
+        else if (isSliding) {
+            // Low Power-Slide Pose (clearly ducks under overhead laser gates!)
+            rig.torso.rotation.x = THREE.MathUtils.damp(rig.torso.rotation.x, 0.78, 18, dt);
+            rig.torso.rotation.y = THREE.MathUtils.damp(rig.torso.rotation.y, r.side === 'left' ? 0.25 : -0.25, 14, dt);
+            rig.legL.rotation.x = THREE.MathUtils.damp(rig.legL.rotation.x, -1.28, 18, dt);
+            rig.shinL.rotation.x = THREE.MathUtils.damp(rig.shinL.rotation.x, 0.15, 18, dt);
+            rig.legR.rotation.x = THREE.MathUtils.damp(rig.legR.rotation.x, -0.35, 18, dt);
+            rig.shinR.rotation.x = THREE.MathUtils.damp(rig.shinR.rotation.x, 1.45, 18, dt);
+            rig.armL.rotation.x = THREE.MathUtils.damp(rig.armL.rotation.x, 0.6, 16, dt);
+            rig.armR.rotation.x = THREE.MathUtils.damp(rig.armR.rotation.x, -0.5, 16, dt);
+            rig.armL.rotation.z = THREE.MathUtils.damp(rig.armL.rotation.z, 0.4, 16, dt);
+            rig.armR.rotation.z = THREE.MathUtils.damp(rig.armR.rotation.z, -0.4, 16, dt);
+        }
+        else {
+            // High-energy Sprint Stride
+            rig.torso.rotation.x = THREE.MathUtils.damp(rig.torso.rotation.x, -0.22, 14, dt);
+            rig.torso.rotation.y = THREE.MathUtils.damp(rig.torso.rotation.y, s * 0.14, 14, dt);
+            rig.legL.rotation.x = s * 0.92;
+            rig.legR.rotation.x = -s * 0.92;
+            rig.shinL.rotation.x = Math.max(0.08, -c * 0.95 + 0.45);
+            rig.shinR.rotation.x = Math.max(0.08, c * 0.95 + 0.45);
+            rig.armL.rotation.x = -s * 0.85;
+            rig.armR.rotation.x = s * 0.85;
+            rig.armL.rotation.z = THREE.MathUtils.damp(rig.armL.rotation.z, 0.12, 12, dt);
+            rig.armR.rotation.z = THREE.MathUtils.damp(rig.armR.rotation.z, -0.12, 12, dt);
+        }
+        // Thruster nozzle flame pulse (flares brightly on jump or overdrive!)
+        const flameScale = (r.isJumping ? 1.55 : isSliding ? 1.25 : 0.65) *
+            (this.overdriveActive ? 1.45 : 1.0) *
+            (0.85 + Math.sin(this.elapsed * 38 + r.runCycle) * 0.22);
+        rig.flameL.scale.set(1, flameScale, 1);
+        rig.flameR.scale.set(1, flameScale, 1);
+        // Dynamic Grounded Contact Shadow shrinks & softens with altitude
+        const altFactor = THREE.MathUtils.clamp(r.y / 4.2, 0, 1);
+        const shadowScale = (1 - altFactor * 0.55) * (isSliding ? 1.25 : 1.0);
+        rig.contactShadow.scale.set(shadowScale, shadowScale, 1);
+        rig.contactShadow.material.opacity = 0.76 * (1 - altFactor * 0.68);
+        // Update 3D Energy Ribbon Trail flowing behind backpack
+        const hist = r.trailHistory;
+        for (let i = hist.length - 1; i > 0; i--) {
+            hist[i].y = hist[i - 1].y;
+            hist[i].z = hist[i - 1].z + speed * dt * 0.85;
+        }
+        hist[0].y = rig.bodyPivot.position.y + (isSliding ? 0.68 : 1.16);
+        hist[0].z = 0.34;
+        const posArr = rig.ribbonPositions;
+        const laneX = types_1.LANE_X[r.side];
+        for (let i = 0; i < TRAIL_POINTS; i++) {
+            const t = 1 - i / (TRAIL_POINTS - 1);
+            const halfW = 0.22 * t * (this.overdriveActive ? 1.4 : 1.0);
+            const pt = hist[i];
+            const baseIdx = i * 6;
+            posArr[baseIdx] = laneX - halfW;
+            posArr[baseIdx + 1] = pt.y;
+            posArr[baseIdx + 2] = pt.z;
+            posArr[baseIdx + 3] = laneX + halfW;
+            posArr[baseIdx + 4] = pt.y;
+            posArr[baseIdx + 5] = pt.z;
+        }
+        rig.ribbonTrail.geometry.attributes.position.needsUpdate = true;
+        rig.ribbonTrail.material.opacity = this.overdriveActive ? 0.48 : 0.28;
+    }
+    // --- COLLISIONS, NEAR-MISS, POWER-UPS & SCORING ---
+    checkCollisionsAndEntities(dt) {
+        const speed = this.worldSpeed;
+        // 1. Obstacles
+        for (let i = this.obstacles.length - 1; i >= 0; i--) {
+            const obs = this.obstacles[i];
+            obs.z += speed * dt;
+            obs.mesh.position.z = obs.z;
+            const r = this.runners[obs.side];
+            const halfD = obs.depth * 0.5;
+            const runnerRadiusZ = 0.38;
+            const overlapsZ = obs.z + halfD > -runnerRadiusZ && obs.z - halfD < runnerRadiusZ;
+            if (overlapsZ) {
+                if (obs.kind === 'boost_ramp') {
+                    // Kinetic Boost Launch!
+                    if (!obs.triggeredBoost && r.y < 1.1) {
+                        obs.triggeredBoost = true;
+                        r.isJumping = true;
+                        r.vy = 20.8;
+                        r.jumpHoldTimer = 0;
+                        r.slideTimer = 0;
+                        r.squashY = 1.35;
+                        this.cameraShake = Math.max(this.cameraShake, 0.22);
+                        this.sound.playBoostRamp();
+                        this.spawnSparks(obs.x, 0.5, 0, 0x34d399, 22, 9.0);
+                        this.score += 35 * this.combo;
+                        this.addOverdriveCharge(14);
+                        this.emitWorldPopup(obs.x, 2.2, 0, 'BOOST!', `+${35 * this.combo}`, '#34d399');
+                    }
+                }
+                else if (obs.kind === 'overhead_gate') {
+                    // Overhead Gate: Safe if runner's head is below clearanceY (i.e. sliding!) OR vaulted above top!
+                    const isSliding = r.slideTimer > 0 && !r.isJumping;
+                    const runnerTopY = r.y + (isSliding ? 0.78 : 1.72);
+                    const runnerBottomY = r.y;
+                    const hitsCurtain = runnerTopY > obs.clearanceY && runnerBottomY < obs.height - 0.15;
+                    if (hitsCurtain) {
+                        this.handleRunnerHit(obs.side, obs);
+                        if (this.phase !== 'playing')
+                            return;
+                    }
+                    else if (!obs.nearMissed && isSliding) {
+                        obs.nearMissed = true;
+                        this.rewardNearMiss(r, 'SLIDE!');
+                    }
+                }
+                else {
+                    // Standard ground obstacle (low_barrier, laser_zone, freight_pod)
+                    const safeHeight = obs.height - 0.14;
+                    if (r.y < safeHeight) {
+                        this.handleRunnerHit(obs.side, obs);
+                        if (this.phase !== 'playing')
+                            return;
+                    }
+                    else if (!obs.nearMissed && r.y < obs.height + 0.72) {
+                        // Skimmed right over top!
+                        obs.nearMissed = true;
+                        this.rewardNearMiss(r, 'KNAPP!');
+                    }
+                }
+            }
+            if (!obs.passed && obs.z - halfD > 1.2) {
+                obs.passed = true;
+                if (obs.kind !== 'boost_ramp') {
+                    this.score += 8 * this.combo;
+                }
+            }
+            if (obs.z > 20) {
+                this.scene.remove(obs.mesh);
+                this.obstacles.splice(i, 1);
+            }
+        }
+        // 2. Collectibles (Orbs, Shield, Magnet)
+        for (let i = this.collectibles.length - 1; i >= 0; i--) {
+            const col = this.collectibles[i];
+            col.z += speed * dt;
+            // Spin & gently bob
+            col.mesh.rotation.y += dt * 3.1;
+            if (col.kind !== 'orb') {
+                col.mesh.rotation.x = Math.sin(this.elapsed * 2.5 + col.phase) * 0.25;
+            }
+            col.y = col.baseY + Math.sin(this.elapsed * 4.2 + col.phase) * 0.16;
+            const r = this.runners[col.side];
+            // Magnetic attraction during Magnet power-up or Overdrive!
+            if ((this.magnetRemaining > 0 || this.overdriveActive) && col.kind === 'orb' && col.z > -18 && col.z < 3) {
+                const pull = 1 - Math.exp(-12 * dt);
+                col.x = THREE.MathUtils.lerp(col.x, types_1.LANE_X[col.side], pull);
+                col.y = THREE.MathUtils.lerp(col.y, r.y + 1.0, pull);
+                col.z = THREE.MathUtils.lerp(col.z, 0, pull * 0.7);
+            }
+            col.mesh.position.set(col.x, col.y, col.z);
+            // Pickup distance test
+            const runnerCenterY = r.y + (r.slideTimer > 0 && !r.isJumping ? 0.55 : 0.95);
+            const dx = col.x - types_1.LANE_X[col.side];
+            const dy = col.y - runnerCenterY;
+            const dz = col.z;
+            const hitRadius = col.kind === 'orb' ? 1.35 : 1.55;
+            if (!col.collected && dx * dx + dy * dy + dz * dz < hitRadius * hitRadius) {
+                col.collected = true;
+                this.collectEntity(col);
+                this.scene.remove(col.mesh);
+                this.collectibles.splice(i, 1);
+                continue;
+            }
+            if (col.z > 16) {
+                this.scene.remove(col.mesh);
+                this.collectibles.splice(i, 1);
+            }
+        }
+    }
+    collectEntity(col) {
+        const mult = this.overdriveActive ? this.combo * 2 : this.combo;
+        if (col.kind === 'orb') {
+            this.orbsCollected++;
+            const pts = 15 * mult;
+            this.score += pts;
+            this.addOverdriveCharge(5.5);
+            this.sound.playOrb(this.combo);
+            this.spawnSparks(col.x, col.y, 0, 0xfacc15, 10, 5.5);
+            this.emitWorldPopup(col.x, col.y + 0.6, 0, `+${pts}`, undefined, '#fef08a');
+        }
+        else if (col.kind === 'shield') {
+            this.shieldActive = true;
+            this.score += 50 * mult;
+            this.sound.playPowerup('shield');
+            this.spawnSparks(col.x, col.y, 0, 0x0ea5e9, 22, 8.0);
+            this.emitWorldPopup(col.x, col.y + 0.8, 0, 'BLASEN-SCHILD!', '1x Schutz', '#38bdf8');
+        }
+        else if (col.kind === 'magnet') {
+            this.magnetRemaining = 9.0;
+            this.score += 40 * mult;
+            this.sound.playPowerup('magnet');
+            this.spawnSparks(col.x, col.y, 0, 0xef4444, 22, 8.0);
+            this.emitWorldPopup(col.x, col.y + 0.8, 0, 'MÜNZ-MAGNET!', '9s aktiv', '#fb923c');
+        }
+    }
+    rewardNearMiss(r, label) {
+        this.nearMisses++;
+        this.combo = Math.min(10, this.combo + 1);
+        if (this.combo > this.maxCombo)
+            this.maxCombo = this.combo;
+        const bonus = 25 * this.combo * (this.overdriveActive ? 2 : 1);
+        this.score += bonus;
+        this.addOverdriveCharge(16);
+        this.cameraLateral += r.side === 'left' ? -0.18 : 0.18;
+        this.sound.playNearMiss(this.combo);
+        this.spawnSparks(types_1.LANE_X[r.side], r.y + 0.5, 0, 0xfbbf24, 16, 7.5);
+        this.emitWorldPopup(types_1.LANE_X[r.side], r.y + 1.8, 0, `${label} +${bonus}`, `${this.combo}x COMBO`, '#fbbf24');
+    }
+    addOverdriveCharge(amount) {
+        if (this.overdriveActive)
+            return;
+        this.overdriveCharge = Math.min(100, this.overdriveCharge + amount);
+        if (this.overdriveCharge >= 100) {
+            this.overdriveActive = true;
+            this.overdriveRemaining = 7.5;
+            this.overdriveCharge = 100;
+            this.cameraShake = 0.25;
+            this.sound.playPowerup('overdrive');
+            this.spawnSparks(-1.75, 1.2, 0, 0xfacc15, 24, 9);
+            this.spawnSparks(1.75, 1.2, 0, 0xff3b7f, 24, 9);
+            this.emitWorldPopup(0, 2.4, 0, 'TURBO-RAUSCH!', '2x Punkte & Magnet', '#fef08a');
+        }
+    }
+    handleRunnerHit(side, obs) {
+        const r = this.runners[side];
+        if (r.invulnTimer > 0)
+            return;
+        // Overdrive or Shield absorbs collision!
+        if (this.overdriveActive || this.shieldActive) {
+            if (!this.overdriveActive) {
+                this.shieldActive = false;
+            }
+            r.invulnTimer = 1.25;
+            this.hitstopTimer = 0.06;
+            this.cameraShake = 0.65;
+            this.sound.playShieldBreak();
+            this.spawnSparks(types_1.LANE_X[side], r.y + 1.0, 0, 0x38bdf8, 36, 11.0);
+            this.emitWorldPopup(types_1.LANE_X[side], r.y + 2.0, 0, this.overdriveActive ? 'DURCHBRUCH!' : 'SCHILD GEBROCHEN', undefined, '#38bdf8');
+            // Knock obstacle out of the way cleanly
+            obs.z = 25;
+            return;
+        }
+        // Fatal Crash -> Game Over
+        this.phase = 'gameover';
+        this.hitstopTimer = 0.09;
+        this.cameraShake = 1.05;
+        this.sound.playCrash();
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            navigator.vibrate([45, 30, 90]);
+        }
+        r.rig.root.visible = false;
+        this.spawnSparks(types_1.LANE_X[side], r.y + 1.0, 0, types_1.LANE_COLORS[side].primary, 45, 13.0);
+        this.spawnSparks(types_1.LANE_X[side], r.y + 1.0, 0, 0xff4d6d, 30, 10.0);
+        const finalScore = Math.floor(this.score);
+        if (finalScore > this.bestScore) {
+            this.bestScore = finalScore;
+            this.isNewRecord = true;
+            try {
+                localStorage.setItem(BEST_SCORE_KEY, String(finalScore));
+            }
+            catch {
+                // ignore storage restrictions
+            }
+        }
+        const obstacleLabel = {
+            low_barrier: 'Baustellen-Hürde',
+            laser_zone: 'Wasser-Graben',
+            freight_pod: 'Gelber Bus',
+            overhead_gate: 'Limbo-Schranke',
+            boost_ramp: 'Sprungschanze',
+        };
+        this.deathReason = `${obstacleLabel[obs.kind]} auf der ${side === 'left' ? 'linken Bahn (Blau)' : 'rechten Bahn (Pink)'}`;
+        this.emitHud(true);
+    }
+    emitWorldPopup(wx, wy, wz, text, subtext, color) {
+        _projVec.set(wx, wy, wz).project(this.camera);
+        const xPercent = THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 16, 84);
+        const yPercent = THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 18, 75);
+        this.callbacks.onPopup({
+            id: this.nextPopupId++,
+            text,
+            subtext,
+            color,
+            xPercent,
+            yPercent,
+        });
+    }
+    // --- THIRD-PERSON CAMERA CHOREOGRAPHY ---
+    updateCamera(dt) {
+        const aspect = this.camera.aspect;
+        // Portrait mobile pulls camera slightly further back so both lanes stay clearly framed
+        const portraitZoomOut = aspect < 0.9 ? (0.9 - aspect) * 6.5 : 0;
+        if (this.phase === 'menu') {
+            // Dynamic heroic showcase angle behind & slightly sweeping the sprinting duo
+            const sway = Math.sin(this.elapsed * 0.45) * 1.6;
+            _camTargetPos.set(sway, 3.3 + Math.sin(this.elapsed * 0.7) * 0.25, 7.6 + portraitZoomOut);
+            _camLookTarget.set(0, 1.35, -10);
+            this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camTargetPos.x, 4, dt);
+            this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camTargetPos.y, 4, dt);
+            this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camTargetPos.z, 4, dt);
+            _camCurrentLook.lerp(_camLookTarget, 1 - Math.exp(-5 * dt));
+            this.camera.lookAt(_camCurrentLook);
+            this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 58, 4, dt);
+            this.camera.updateProjectionMatrix();
+            return;
+        }
+        if (this.phase === 'gameover') {
+            // Dramatic elevated pullback on crash
+            const orbitX = Math.sin(this.elapsed * 0.55) * 2.4;
+            _camTargetPos.set(orbitX, 5.2, 10.6 + portraitZoomOut);
+            _camLookTarget.set(0, 1.1, -6);
+            this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camTargetPos.x, 3.2, dt);
+            this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camTargetPos.y, 3.2, dt);
+            this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camTargetPos.z, 3.2, dt);
+            _camCurrentLook.lerp(_camLookTarget, 1 - Math.exp(-4 * dt));
+            this.camera.lookAt(_camCurrentLook);
+        }
+        else {
+            // Active Third-Person Chase Camera (Temple Run / Subway Surfers inspired)
+            let baseY = 4.35;
+            let baseZ = 8.65 + portraitZoomOut;
+            let lookY = 1.4;
+            let lookZ = -16;
+            let baseFov = aspect < 0.85 ? 64 : 60;
+            if (this.cameraPreset === 'low') {
+                baseY = 2.95;
+                baseZ = 7.1 + portraitZoomOut * 0.9;
+                lookY = 1.48;
+                lookZ = -18;
+                baseFov = aspect < 0.85 ? 68 : 65;
+            }
+            else if (this.cameraPreset === 'high') {
+                baseY = 6.2;
+                baseZ = 10.2 + portraitZoomOut;
+                lookY = 0.95;
+                lookZ = -18;
+                baseFov = aspect < 0.85 ? 60 : 56;
+            }
+            const avgY = (this.runners.left.y + this.runners.right.y) * 0.5;
+            const diffY = this.runners.right.y - this.runners.left.y;
+            this.cameraDip = THREE.MathUtils.damp(this.cameraDip, 0, 10, dt);
+            this.cameraLateral = THREE.MathUtils.damp(this.cameraLateral, diffY * 0.08, 6, dt);
+            this.cameraRoll = THREE.MathUtils.damp(this.cameraRoll, THREE.MathUtils.clamp(-diffY * 0.014, -0.04, 0.04), 7, dt);
+            _camTargetPos.set(this.cameraLateral, baseY + avgY * 0.34 - this.cameraDip, baseZ + avgY * 0.14);
+            _camLookTarget.set(this.cameraLateral * 0.35, lookY + avgY * 0.24, lookZ);
+            this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camTargetPos.x, 9, dt);
+            this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camTargetPos.y, 9, dt);
+            this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camTargetPos.z, 9, dt);
+            _camCurrentLook.lerp(_camLookTarget, 1 - Math.exp(-10 * dt));
+            this.camera.lookAt(_camCurrentLook);
+            this.camera.rotation.z += this.cameraRoll;
+            // Dynamic Speed-Linked FOV Widening
+            const speedNorm = THREE.MathUtils.clamp((this.worldSpeed - this.baseSpeed) / 28, 0, 1);
+            const targetFov = baseFov + speedNorm * 10 + (this.overdriveActive ? 6.5 : 0);
+            this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5, dt);
+            this.camera.updateProjectionMatrix();
+        }
+        // Impact Camera Shake
+        if (this.cameraShake > 0.005) {
+            this.camera.position.x += (Math.random() - 0.5) * this.cameraShake * 0.7;
+            this.camera.position.y += (Math.random() - 0.5) * this.cameraShake * 0.7;
+            this.cameraShake = THREE.MathUtils.damp(this.cameraShake, 0, 9, dt);
+        }
+        else {
+            this.cameraShake = 0;
+        }
+    }
+    updateParticles(dt) {
+        const posArr = this.particlePosAttr.array;
+        const colArr = this.particleColAttr.array;
+        let dirty = false;
+        for (let i = 0; i < MAX_PARTICLES; i++) {
+            const p = this.particles[i];
+            if (!p.active)
+                continue;
+            dirty = true;
+            p.life -= dt;
+            if (p.life <= 0) {
+                p.active = false;
+                posArr[i * 3 + 1] = -999;
+                continue;
+            }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += (p.vz + this.worldSpeed * 0.45) * dt;
+            p.vy -= 18 * dt;
+            if (p.y < 0.05) {
+                p.y = 0.05;
+                p.vy *= -0.35;
+            }
+            const fade = THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1);
+            const idx = i * 3;
+            posArr[idx] = p.x;
+            posArr[idx + 1] = p.y;
+            posArr[idx + 2] = p.z;
+            colArr[idx] = p.r * fade;
+            colArr[idx + 1] = p.g * fade;
+            colArr[idx + 2] = p.b * fade;
+        }
+        if (dirty) {
+            this.particlePosAttr.needsUpdate = true;
+            this.particleColAttr.needsUpdate = true;
+        }
+    }
+    // --- MAIN FRAME TICK ---
+    tick = () => {
+        if (this.disposed)
+            return;
+        const now = performance.now();
+        const rawDt = Math.min(0.05, Math.max(0.001, (now - this.lastPerfTime) / 1000));
+        this.lastPerfTime = now;
+        if (!this.contextLost) {
+            this.stepSimulation(rawDt);
+            this.renderer.render(this.scene, this.camera);
+        }
+        this.scheduleNextFrame();
+    };
+    scheduleNextFrame() {
+        if (this.disposed)
+            return;
+        if (this.isSoftwareGl) {
+            this.afterDraw(this.tick);
+        }
+        else {
+            this.frameId = requestAnimationFrame(this.tick);
+        }
+    }
+    afterDraw(cb) {
+        const gl = this.renderer.getContext();
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+            if (this.disposed) {
+                if (sync)
+                    gl.deleteSync(sync);
+                return;
+            }
+            const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+            if (state === gl.UNSIGNALED) {
+                this.frameId = window.setTimeout(poll, 5);
+            }
+            else {
+                if (sync)
+                    gl.deleteSync(sync);
+                this.frameId = window.setTimeout(cb, 80);
+            }
+        };
+        this.frameId = window.setTimeout(poll, 5);
+    }
+    stepSimulation(rawDt) {
+        if (this.phase === 'paused') {
+            return;
+        }
+        // Brief dramatic hitstop on impact
+        let dt = rawDt;
+        if (this.hitstopTimer > 0) {
+            this.hitstopTimer = Math.max(0, this.hitstopTimer - rawDt);
+            dt = rawDt * 0.18;
+        }
+        this.elapsed += dt;
+        if (this.phase === 'menu') {
+            const demoSpeed = 20;
+            this.env.update(dt, demoSpeed, 0, this.elapsed, false, this.scene);
+            this.animateRunnerRig(this.runners.left, dt, demoSpeed);
+            this.animateRunnerRig(this.runners.right, dt, demoSpeed);
+            this.updateCamera(dt);
+            this.updateParticles(dt);
+            return;
+        }
+        if (this.phase === 'gameover') {
+            const slowSpeed = THREE.MathUtils.damp(this.worldSpeed, 0, 2.5, dt);
+            this.worldSpeed = slowSpeed;
+            this.env.update(dt, slowSpeed, this.distanceMeters, this.elapsed, false, this.scene);
+            this.updateCamera(dt);
+            this.updateParticles(dt);
+            return;
+        }
+        // --- ACTIVE GAMEPLAY ---
+        // Overdrive timer
+        if (this.overdriveActive) {
+            this.overdriveRemaining -= dt;
+            this.overdriveCharge = Math.max(0, (this.overdriveRemaining / 7.5) * 100);
+            if (this.overdriveRemaining <= 0) {
+                this.overdriveActive = false;
+                this.overdriveRemaining = 0;
+                this.overdriveCharge = 0;
+            }
+        }
+        // Magnet timer
+        if (this.magnetRemaining > 0) {
+            this.magnetRemaining = Math.max(0, this.magnetRemaining - dt);
+        }
+        // Smooth speed escalation
+        const targetSpeed = Math.min(54, this.baseSpeed + this.distanceMeters * 0.017) + (this.overdriveActive ? 8 : 0);
+        this.worldSpeed = THREE.MathUtils.damp(this.worldSpeed, targetSpeed, 3.5, dt);
+        // Distance & base survival score
+        const deltaDist = this.worldSpeed * dt;
+        this.distanceMeters += deltaDist;
+        this.score += deltaDist * 0.55 * (this.overdriveActive ? 2 : 1);
+        // Update adaptive audio pulse
+        const speedNorm = THREE.MathUtils.clamp((this.worldSpeed - this.baseSpeed) / 28, 0, 1);
+        this.sound.tickRhythm(dt, speedNorm, true, this.overdriveActive);
+        // Update runners physics & procedural animations
+        this.updateRunnerPhysics(this.runners.left, this.input.leftJustPressed, this.input.leftHeld, this.input.leftJustSlid, dt);
+        this.updateRunnerPhysics(this.runners.right, this.input.rightJustPressed, this.input.rightHeld, this.input.rightJustSlid, dt);
+        this.input.leftJustPressed = false;
+        this.input.rightJustPressed = false;
+        this.input.leftJustSlid = false;
+        this.input.rightJustSlid = false;
+        this.animateRunnerRig(this.runners.left, dt, this.worldSpeed);
+        this.animateRunnerRig(this.runners.right, dt, this.worldSpeed);
+        // Spawn waves dynamically spaced by velocity
+        this.spawnTimer -= dt;
+        if (this.spawnTimer <= 0) {
+            this.spawnWave();
+            const speedFactor = this.baseSpeed / this.worldSpeed;
+            this.spawnTimer = (0.95 + Math.random() * 0.35) * Math.max(0.56, speedFactor);
+        }
+        // Environment, Collisions, Camera & Particles
+        this.env.update(dt, this.worldSpeed, this.distanceMeters, this.elapsed, this.overdriveActive, this.scene);
+        this.checkCollisionsAndEntities(dt);
+        this.updateCamera(dt);
+        this.updateParticles(dt);
+        // Throttled HUD sync (~16Hz) so React UI stays crisp without overhead
+        this.hudSyncTimer += dt;
+        if (this.hudSyncTimer >= 0.06) {
+            this.hudSyncTimer = 0;
+            this.emitHud(false);
+        }
+    }
+    emitHud(force) {
+        if (this.disposed && !force)
+            return;
+        this.callbacks.onHudUpdate({
+            phase: this.phase,
+            score: Math.floor(this.score),
+            bestScore: this.bestScore,
+            distanceMeters: Math.floor(this.distanceMeters),
+            speedKmh: Math.round(this.worldSpeed * 3.6),
+            combo: this.combo,
+            maxCombo: this.maxCombo,
+            nearMisses: this.nearMisses,
+            orbsCollected: this.orbsCollected,
+            overdriveCharge: this.overdriveCharge,
+            overdriveActive: this.overdriveActive,
+            overdriveRemaining: this.overdriveRemaining,
+            shieldActive: this.shieldActive,
+            magnetRemaining: this.magnetRemaining,
+            isNewRecord: this.isNewRecord,
+            deathReason: this.deathReason,
+            sectorName: this.env ? this.env.currentSectorName : 'Sonnen-Park',
+            leftPressed: this.input.leftHeld,
+            rightPressed: this.input.rightHeld,
+            leftSliding: this.runners ? this.runners.left.slideTimer > 0 && !this.runners.left.isJumping : false,
+            rightSliding: this.runners ? this.runners.right.slideTimer > 0 && !this.runners.right.isJumping : false,
+            cameraPreset: this.cameraPreset,
+            muted: this.sound.isMuted(),
+            webglError: this.webglError,
+        });
+    }
+    handleResize = () => {
+        if (this.disposed || !this.renderer || !this.camera)
+            return;
+        const width = Math.max(1, this.container.clientWidth);
+        const height = Math.max(1, this.container.clientHeight);
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(width, height);
+    };
+    handleContextLost = (e) => {
+        e.preventDefault();
+        this.contextLost = true;
+    };
+    handleContextRestored = () => {
+        this.contextLost = false;
+        this.lastPerfTime = performance.now();
+    };
+    dispose() {
+        this.disposed = true;
+        cancelAnimationFrame(this.frameId);
+        clearTimeout(this.frameId);
+        window.removeEventListener('resize', this.handleResize);
+        this.resizeObserver?.disconnect();
+        if (this.renderer) {
+            this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+            this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
+        }
+        this.clearDynamicEntities();
+        this.env?.dispose();
+        this.sharedMats?.dispose();
+        this.textures?.dispose();
+        this.particleGeo?.dispose();
+        this.particleMat?.dispose();
+        this.envMapTex?.dispose();
+        if (this.renderer) {
+            this.renderer.dispose();
+            this.renderer.domElement.remove();
+        }
+    }
+}
+exports.DualPulseEngine = DualPulseEngine;
+
+},
+"game/environment": function(require,module,exports) {
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SkywayEnvironment = void 0;
+const THREE = __importStar(require("three"));
+const SECTORS = [
+    {
+        name: 'Sonnen-Park',
+        fogColor: new THREE.Color('#bae6fd'),
+        skyTop: new THREE.Color('#0284c7'),
+        skyHorizon: new THREE.Color('#e0f2fe'),
+        keyColor: new THREE.Color('#fff7d6'),
+        hemiSky: new THREE.Color('#7dd3fc'),
+        hemiGround: new THREE.Color('#4ade80'),
+        keyIntensity: 2.35,
+    },
+    {
+        name: 'Bonbon-Allee',
+        fogColor: new THREE.Color('#fed7aa'),
+        skyTop: new THREE.Color('#38bdf8'),
+        skyHorizon: new THREE.Color('#ffedd5'),
+        keyColor: new THREE.Color('#fff1c2'),
+        hemiSky: new THREE.Color('#fda4af'),
+        hemiGround: new THREE.Color('#86efac'),
+        keyIntensity: 2.45,
+    },
+    {
+        name: 'Frühlings-Tal',
+        fogColor: new THREE.Color('#a7f3d0'),
+        skyTop: new THREE.Color('#0ea5e9'),
+        skyHorizon: new THREE.Color('#d1fae5'),
+        keyColor: new THREE.Color('#ffffff'),
+        hemiSky: new THREE.Color('#67e8f9'),
+        hemiGround: new THREE.Color('#22c55e'),
+        keyIntensity: 2.3,
+    },
+    {
+        name: 'Goldener Abend',
+        fogColor: new THREE.Color('#fde68a'),
+        skyTop: new THREE.Color('#6366f1'),
+        skyHorizon: new THREE.Color('#fdba74'),
+        keyColor: new THREE.Color('#ffd89b'),
+        hemiSky: new THREE.Color('#fb923c'),
+        hemiGround: new THREE.Color('#4ade80'),
+        keyIntensity: 2.5,
+    },
+];
+class SkywayEnvironment {
+    root = new THREE.Group();
+    keyLight;
+    rimLight;
+    hemiLight;
+    fog;
+    trackChunks = [];
+    chunkLength = 22;
+    chunkCount = 10;
+    festivalArches = [];
+    archSpacing = 44;
+    props = [];
+    balloons = [];
+    clouds = [];
+    speedLines;
+    speedLinePositions;
+    skyMaterial;
+    sunDisc;
+    disposables = [];
+    curFog = new THREE.Color().copy(SECTORS[0].fogColor);
+    curTop = new THREE.Color().copy(SECTORS[0].skyTop);
+    curHor = new THREE.Color().copy(SECTORS[0].skyHorizon);
+    curKey = new THREE.Color().copy(SECTORS[0].keyColor);
+    curHemiSky = new THREE.Color().copy(SECTORS[0].hemiSky);
+    curHemiGround = new THREE.Color().copy(SECTORS[0].hemiGround);
+    currentSectorName = SECTORS[0].name;
+    constructor(scene, textures, isSoftwareGl) {
+        // Soft sunny atmospheric fog blending park horizon seamlessly
+        this.fog = new THREE.FogExp2(SECTORS[0].fogColor.getHex(), 0.0068);
+        scene.fog = this.fog;
+        scene.background = SECTORS[0].fogColor.clone();
+        // --- BRIGHT DAYLIGHT 3-POINT LIGHTING RIG ---
+        this.hemiLight = new THREE.HemisphereLight(SECTORS[0].hemiSky.getHex(), SECTORS[0].hemiGround.getHex(), 1.35);
+        scene.add(this.hemiLight);
+        this.keyLight = new THREE.DirectionalLight(SECTORS[0].keyColor.getHex(), SECTORS[0].keyIntensity);
+        this.keyLight.position.set(18, 32, 20);
+        this.keyLight.castShadow = !isSoftwareGl;
+        if (!isSoftwareGl) {
+            this.keyLight.shadow.mapSize.set(1024, 1024);
+            this.keyLight.shadow.camera.near = 2;
+            this.keyLight.shadow.camera.far = 90;
+            this.keyLight.shadow.camera.left = -16;
+            this.keyLight.shadow.camera.right = 16;
+            this.keyLight.shadow.camera.top = 24;
+            this.keyLight.shadow.camera.bottom = -12;
+            this.keyLight.shadow.bias = -0.0005;
+            this.keyLight.shadow.normalBias = 0.025;
+        }
+        scene.add(this.keyLight);
+        // Crisp sunny rim/fill light from ahead
+        this.rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.85);
+        this.rimLight.position.set(-14, 16, -28);
+        scene.add(this.rimLight);
+        // --- CHEERFUL SUNNY SKY DOME ---
+        const skyGeo = new THREE.SphereGeometry(260, 24, 16);
+        this.skyMaterial = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            depthWrite: false,
+            fog: false,
+            uniforms: {
+                uTopColor: { value: this.curTop.clone() },
+                uHorizonColor: { value: this.curHor.clone() },
+                uBottomColor: { value: new THREE.Color('#4ade80') },
+            },
+            vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+            fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uBottomColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          vec3 col = h >= 0.0
+            ? mix(uHorizonColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.55))
+            : mix(uHorizonColor, uBottomColor, pow(clamp(-h * 3.0, 0.0, 1.0), 0.65));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+        });
+        const skyDome = new THREE.Mesh(skyGeo, this.skyMaterial);
+        this.root.add(skyDome);
+        this.disposables.push(skyGeo, this.skyMaterial);
+        // Cheerful Warm Sun Disc
+        const sunGeo = new THREE.CircleGeometry(16, 32);
+        const sunMat = new THREE.MeshBasicMaterial({
+            color: 0xfef08a,
+            transparent: true,
+            opacity: 0.92,
+            fog: false,
+            depthWrite: false,
+        });
+        this.sunDisc = new THREE.Mesh(sunGeo, sunMat);
+        this.sunDisc.position.set(24, 42, -205);
+        this.root.add(this.sunDisc);
+        this.disposables.push(sunGeo, sunMat);
+        // --- PLAYFUL HIGH-CONTRAST MATERIALS ---
+        const deckMat = new THREE.MeshStandardMaterial({
+            map: textures.trackAlbedo,
+            roughnessMap: textures.trackRoughness,
+            bumpMap: textures.trackBump,
+            bumpScale: 0.025,
+            roughness: 0.78,
+            metalness: 0.05,
+        });
+        const whiteFenceMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.38,
+            metalness: 0.04,
+        });
+        const warmWoodMat = new THREE.MeshStandardMaterial({
+            color: 0xd97706,
+            roughness: 0.76,
+            metalness: 0.04,
+        });
+        const trunkMat = new THREE.MeshStandardMaterial({
+            color: 0x92400e,
+            roughness: 0.88,
+            metalness: 0.0,
+        });
+        const grassGreenMat = new THREE.MeshStandardMaterial({
+            color: 0x22c55e,
+            roughness: 0.84,
+            metalness: 0.0,
+        });
+        const limeLeafMat = new THREE.MeshStandardMaterial({
+            color: 0x84cc16,
+            roughness: 0.78,
+            metalness: 0.0,
+        });
+        const mintLeafMat = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            roughness: 0.78,
+            metalness: 0.0,
+        });
+        const sunnyYellowMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            roughness: 0.36,
+            metalness: 0.06,
+        });
+        const redAccentMat = new THREE.MeshStandardMaterial({
+            color: 0xef4444,
+            roughness: 0.36,
+            metalness: 0.06,
+        });
+        const blueAccentMat = new THREE.MeshStandardMaterial({
+            color: 0x0ea5e9,
+            roughness: 0.36,
+            metalness: 0.06,
+        });
+        const pinkAccentMat = new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            roughness: 0.36,
+            metalness: 0.06,
+        });
+        const orangeAccentMat = new THREE.MeshStandardMaterial({
+            color: 0xf97316,
+            roughness: 0.38,
+            metalness: 0.05,
+        });
+        const purpleAccentMat = new THREE.MeshStandardMaterial({
+            color: 0xa855f7,
+            roughness: 0.38,
+            metalness: 0.05,
+        });
+        const houseMatA = new THREE.MeshStandardMaterial({
+            map: textures.buildingFacadeA,
+            roughness: 0.62,
+            metalness: 0.04,
+        });
+        const houseMatB = new THREE.MeshStandardMaterial({
+            map: textures.buildingFacadeB,
+            roughness: 0.62,
+            metalness: 0.04,
+        });
+        const cloudMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.92,
+            metalness: 0.0,
+        });
+        this.disposables.push(deckMat, whiteFenceMat, warmWoodMat, trunkMat, grassGreenMat, limeLeafMat, mintLeafMat, sunnyYellowMat, redAccentMat, blueAccentMat, pinkAccentMat, orangeAccentMat, purpleAccentMat, houseMatA, houseMatB, cloudMat);
+        // --- BUILD ENDLESS COLORFUL BOARDWALK / RACEWAY CHUNKS ---
+        const deckGeo = new THREE.BoxGeometry(7.6, 0.65, this.chunkLength);
+        const sideCurbGeo = new THREE.BoxGeometry(0.45, 0.56, this.chunkLength);
+        const postGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.85, 8);
+        const topRailGeo = new THREE.BoxGeometry(0.14, 0.14, this.chunkLength);
+        const medianGeo = new THREE.BoxGeometry(0.32, 0.18, this.chunkLength);
+        const pierGeo = new THREE.BoxGeometry(1.8, 12, 2.0);
+        const grassBankGeo = new THREE.BoxGeometry(6.5, 0.5, this.chunkLength);
+        this.disposables.push(deckGeo, sideCurbGeo, postGeo, topRailGeo, medianGeo, pierGeo, grassBankGeo);
+        for (let i = 0; i < this.chunkCount; i++) {
+            const chunk = new THREE.Group();
+            const z = 18 - i * this.chunkLength;
+            chunk.position.set(0, 0, z);
+            // Main colorful twin-lane track deck (top flush at y = 0!)
+            const deck = new THREE.Mesh(deckGeo, deckMat);
+            deck.position.set(0, -0.325, 0);
+            deck.receiveShadow = true;
+            chunk.add(deck);
+            // White & colorful toy parkour side curbs + picket fence rails
+            const curbL = new THREE.Mesh(sideCurbGeo, blueAccentMat);
+            curbL.position.set(-4.02, 0.08, 0);
+            curbL.castShadow = true;
+            curbL.receiveShadow = true;
+            chunk.add(curbL);
+            const curbR = new THREE.Mesh(sideCurbGeo, pinkAccentMat);
+            curbR.position.set(4.02, 0.08, 0);
+            curbR.castShadow = true;
+            curbR.receiveShadow = true;
+            chunk.add(curbR);
+            const railL = new THREE.Mesh(topRailGeo, whiteFenceMat);
+            railL.position.set(-4.02, 0.78, 0);
+            chunk.add(railL);
+            const railR = new THREE.Mesh(topRailGeo, whiteFenceMat);
+            railR.position.set(4.02, 0.78, 0);
+            chunk.add(railR);
+            for (let pz = -8; pz <= 8; pz += 5.5) {
+                const postL = new THREE.Mesh(postGeo, whiteFenceMat);
+                postL.position.set(-4.02, 0.42, pz);
+                chunk.add(postL);
+                const postR = new THREE.Mesh(postGeo, whiteFenceMat);
+                postR.position.set(4.02, 0.42, pz);
+                chunk.add(postR);
+            }
+            // Sunny yellow center median divider
+            const median = new THREE.Mesh(medianGeo, sunnyYellowMat);
+            median.position.set(0, 0.09, 0);
+            median.receiveShadow = true;
+            chunk.add(median);
+            // Warm wooden support pier underneath
+            const pier = new THREE.Mesh(pierGeo, warmWoodMat);
+            pier.position.set(0, -6.4, 0);
+            chunk.add(pier);
+            // Lush grassy park shoulders right outside the track
+            const bankL = new THREE.Mesh(grassBankGeo, limeLeafMat);
+            bankL.position.set(-7.5, -0.55, 0);
+            bankL.receiveShadow = true;
+            chunk.add(bankL);
+            const bankR = new THREE.Mesh(grassBankGeo, limeLeafMat);
+            bankR.position.set(7.5, -0.55, 0);
+            bankR.receiveShadow = true;
+            chunk.add(bankR);
+            this.trackChunks.push(chunk);
+            this.root.add(chunk);
+        }
+        // --- FESTIVE COLORFUL BUNTING / PARKOUR ARCHES ---
+        const archPostGeo = new THREE.CylinderGeometry(0.28, 0.34, 8.0, 10);
+        const archTopGeo = new THREE.BoxGeometry(10.6, 0.65, 0.65);
+        const pennantGeo = new THREE.ConeGeometry(0.45, 0.9, 4);
+        pennantGeo.rotateX(Math.PI);
+        this.disposables.push(archPostGeo, archTopGeo, pennantGeo);
+        const pennantMats = [redAccentMat, sunnyYellowMat, blueAccentMat, pinkAccentMat, limeLeafMat, orangeAccentMat];
+        for (let i = 0; i < 5; i++) {
+            const arch = new THREE.Group();
+            arch.position.set(0, 0, -10 - i * this.archSpacing);
+            const postL = new THREE.Mesh(archPostGeo, blueAccentMat);
+            postL.position.set(-4.85, 3.8, 0);
+            postL.castShadow = true;
+            arch.add(postL);
+            const postR = new THREE.Mesh(archPostGeo, pinkAccentMat);
+            postR.position.set(4.85, 3.8, 0);
+            postR.castShadow = true;
+            arch.add(postR);
+            const beam = new THREE.Mesh(archTopGeo, whiteFenceMat);
+            beam.position.set(0, 7.8, 0);
+            arch.add(beam);
+            // Festive colorful triangular bunting flags hanging along top beam!
+            for (let fx = -4.0; fx <= 4.01; fx += 1.0) {
+                const flag = new THREE.Mesh(pennantGeo, pennantMats[Math.abs(Math.round(fx + i)) % pennantMats.length]);
+                flag.position.set(fx, 7.05, 0.15);
+                arch.add(flag);
+            }
+            this.festivalArches.push(arch);
+            this.root.add(arch);
+        }
+        // --- LUSH GREEN PARK MEADOW FLOOR (Extends seamlessly into horizon fog!) ---
+        const meadowGeo = new THREE.PlaneGeometry(360, 340);
+        const meadowFloor = new THREE.Mesh(meadowGeo, grassGreenMat);
+        meadowFloor.rotation.x = -Math.PI / 2;
+        meadowFloor.position.set(0, -1.6, -90);
+        meadowFloor.receiveShadow = true;
+        this.root.add(meadowFloor);
+        this.disposables.push(meadowGeo);
+        // --- COLORFUL TOY-TOWN HOUSES & PLAYFUL CARTOON TREES ---
+        const unitBox = new THREE.BoxGeometry(1, 1, 1);
+        const roofGeo = new THREE.ConeGeometry(0.82, 1, 4);
+        roofGeo.rotateY(Math.PI / 4);
+        const trunkGeo = new THREE.CylinderGeometry(0.32, 0.44, 2.2, 8);
+        const foliageGeo = new THREE.DodecahedronGeometry(1.45, 0);
+        this.disposables.push(unitBox, roofGeo, trunkGeo, foliageGeo);
+        const roofMats = [redAccentMat, orangeAccentMat, purpleAccentMat, pinkAccentMat, blueAccentMat];
+        const leafMats = [grassGreenMat, limeLeafMat, mintLeafMat];
+        const propCountPerSide = 20;
+        for (let i = 0; i < propCountPerSide; i++) {
+            for (const side of [-1, 1]) {
+                const pg = new THREE.Group();
+                const z = 24 - i * 12.2 - (side === 1 ? 5.5 : 0);
+                // Foreground: Playful cartoon tree right beside the park track!
+                const treeX = side * (7.2 + (i % 3) * 1.4);
+                const treeGroup = new THREE.Group();
+                const scale = 0.85 + (i % 4) * 0.16;
+                const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+                trunk.position.y = 1.1;
+                trunk.castShadow = true;
+                treeGroup.add(trunk);
+                const crown1 = new THREE.Mesh(foliageGeo, leafMats[(i + (side > 0 ? 1 : 0)) % leafMats.length]);
+                crown1.position.set(0, 2.7, 0);
+                crown1.scale.set(1.1, 1.0, 1.1);
+                crown1.castShadow = true;
+                treeGroup.add(crown1);
+                const crown2 = new THREE.Mesh(foliageGeo, leafMats[(i + 2) % leafMats.length]);
+                crown2.position.set(0.4 * side, 3.65, 0.2);
+                crown2.scale.set(0.76, 0.76, 0.76);
+                treeGroup.add(crown2);
+                treeGroup.scale.setScalar(scale);
+                treeGroup.position.set(treeX, -1.6, 0);
+                pg.add(treeGroup);
+                // Midground: Cheerful painted storybook / toy-town house with pitched colorful roof!
+                const w = 6.5 + ((i * 3) % 5);
+                const d = 6.5 + ((i * 2) % 5);
+                const h = 10 + ((i * 5) % 14);
+                const houseX = side * (16.5 + w * 0.5 + (i % 3) * 3.8);
+                const houseBody = new THREE.Mesh(unitBox, (i + (side > 0 ? 1 : 0)) % 2 === 0 ? houseMatA : houseMatB);
+                houseBody.scale.set(w, h, d);
+                houseBody.position.set(houseX, -1.6 + h * 0.5, 0);
+                pg.add(houseBody);
+                const roofH = 4.2 + (i % 3) * 1.2;
+                const roof = new THREE.Mesh(roofGeo, roofMats[(i + (side > 0 ? 2 : 0)) % roofMats.length]);
+                roof.scale.set(w * 1.06, roofH, d * 1.06);
+                roof.position.set(houseX, -1.6 + h + roofH * 0.5, 0);
+                pg.add(roof);
+                pg.position.set(0, 0, z);
+                this.props.push({ group: pg, z });
+                this.root.add(pg);
+            }
+        }
+        // --- FLUFFY WHITE 3D CLOUDS IN THE SUNNY SKY ---
+        const puffGeo = new THREE.SphereGeometry(2.6, 10, 8);
+        this.disposables.push(puffGeo);
+        for (let i = 0; i < 10; i++) {
+            const cg = new THREE.Group();
+            const p1 = new THREE.Mesh(puffGeo, cloudMat);
+            const p2 = new THREE.Mesh(puffGeo, cloudMat);
+            p2.position.set(2.4, -0.4, 0.3);
+            p2.scale.setScalar(0.78);
+            const p3 = new THREE.Mesh(puffGeo, cloudMat);
+            p3.position.set(-2.3, -0.5, -0.2);
+            p3.scale.setScalar(0.72);
+            cg.add(p1, p2, p3);
+            const x = (i % 2 === 0 ? -1 : 1) * (12 + (i % 4) * 11);
+            const y = 24 + (i % 3) * 7;
+            const z = -15 - i * 24;
+            cg.position.set(x, y, z);
+            this.clouds.push({ group: cg, z, speed: 4 + (i % 3) * 2 });
+            this.root.add(cg);
+        }
+        // --- CHEERFUL HOT-AIR BALLOONS FLOATING IN THE DISTANCE ---
+        const balloonGeo = new THREE.SphereGeometry(2.4, 14, 12);
+        const bandGeo = new THREE.TorusGeometry(2.38, 0.24, 8, 20);
+        bandGeo.rotateX(Math.PI / 2);
+        const basketGeo = new THREE.BoxGeometry(1.1, 0.9, 1.1);
+        this.disposables.push(balloonGeo, bandGeo, basketGeo);
+        const balloonMats = [redAccentMat, sunnyYellowMat, pinkAccentMat, purpleAccentMat, orangeAccentMat, blueAccentMat];
+        for (let i = 0; i < 6; i++) {
+            const bg = new THREE.Group();
+            const envelope = new THREE.Mesh(balloonGeo, balloonMats[i % balloonMats.length]);
+            envelope.scale.set(1, 1.18, 1);
+            bg.add(envelope);
+            const stripeBand = new THREE.Mesh(bandGeo, whiteFenceMat);
+            bg.add(stripeBand);
+            const basket = new THREE.Mesh(basketGeo, warmWoodMat);
+            basket.position.y = -3.4;
+            bg.add(basket);
+            const side = i % 2 === 0 ? -1 : 1;
+            const x = side * (16 + (i % 3) * 9);
+            const y = 16 + (i % 3) * 5;
+            const z = -30 - i * 32;
+            bg.position.set(x, y, z);
+            this.balloons.push({
+                group: bg,
+                speed: 6 + (i % 3) * 3,
+                z,
+                baseY: y,
+                phase: i * 1.3,
+            });
+            this.root.add(bg);
+        }
+        // --- CRISP WHITE SPEED-WIND STREAKS ---
+        const lineCount = 36;
+        this.speedLinePositions = new Float32Array(lineCount * 2 * 3);
+        for (let i = 0; i < lineCount; i++) {
+            const angle = (i / lineCount) * Math.PI * 2;
+            const radius = 5.6 + (i % 5) * 1.8;
+            const x = Math.cos(angle) * radius;
+            const y = 1.8 + Math.abs(Math.sin(angle)) * 6.0;
+            const z = -Math.random() * 85;
+            const idx = i * 6;
+            this.speedLinePositions[idx] = x;
+            this.speedLinePositions[idx + 1] = y;
+            this.speedLinePositions[idx + 2] = z;
+            this.speedLinePositions[idx + 3] = x;
+            this.speedLinePositions[idx + 4] = y;
+            this.speedLinePositions[idx + 5] = z - 3.4;
+        }
+        const slGeo = new THREE.BufferGeometry();
+        slGeo.setAttribute('position', new THREE.BufferAttribute(this.speedLinePositions, 3));
+        const slMat = new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.25,
+            depthWrite: false,
+        });
+        this.speedLines = new THREE.LineSegments(slGeo, slMat);
+        this.speedLines.frustumCulled = false;
+        this.root.add(this.speedLines);
+        this.disposables.push(slGeo, slMat);
+        scene.add(this.root);
+    }
+    update(dt, worldSpeed, distanceMeters, elapsed, overdriveActive, scene) {
+        // 1. Scroll Track Chunks
+        const totalTrackLen = this.chunkCount * this.chunkLength;
+        for (const chunk of this.trackChunks) {
+            chunk.position.z += worldSpeed * dt;
+            if (chunk.position.z > 28) {
+                chunk.position.z -= totalTrackLen;
+            }
+        }
+        // 2. Scroll Festive Bunting Arches
+        const totalArchLen = this.festivalArches.length * this.archSpacing;
+        for (const arch of this.festivalArches) {
+            arch.position.z += worldSpeed * dt;
+            if (arch.position.z > 22) {
+                arch.position.z -= totalArchLen;
+            }
+        }
+        // 3. Scroll Park Trees & Toy-Town Houses
+        const scenerySpeed = worldSpeed * 0.92;
+        const totalSceneryDepth = 20 * 12.2;
+        for (const prop of this.props) {
+            prop.z += scenerySpeed * dt;
+            if (prop.z > 30) {
+                prop.z -= totalSceneryDepth;
+            }
+            prop.group.position.z = prop.z;
+        }
+        // 4. Gently drift Clouds & Hot-Air Balloons
+        for (const cloud of this.clouds) {
+            cloud.z += (worldSpeed * 0.22 + cloud.speed) * dt;
+            if (cloud.z > 28) {
+                cloud.z = -200 - Math.random() * 40;
+            }
+            cloud.group.position.z = cloud.z;
+        }
+        for (const balloon of this.balloons) {
+            balloon.z += (worldSpeed * 0.3 + balloon.speed) * dt;
+            if (balloon.z > 26) {
+                balloon.z = -185 - Math.random() * 35;
+            }
+            balloon.group.position.z = balloon.z;
+            balloon.group.position.y = balloon.baseY + Math.sin(elapsed * 1.4 + balloon.phase) * 1.1;
+            balloon.group.rotation.y += dt * 0.25;
+        }
+        // 5. Animate Crisp Wind Speed-Lines
+        const speedNorm = THREE.MathUtils.clamp((worldSpeed - 22) / 28, 0, 1);
+        const lineMat = this.speedLines.material;
+        lineMat.opacity = overdriveActive ? 0.65 : 0.1 + speedNorm * 0.3;
+        lineMat.color.setHex(overdriveActive ? 0xfef08a : 0xffffff);
+        const streakLen = 2.4 + speedNorm * 4.8 + (overdriveActive ? 3.0 : 0);
+        const lineVel = worldSpeed * 1.85;
+        const posAttr = this.speedLines.geometry.attributes.position;
+        const arr = this.speedLinePositions;
+        for (let i = 0; i < arr.length; i += 6) {
+            arr[i + 2] += lineVel * dt;
+            if (arr[i + 2] > 14) {
+                arr[i + 2] = -80 - Math.random() * 25;
+            }
+            arr[i + 5] = arr[i + 2] - streakLen;
+        }
+        posAttr.needsUpdate = true;
+        // 6. Smooth Cheerful Daylight Zone Progression every 350m
+        const sectorIdx = Math.floor(distanceMeters / 350) % SECTORS.length;
+        const target = SECTORS[sectorIdx];
+        this.currentSectorName = target.name;
+        const lerpRate = 1 - Math.exp(-0.85 * dt);
+        this.curFog.lerp(target.fogColor, lerpRate);
+        this.curTop.lerp(target.skyTop, lerpRate);
+        this.curHor.lerp(target.skyHorizon, lerpRate);
+        this.curKey.lerp(target.keyColor, lerpRate);
+        this.curHemiSky.lerp(target.hemiSky, lerpRate);
+        this.curHemiGround.lerp(target.hemiGround, lerpRate);
+        this.fog.color.copy(this.curFog);
+        if (scene.background instanceof THREE.Color) {
+            scene.background.copy(this.curFog);
+        }
+        this.skyMaterial.uniforms.uTopColor.value.copy(this.curTop);
+        this.skyMaterial.uniforms.uHorizonColor.value.copy(this.curHor);
+        this.keyLight.color.copy(this.curKey);
+        this.keyLight.intensity = THREE.MathUtils.lerp(this.keyLight.intensity, target.keyIntensity + (overdriveActive ? 0.35 : 0), lerpRate);
+        this.hemiLight.color.copy(this.curHemiSky);
+        this.hemiLight.groundColor.copy(this.curHemiGround);
+    }
+    dispose() {
+        this.disposables.forEach((d) => d.dispose());
+    }
+}
+exports.SkywayEnvironment = SkywayEnvironment;
+
+},
+"game/models": function(require,module,exports) {
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createSharedMaterials = createSharedMaterials;
+exports.createRunnerRig = createRunnerRig;
+exports.createObstacleMesh = createObstacleMesh;
+exports.createCollectibleMesh = createCollectibleMesh;
+const THREE = __importStar(require("three"));
+const types_1 = require("./types");
+function createSharedMaterials(textures, isSoftwareGl) {
+    const whitePlastic = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.32,
+        metalness: 0.05,
+    });
+    const warmSkin = new THREE.MeshStandardMaterial({
+        color: 0xffcfa3,
+        roughness: 0.65,
+        metalness: 0.0,
+    });
+    const darkInk = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.55,
+        metalness: 0.08,
+    });
+    const sunnyYellow = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.34,
+        metalness: 0.08,
+    });
+    const cherryRed = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        roughness: 0.34,
+        metalness: 0.08,
+    });
+    const brightOrange = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        roughness: 0.38,
+        metalness: 0.06,
+    });
+    const emeraldGreen = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        roughness: 0.38,
+        metalness: 0.06,
+    });
+    const skyBlue = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        roughness: 0.25,
+        metalness: 0.12,
+    });
+    const purplePop = new THREE.MeshStandardMaterial({
+        color: 0x8b5cf6,
+        roughness: 0.36,
+        metalness: 0.08,
+    });
+    const splashWater = new THREE.MeshPhysicalMaterial({
+        color: 0x06b6d4,
+        emissive: 0x0891b2,
+        emissiveIntensity: 0.28,
+        roughness: 0.1,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+    });
+    const hazardMat = new THREE.MeshStandardMaterial({
+        map: textures.hazardChevron,
+        roughness: 0.42,
+        metalness: 0.05,
+    });
+    const boostSurfaceMat = new THREE.MeshStandardMaterial({
+        map: textures.boostChevron,
+        emissive: 0x22c55e,
+        emissiveMap: textures.boostChevron,
+        emissiveIntensity: 0.35,
+        roughness: 0.35,
+        metalness: 0.08,
+    });
+    const goldCoinMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.32,
+        roughness: 0.2,
+        metalness: 0.82,
+    });
+    const goldStarMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.45,
+        roughness: 0.24,
+        metalness: 0.65,
+    });
+    const silverMetal = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.22,
+        metalness: 0.85,
+    });
+    const rubberBlack = new THREE.MeshStandardMaterial({
+        color: 0x27272a,
+        roughness: 0.82,
+        metalness: 0.04,
+    });
+    const shieldMat = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.35,
+        roughness: 0.06,
+        metalness: 0.05,
+        transparent: true,
+        opacity: isSoftwareGl ? 0.34 : 0.28,
+        depthWrite: false,
+        clearcoat: 1.0,
+    });
+    const clearanceHintMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        side: THREE.DoubleSide,
+    });
+    const all = [
+        whitePlastic,
+        warmSkin,
+        darkInk,
+        sunnyYellow,
+        cherryRed,
+        brightOrange,
+        emeraldGreen,
+        skyBlue,
+        purplePop,
+        splashWater,
+        hazardMat,
+        boostSurfaceMat,
+        goldCoinMat,
+        goldStarMat,
+        silverMetal,
+        rubberBlack,
+        shieldMat,
+        clearanceHintMat,
+    ];
+    return {
+        whitePlastic,
+        warmSkin,
+        darkInk,
+        sunnyYellow,
+        cherryRed,
+        brightOrange,
+        emeraldGreen,
+        skyBlue,
+        purplePop,
+        splashWater,
+        hazardMat,
+        boostSurfaceMat,
+        goldCoinMat,
+        goldStarMat,
+        silverMetal,
+        rubberBlack,
+        shieldMat,
+        clearanceHintMat,
+        dispose: () => {
+            all.forEach((m) => m.dispose());
+        },
+    };
+}
+/**
+ * Builds a chunky, colorful cartoon parkour runner character (12+ parts)
+ * with oversized playful proportions, cap, backpack, sneakers, and vibrant contrast colors!
+ */
+function createRunnerRig(side, mats, textures) {
+    const isLeft = side === 'left';
+    const laneCol = types_1.LANE_COLORS[side];
+    const hoodieMat = new THREE.MeshStandardMaterial({
+        color: isLeft ? 0x0284c7 : 0xff2e7a,
+        roughness: 0.58,
+        metalness: 0.04,
+    });
+    const capMat = new THREE.MeshStandardMaterial({
+        color: isLeft ? 0xfacc15 : 0x10b981,
+        roughness: 0.45,
+        metalness: 0.05,
+    });
+    const packMat = new THREE.MeshStandardMaterial({
+        color: isLeft ? 0xf97316 : 0x8b5cf6,
+        roughness: 0.4,
+        metalness: 0.08,
+    });
+    const shortsMat = new THREE.MeshStandardMaterial({
+        color: isLeft ? 0x1e3a8a : 0x4c1d95,
+        roughness: 0.72,
+        metalness: 0.02,
+    });
+    const soleMat = new THREE.MeshStandardMaterial({
+        color: isLeft ? 0xfacc15 : 0x22c55e,
+        roughness: 0.32,
+        metalness: 0.06,
+    });
+    const root = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    root.add(bodyPivot);
+    // --- CHUNKY HOODIE TORSO ---
+    const torso = new THREE.Group();
+    torso.position.set(0, 1.0, 0);
+    bodyPivot.add(torso);
+    // Rounded playful hoodie body
+    const hoodie = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.31, 0.62, 12), hoodieMat);
+    hoodie.position.set(0, 0.14, 0);
+    hoodie.castShadow = true;
+    hoodie.receiveShadow = true;
+    torso.add(hoodie);
+    // Crisp white hoodie stripe & collar trim
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.065, 8, 16), mats.whitePlastic);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, 0.42, 0.02);
+    torso.add(collar);
+    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.27, 0.24, 10), shortsMat);
+    shorts.position.set(0, -0.18, 0);
+    shorts.castShadow = true;
+    torso.add(shorts);
+    // Cute Rounded Playful Backpack (vivid contrast color, super readable from behind!)
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.24), packMat);
+    backpack.position.set(0, 0.18, 0.25);
+    backpack.castShadow = true;
+    torso.add(backpack);
+    const packPocket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), mats.sunnyYellow);
+    packPocket.position.set(0, 0.09, 0.37);
+    torso.add(packPocket);
+    const packStripe = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.25), mats.whitePlastic);
+    packStripe.position.set(0, 0.28, 0.25);
+    torso.add(packStripe);
+    // Playful Confetti / Air-Puff Boost Cones under backpack (flare on jump!)
+    const puffGeo = new THREE.ConeGeometry(0.07, 0.28, 8);
+    puffGeo.rotateX(Math.PI);
+    const puffMat = new THREE.MeshBasicMaterial({
+        color: isLeft ? 0xfef08a : 0x6ee7b7,
+        transparent: true,
+        opacity: 0.85,
+    });
+    const flameL = new THREE.Mesh(puffGeo, puffMat);
+    flameL.position.set(-0.12, -0.1, 0.27);
+    flameL.rotation.x = 0.2;
+    torso.add(flameL);
+    const flameR = new THREE.Mesh(puffGeo, puffMat);
+    flameR.position.set(0.12, -0.1, 0.27);
+    flameR.rotation.x = 0.2;
+    torso.add(flameR);
+    // --- OVERSIZED EXPRESSIVE CARTOON HEAD + CAP ---
+    const head = new THREE.Group();
+    head.position.set(0, 0.64, 0);
+    torso.add(head);
+    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), mats.warmSkin);
+    headSphere.castShadow = true;
+    head.add(headSphere);
+    // Expressive Cartoon Eyes (front side -Z)
+    const eyeGeo = new THREE.SphereGeometry(0.045, 8, 8);
+    const eyeL = new THREE.Mesh(eyeGeo, mats.darkInk);
+    eyeL.position.set(-0.1, 0.02, -0.25);
+    head.add(eyeL);
+    const eyeR = new THREE.Mesh(eyeGeo, mats.darkInk);
+    eyeR.position.set(0.1, 0.02, -0.25);
+    head.add(eyeR);
+    // Playful Sports Cap Dome
+    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), capMat);
+    capDome.position.set(0, 0.03, 0);
+    capDome.castShadow = true;
+    head.add(capDome);
+    // Backwards Cap Brim (super iconic Subway Surfers look from 3rd-person behind!)
+    const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.26), capMat);
+    capBrim.position.set(0, 0.06, 0.24);
+    capBrim.rotation.x = -0.15;
+    capBrim.castShadow = true;
+    head.add(capBrim);
+    const capButton = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), mats.whitePlastic);
+    capButton.position.set(0, 0.33, 0);
+    head.add(capButton);
+    // Extra cute ear tufts on Right Runner's cap so silhouettes are unmistakably distinct!
+    if (!isLeft) {
+        const earGeo = new THREE.ConeGeometry(0.08, 0.24, 8);
+        const earL = new THREE.Mesh(earGeo, capMat);
+        earL.position.set(-0.16, 0.35, 0);
+        earL.rotation.z = 0.24;
+        head.add(earL);
+        const earR = new THREE.Mesh(earGeo, capMat);
+        earR.position.set(0.16, 0.35, 0);
+        earR.rotation.z = -0.24;
+        head.add(earR);
+    }
+    // --- ARTICULATED CARTOON ARMS ---
+    const createArm = (dir) => {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(dir * 0.35, 0.32, 0);
+        const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.22, 6, 10), hoodieMat);
+        sleeve.position.set(dir * 0.04, -0.14, 0);
+        sleeve.castShadow = true;
+        shoulder.add(sleeve);
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 10), mats.whitePlastic);
+        cuff.position.set(dir * 0.04, -0.29, -0.04);
+        cuff.rotation.x = -0.5;
+        shoulder.add(cuff);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), mats.warmSkin);
+        hand.position.set(dir * 0.04, -0.37, -0.09);
+        hand.castShadow = true;
+        shoulder.add(hand);
+        return shoulder;
+    };
+    const armL = createArm(-1);
+    const armR = createArm(1);
+    torso.add(armL);
+    torso.add(armR);
+    // --- ARTICULATED LEGS & CHUNKY SNEAKERS ---
+    const createLeg = (dir) => {
+        const hip = new THREE.Group();
+        hip.position.set(dir * 0.16, 0.82, 0);
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.36, 10), shortsMat);
+        thigh.position.set(0, -0.18, 0);
+        thigh.castShadow = true;
+        hip.add(thigh);
+        const shin = new THREE.Group();
+        shin.position.set(0, -0.36, 0);
+        hip.add(shin);
+        const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, 0.32, 10), mats.whitePlastic);
+        sock.position.set(0, -0.16, 0);
+        sock.castShadow = true;
+        shin.add(sock);
+        // Chunky Cartoon Sneaker
+        const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.32), mats.whitePlastic);
+        shoeUpper.position.set(0, -0.35, -0.05);
+        shoeUpper.castShadow = true;
+        shin.add(shoeUpper);
+        const shoeStripe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.05, 0.16), hoodieMat);
+        shoeStripe.position.set(0, -0.34, -0.06);
+        shin.add(shoeStripe);
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.06, 0.34), soleMat);
+        sole.position.set(0, -0.43, -0.05);
+        shin.add(sole);
+        return { hip, shin };
+    };
+    const leftLegParts = createLeg(-1);
+    const rightLegParts = createLeg(1);
+    bodyPivot.add(leftLegParts.hip);
+    bodyPivot.add(rightLegParts.hip);
+    // --- SOAP-BUBBLE SHIELD SHELL ---
+    const shieldShell = new THREE.Mesh(new THREE.SphereGeometry(1.18, 18, 14), mats.shieldMat);
+    shieldShell.position.set(0, 0.98, 0);
+    shieldShell.visible = false;
+    shieldShell.renderOrder = 10;
+    bodyPivot.add(shieldShell);
+    // --- GROUNDED RADIAL CONTACT SHADOW ---
+    const shadowMat = new THREE.MeshBasicMaterial({
+        map: textures.contactShadow,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+    });
+    const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.65), shadowMat);
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(0, 0.025, 0);
+    contactShadow.renderOrder = 2;
+    root.add(contactShadow);
+    // Soft warm highlight light (low intensity in daylight)
+    const accentLight = new THREE.PointLight(laneCol.emissive, 0.7, 4.5, 2);
+    accentLight.position.set(0, 1.1, 0.6);
+    bodyPivot.add(accentLight);
+    // --- BRIGHT CANDY RIBBON TRAIL ---
+    const trailSegments = 14;
+    const ribbonGeo = new THREE.BufferGeometry();
+    const ribbonPositions = new Float32Array((trailSegments + 1) * 2 * 3);
+    const indices = [];
+    for (let i = 0; i < trailSegments; i++) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        indices.push(a, b, c, b, d, c);
+    }
+    ribbonGeo.setIndex(indices);
+    ribbonGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPositions, 3));
+    const ribbonMat = new THREE.MeshBasicMaterial({
+        color: isLeft ? 0xfef08a : 0x6ee7b7,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+    });
+    const ribbonTrail = new THREE.Mesh(ribbonGeo, ribbonMat);
+    ribbonTrail.frustumCulled = false;
+    return {
+        root,
+        bodyPivot,
+        torso,
+        head,
+        armL,
+        armR,
+        legL: leftLegParts.hip,
+        legR: rightLegParts.hip,
+        shinL: leftLegParts.shin,
+        shinR: rightLegParts.shin,
+        flameL,
+        flameR,
+        shieldShell,
+        contactShadow,
+        accentLight,
+        ribbonTrail,
+        ribbonPositions,
+    };
+}
+/**
+ * Helper to create a cute chunky orange-and-white traffic cone.
+ */
+function createTrafficCone(mats) {
+    const cone = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.42), mats.brightOrange);
+    base.position.y = 0.04;
+    base.castShadow = true;
+    cone.add(base);
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.64, 10), mats.brightOrange);
+    body.position.y = 0.38;
+    body.castShadow = true;
+    cone.add(body);
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.14, 10), mats.whitePlastic);
+    stripe.position.y = 0.42;
+    cone.add(stripe);
+    return cone;
+}
+/**
+ * Builds vivid, high-contrast toy-parkour 3D obstacles (grounded at y = 0).
+ */
+function createObstacleMesh(kind, mats) {
+    const group = new THREE.Group();
+    if (kind === 'low_barrier') {
+        // Bold Red & White Striped Street Hurdle with Sunny Yellow Stands + Traffic Cones!
+        const width = 2.65;
+        const height = 1.12;
+        const depth = 0.75;
+        const footGeo = new THREE.BoxGeometry(0.24, 0.14, 0.72);
+        const legGeo = new THREE.BoxGeometry(0.18, 1.04, 0.22);
+        [-1.12, 1.12].forEach((x) => {
+            const foot = new THREE.Mesh(footGeo, mats.sunnyYellow);
+            foot.position.set(x, 0.07, 0);
+            foot.castShadow = true;
+            foot.receiveShadow = true;
+            group.add(foot);
+            const leg = new THREE.Mesh(legGeo, mats.sunnyYellow);
+            leg.position.set(x, 0.58, 0);
+            leg.castShadow = true;
+            group.add(leg);
+        });
+        // Chunky red-white striped barricade boards
+        const boardTop = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.34, 0.16), mats.hazardMat);
+        boardTop.position.set(0, 0.92, 0);
+        boardTop.castShadow = true;
+        group.add(boardTop);
+        const boardLow = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.24, 0.14), mats.hazardMat);
+        boardLow.position.set(0, 0.46, 0);
+        boardLow.castShadow = true;
+        group.add(boardLow);
+        // Side orange traffic cones
+        const coneL = createTrafficCone(mats);
+        coneL.position.set(-1.2, 0, 0.28);
+        group.add(coneL);
+        const coneR = createTrafficCone(mats);
+        coneR.position.set(1.2, 0, 0.28);
+        group.add(coneR);
+        return { group, width, height, depth, clearanceY: 0 };
+    }
+    if (kind === 'laser_zone') {
+        // Bright Splash-Water Hazard Trough with Yellow/Red Pool Curbs + Traffic Cones!
+        const width = 2.6;
+        const height = 0.88;
+        const depth = 4.5;
+        // Bright yellow side curbs & red-white end walls
+        const sideCurbGeo = new THREE.BoxGeometry(0.26, 0.44, depth);
+        [-1.18, 1.18].forEach((x) => {
+            const curb = new THREE.Mesh(sideCurbGeo, mats.sunnyYellow);
+            curb.position.set(x, 0.22, 0);
+            curb.castShadow = true;
+            curb.receiveShadow = true;
+            group.add(curb);
+        });
+        const endWallGeo = new THREE.BoxGeometry(2.56, 0.46, 0.28);
+        [-depth / 2 + 0.14, depth / 2 - 0.14].forEach((z) => {
+            const endWall = new THREE.Mesh(endWallGeo, mats.hazardMat);
+            endWall.position.set(0, 0.23, z);
+            endWall.castShadow = true;
+            group.add(endWall);
+        });
+        // Glossy turquoise splash water inside trough
+        const water = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.34, depth - 0.4), mats.splashWater);
+        water.position.set(0, 0.2, 0);
+        group.add(water);
+        // Floating colorful beach-ball / buoy markers inside water
+        const buoyColors = [mats.cherryRed, mats.sunnyYellow, mats.brightOrange];
+        [-1.2, 0, 1.2].forEach((z, idx) => {
+            const buoy = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), buoyColors[idx]);
+            buoy.position.set(idx === 1 ? 0.35 : -0.35, 0.44, z);
+            buoy.castShadow = true;
+            group.add(buoy);
+        });
+        // 4 Corner Traffic Cones
+        [
+            [-1.18, -depth / 2 + 0.25],
+            [1.18, -depth / 2 + 0.25],
+            [-1.18, depth / 2 - 0.25],
+            [1.18, depth / 2 - 0.25],
+        ].forEach(([x, z]) => {
+            const c = createTrafficCone(mats);
+            c.position.set(x, 0.44, z);
+            group.add(c);
+        });
+        return { group, width, height, depth, clearanceY: 0 };
+    }
+    if (kind === 'freight_pod') {
+        // Chunky, Cheerful Sunny-Yellow & Cherry-Red Cartoon Toy Bus / Tram!
+        const width = 2.45;
+        const height = 1.54;
+        const depth = 3.55;
+        // Main bright yellow bus body
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.28, 1.12, 3.3), mats.sunnyYellow);
+        body.position.set(0, 0.78, 0);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        // Crisp white rounded roof cap
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.24, 3.12), mats.whitePlastic);
+        roof.position.set(0, 1.44, 0);
+        roof.castShadow = true;
+        group.add(roof);
+        // Bold Cherry-Red racing stripe around body
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.22, 3.34), mats.cherryRed);
+        stripe.position.set(0, 0.62, 0);
+        group.add(stripe);
+        // Bright Sky-Blue Cartoon Windshield & Side Windows
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.42, 0.08), mats.skyBlue);
+        windshield.position.set(0, 1.04, 1.66);
+        group.add(windshield);
+        const sideWin = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.36, 2.55), mats.skyBlue);
+        sideWin.position.set(0, 1.04, 0);
+        group.add(sideWin);
+        // Front & Back Red Bumpers + Big Round Headlights
+        const bumperGeo = new THREE.BoxGeometry(2.38, 0.22, 0.18);
+        const frontBumper = new THREE.Mesh(bumperGeo, mats.cherryRed);
+        frontBumper.position.set(0, 0.32, 1.72);
+        group.add(frontBumper);
+        const rearBumper = new THREE.Mesh(bumperGeo, mats.cherryRed);
+        rearBumper.position.set(0, 0.32, -1.72);
+        group.add(rearBumper);
+        const lightGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12);
+        lightGeo.rotateX(Math.PI / 2);
+        [-0.74, 0.74].forEach((x) => {
+            const hl = new THREE.Mesh(lightGeo, mats.whitePlastic);
+            hl.position.set(x, 0.56, 1.67);
+            group.add(hl);
+        });
+        // 4 Chunky Rubber Wheels with White Hubcaps
+        const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.22, 12);
+        wheelGeo.rotateZ(Math.PI / 2);
+        const hubGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.24, 10);
+        hubGeo.rotateZ(Math.PI / 2);
+        [
+            [-1.12, 1.02],
+            [1.12, 1.02],
+            [-1.12, -1.02],
+            [1.12, -1.02],
+        ].forEach(([x, z]) => {
+            const w = new THREE.Mesh(wheelGeo, mats.rubberBlack);
+            w.position.set(x, 0.28, z);
+            w.castShadow = true;
+            group.add(w);
+            const hub = new THREE.Mesh(hubGeo, mats.whitePlastic);
+            hub.position.set(x, 0.28, z);
+            group.add(hub);
+        });
+        return { group, width, height, depth, clearanceY: 0 };
+    }
+    if (kind === 'overhead_gate') {
+        // Colorful Parkour Limbo Arch! Bright Blue/Yellow Posts + Red-White Striped Crossbar + Pennants!
+        const width = 2.75;
+        const height = 3.3;
+        const depth = 0.85;
+        const clearanceY = 1.18;
+        const colGeo = new THREE.CylinderGeometry(0.16, 0.18, 3.2, 10);
+        [-1.28, 1.28].forEach((x) => {
+            const col = new THREE.Mesh(colGeo, mats.skyBlue);
+            col.position.set(x, 1.6, 0);
+            col.castShadow = true;
+            group.add(col);
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.22, 10), mats.sunnyYellow);
+            base.position.set(x, 0.11, 0);
+            group.add(base);
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), mats.cherryRed);
+            cap.position.set(x, 3.24, 0);
+            group.add(cap);
+        });
+        // Big Red & White Striped Overhead Barrier Board (blocks standing/jumping, clear below!)
+        const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.86, 1.48, 0.42), mats.hazardMat);
+        signBoard.position.set(0, 2.08, 0);
+        signBoard.castShadow = true;
+        group.add(signBoard);
+        // Sunny yellow top frame trim
+        const topTrim = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.24, 0.48), mats.sunnyYellow);
+        topTrim.position.set(0, 2.9, 0);
+        group.add(topTrim);
+        const lowTrim = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.16, 0.48), mats.sunnyYellow);
+        lowTrim.position.set(0, 1.32, 0);
+        group.add(lowTrim);
+        // Big Bright Green Downward Arrow signaling "Slide Under!"
+        const arrowShape = new THREE.Shape();
+        arrowShape.moveTo(-0.46, 0.24);
+        arrowShape.lineTo(0, -0.22);
+        arrowShape.lineTo(0.46, 0.24);
+        arrowShape.lineTo(0.26, 0.24);
+        arrowShape.lineTo(0, -0.02);
+        arrowShape.lineTo(-0.26, 0.24);
+        arrowShape.closePath();
+        const arrowGeo = new THREE.ShapeGeometry(arrowShape);
+        const arrowMesh = new THREE.Mesh(arrowGeo, mats.clearanceHintMat);
+        arrowMesh.position.set(0, 0.72, 0.26);
+        group.add(arrowMesh);
+        return { group, width, height, depth, clearanceY };
+    }
+    // 'boost_ramp' — Vibrant Lime-Green & Sunny Yellow Stunt Ramp
+    const width = 2.4;
+    const height = 0.74;
+    const depth = 3.2;
+    const rampShape = new THREE.Shape();
+    rampShape.moveTo(0, 0);
+    rampShape.lineTo(depth, 0);
+    rampShape.lineTo(depth, height);
+    rampShape.lineTo(depth - 0.2, height);
+    rampShape.lineTo(0, 0.06);
+    rampShape.closePath();
+    const rampGeo = new THREE.ExtrudeGeometry(rampShape, {
+        depth: 2.12,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.03,
+        bevelSegments: 2,
+    });
+    rampGeo.rotateY(Math.PI / 2);
+    rampGeo.translate(-1.06, 0, depth / 2);
+    const rampBase = new THREE.Mesh(rampGeo, mats.brightOrange);
+    rampBase.castShadow = true;
+    rampBase.receiveShadow = true;
+    group.add(rampBase);
+    const slopeLen = Math.hypot(depth - 0.15, height - 0.04);
+    const slopeAngle = Math.atan2(height - 0.04, depth - 0.15);
+    const boostPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.9, slopeLen), mats.boostSurfaceMat);
+    boostPlane.position.set(0, height * 0.5 + 0.05, 0.04);
+    boostPlane.rotation.x = -Math.PI / 2 + slopeAngle;
+    group.add(boostPlane);
+    const sideRailGeo = new THREE.BoxGeometry(0.14, 0.16, slopeLen);
+    [-1.1, 1.1].forEach((x) => {
+        const r = new THREE.Mesh(sideRailGeo, mats.sunnyYellow);
+        r.position.set(x, height * 0.5 + 0.08, 0.04);
+        r.rotation.x = slopeAngle;
+        group.add(r);
+    });
+    return { group, width, height, depth, clearanceY: 0 };
+}
+/**
+ * Builds playful high-contrast collectibles: Golden Star Coin, Bubble Shield, Cherry-Red Magnet!
+ */
+function createCollectibleMesh(kind, mats) {
+    const group = new THREE.Group();
+    if (kind === 'orb') {
+        // Chunky Glossy Golden Coin with raised Star Emblem!
+        const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 18), mats.goldCoinMat);
+        coin.rotation.x = Math.PI / 2;
+        coin.castShadow = true;
+        group.add(coin);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.055, 8, 18), mats.goldStarMat);
+        group.add(rim);
+        const starCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mats.whitePlastic);
+        starCore.scale.set(1, 1, 0.55);
+        group.add(starCore);
+        return group;
+    }
+    if (kind === 'shield') {
+        // Glossy Translucent Soap-Bubble with Golden Star inside
+        const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), mats.shieldMat);
+        group.add(bubble);
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), mats.goldStarMat);
+        group.add(star);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 8, 22), mats.sunnyYellow);
+        ring.rotation.x = Math.PI / 2.4;
+        group.add(ring);
+        return group;
+    }
+    // 'magnet' — Iconic Cherry-Red Cartoon Horseshoe Magnet with Silver Poles!
+    const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.36, 0.34, 0),
+        new THREE.Vector3(-0.36, -0.1, 0),
+        new THREE.Vector3(0, -0.38, 0),
+        new THREE.Vector3(0.36, -0.1, 0),
+        new THREE.Vector3(0.36, 0.34, 0),
+    ]);
+    const horseshoe = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.12, 10, false), mats.cherryRed);
+    group.add(horseshoe);
+    const tipGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.18, 10);
+    const tipL = new THREE.Mesh(tipGeo, mats.silverMetal);
+    tipL.position.set(-0.36, 0.38, 0);
+    group.add(tipL);
+    const tipR = new THREE.Mesh(tipGeo, mats.silverMetal);
+    tipR.position.set(0.36, 0.38, 0);
+    group.add(tipR);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.04, 8, 20), mats.sunnyYellow);
+    halo.rotation.y = Math.PI / 4;
+    group.add(halo);
+    return group;
+}
+
+},
+"game/sound": function(require,module,exports) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SoundEngine = void 0;
+class SoundEngine {
+    ctx = null;
+    noiseBuffer = null;
+    muted = false;
+    beatTimer = 0;
+    beatStep = 0;
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext ||
+                window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+                this.createNoiseBuffer();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            void this.ctx.resume();
+        }
+    }
+    isMuted() {
+        return this.muted;
+    }
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+    createNoiseBuffer() {
+        if (!this.ctx)
+            return;
+        const length = this.ctx.sampleRate * 0.5;
+        const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        this.noiseBuffer = buffer;
+    }
+    playJump(side) {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const baseFreq = side === 'left' ? 240 : 310;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.35, now + 0.14);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+        // Subtle air whoosh
+        if (this.noiseBuffer) {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(side === 'left' ? 900 : 1200, now);
+            filter.frequency.exponentialRampToValueAtTime(2400, now + 0.1);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.05, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            src.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            src.start(now);
+            src.stop(now + 0.12);
+        }
+    }
+    playSlide(side) {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const startFreq = side === 'left' ? 280 : 340;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(92, now + 0.16);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+        if (this.noiseBuffer) {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(1600, now);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.06, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            src.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            src.start(now);
+            src.stop(now + 0.23);
+        }
+    }
+    playLand() {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.07);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+    }
+    playOrb(combo) {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        // Pentatonic chime scale
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+        const freq = scale[Math.min(scale.length - 1, Math.max(0, combo - 1))];
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.09);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+    }
+    playNearMiss(combo) {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const base = Math.min(1100, 420 + combo * 65);
+        [base, base * 1.5].forEach((f, idx) => {
+            if (!this.ctx)
+                return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.03);
+            osc.frequency.exponentialRampToValueAtTime(f * 1.4, now + 0.18 + idx * 0.03);
+            gain.gain.setValueAtTime(0.075, now + idx * 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21 + idx * 0.03);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.03);
+            osc.stop(now + 0.22 + idx * 0.03);
+        });
+    }
+    playBoostRamp() {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.24);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.27);
+    }
+    playPowerup(kind) {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const notes = kind === 'overdrive'
+            ? [440, 554.37, 659.25, 880]
+            : kind === 'shield'
+                ? [392, 523.25, 659.25]
+                : [440, 587.33, 783.99];
+        notes.forEach((n, i) => {
+            if (!this.ctx)
+                return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.055;
+            osc.frequency.setValueAtTime(n, t);
+            gain.gain.setValueAtTime(0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.19);
+        });
+    }
+    playShieldBreak() {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.28);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+    }
+    playCrash() {
+        if (this.muted || !this.ctx)
+            return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.46);
+        if (this.noiseBuffer) {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(950, now);
+            filter.frequency.exponentialRampToValueAtTime(140, now + 0.32);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.18, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            src.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            src.start(now);
+            src.stop(now + 0.36);
+        }
+    }
+    tickRhythm(dt, speedNorm, active, overdrive) {
+        if (!active || this.muted || !this.ctx || this.ctx.state !== 'running')
+            return;
+        const bpm = 122 + speedNorm * 28 + (overdrive ? 12 : 0);
+        const stepDuration = 60 / bpm / 2; // eighth notes
+        this.beatTimer += dt;
+        if (this.beatTimer < stepDuration)
+            return;
+        this.beatTimer -= stepDuration;
+        const now = this.ctx.currentTime;
+        const step = this.beatStep % 8;
+        this.beatStep++;
+        // Cheerful bouncy major-key arcade bass groove
+        const bassNotes = overdrive
+            ? [130.81, 164.81, 196.0, 261.63]
+            : [130.81, 130.81, 164.81, 196.0];
+        const freq = bassNotes[Math.floor(step / 2)];
+        const isKick = step % 2 === 0;
+        if (isKick) {
+            const kick = this.ctx.createOscillator();
+            const kGain = this.ctx.createGain();
+            kick.type = 'sine';
+            kick.frequency.setValueAtTime(135, now);
+            kick.frequency.exponentialRampToValueAtTime(52, now + 0.08);
+            kGain.gain.setValueAtTime(0.055, now);
+            kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            kick.connect(kGain);
+            kGain.connect(this.ctx.destination);
+            kick.start(now);
+            kick.stop(now + 0.095);
+        }
+        const bass = this.ctx.createOscillator();
+        const bGain = this.ctx.createGain();
+        bass.type = 'triangle';
+        bass.frequency.setValueAtTime(freq, now);
+        bGain.gain.setValueAtTime(0.036, now);
+        bGain.gain.exponentialRampToValueAtTime(0.001, now + stepDuration * 0.72);
+        bass.connect(bGain);
+        bGain.connect(this.ctx.destination);
+        bass.start(now);
+        bass.stop(now + stepDuration * 0.78);
+    }
+}
+exports.SoundEngine = SoundEngine;
+
+},
+"game/textures": function(require,module,exports) {
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createProceduralTexturePack = createProceduralTexturePack;
+const THREE = __importStar(require("three"));
+function configureTexture(tex, anisotropy, isColor, repeatX = 1, repeatY = 1) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = anisotropy;
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+}
+function createTrackTextures(anisotropy) {
+    const size = 512;
+    // 1. Bright, high-contrast playful twin raceway track!
+    const albedoCanvas = document.createElement('canvas');
+    albedoCanvas.width = size;
+    albedoCanvas.height = size;
+    const ctx = albedoCanvas.getContext('2d');
+    // Clean warm cream-sandstone base deck
+    ctx.fillStyle = '#f8f4e8';
+    ctx.fillRect(0, 0, size, size);
+    // Subtle playful cobblestone / rubber-track speckles
+    for (let i = 0; i < 3200; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.4)' : 'rgba(180,165,140,0.18)';
+        ctx.fillRect(x, y, 3, 3);
+    }
+    // Left Running Track: Vibrant Sunny Sky-Blue Tartan/Parkour Surface
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(42, 0, 188, size);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(58, 0, 156, size);
+    // Right Running Track: Vibrant Berry-Pink / Coral Tartan/Parkour Surface
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(282, 0, 188, size);
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(298, 0, 156, size);
+    // Crisp White Racing Stripes & Dashed Sprint Guides
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(42, 0, 10, size);
+    ctx.fillRect(220, 0, 10, size);
+    ctx.fillRect(282, 0, 10, size);
+    ctx.fillRect(460, 0, 10, size);
+    for (let y = 18; y < size; y += 64) {
+        // Sunny yellow & white sprint dashes down lane centers
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(129, y, 14, 34);
+        ctx.fillRect(369, y, 14, 34);
+    }
+    // Outer Red & White Checkered Racing Curbs!
+    const checkH = 64;
+    for (let y = 0; y < size; y += checkH) {
+        const isRed = (y / checkH) % 2 === 0;
+        ctx.fillStyle = isRed ? '#ef4444' : '#ffffff';
+        ctx.fillRect(0, y, 38, checkH);
+        ctx.fillStyle = isRed ? '#facc15' : '#ffffff';
+        ctx.fillRect(size - 38, y, 38, checkH);
+    }
+    // Center Sunny Yellow & White Median Strip
+    for (let y = 0; y < size; y += 64) {
+        ctx.fillStyle = (y / 64) % 2 === 0 ? '#facc15' : '#ffffff';
+        ctx.fillRect(236, y, 40, 64);
+    }
+    // Subtle plank/tile seams across track
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+    for (let y = 0; y < size; y += 128) {
+        ctx.fillRect(0, y, size, 4);
+    }
+    // 2. Roughness Map (matte playful rubberized tartan track, glossier painted white lines)
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = size;
+    roughCanvas.height = size;
+    const rctx = roughCanvas.getContext('2d');
+    rctx.fillStyle = '#c8c8c8'; // matte track ~0.78
+    rctx.fillRect(0, 0, size, size);
+    rctx.fillStyle = '#707070'; // smoother glossy painted curbs & stripes
+    rctx.fillRect(0, 0, 42, size);
+    rctx.fillRect(size - 42, 0, 42, size);
+    rctx.fillRect(236, 0, 40, size);
+    // 3. Bump Map
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = size;
+    bumpCanvas.height = size;
+    const bctx = bumpCanvas.getContext('2d');
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 128) {
+        bctx.fillStyle = '#505050';
+        bctx.fillRect(0, y, size, 5);
+    }
+    return {
+        trackAlbedo: configureTexture(new THREE.CanvasTexture(albedoCanvas), anisotropy, true, 1, 2),
+        trackRoughness: configureTexture(new THREE.CanvasTexture(roughCanvas), anisotropy, false, 1, 2),
+        trackBump: configureTexture(new THREE.CanvasTexture(bumpCanvas), anisotropy, false, 1, 2),
+    };
+}
+function createHazardChevronTexture(anisotropy) {
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    // Bold Red & Crisp White Toy Street Barricade Stripes!
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#ef4444';
+    const stripeW = 36;
+    for (let x = -size; x < size * 2; x += stripeW * 2) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + stripeW, 0);
+        ctx.lineTo(x + stripeW - size, size);
+        ctx.lineTo(x - size, size);
+        ctx.closePath();
+        ctx.fill();
+    }
+    return configureTexture(new THREE.CanvasTexture(canvas), anisotropy, true, 2, 1);
+}
+function createBoostChevronTexture(anisotropy) {
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    // Vibrant Lime-Green & Sunny Yellow Stunt Ramp
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 24;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let y = 52; y <= 240; y += 84) {
+        ctx.beginPath();
+        ctx.moveTo(32, y + 34);
+        ctx.lineTo(128, y - 24);
+        ctx.lineTo(224, y + 34);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 9;
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 24;
+    }
+    return configureTexture(new THREE.CanvasTexture(canvas), anisotropy, true, 1, 1);
+}
+function createBuildingFacadeTexture(anisotropy, warmPalette) {
+    const w = 256;
+    const h = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    // Cheerful colorful painted storybook / toy-town house walls!
+    ctx.fillStyle = warmPalette ? '#fde047' : '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle horizontal clapboard / pastel trim bands
+    ctx.fillStyle = warmPalette ? '#facc15' : '#e0f2fe';
+    for (let y = 0; y < h; y += 64) {
+        ctx.fillRect(0, y, w, 10);
+    }
+    // Cheerful cartoon framed windows with sky-blue glass and white sills
+    const cols = 4;
+    const rows = 8;
+    const cw = w / cols;
+    const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const wx = c * cw + 12;
+            const wy = r * rh + 14;
+            const ww = cw - 24;
+            const wh = rh - 24;
+            // Window frame
+            ctx.fillStyle = warmPalette ? '#f97316' : '#0284c7';
+            ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+            // Sunny sky reflection glass
+            ctx.fillStyle = (r + c) % 3 === 0 ? '#fef9c3' : '#7dd3fc';
+            ctx.fillRect(wx, wy, ww, wh);
+            // Glossy diagonal sparkle + white window cross
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+            ctx.fillRect(wx, wy + wh / 2 - 2, ww, 4);
+            // Flower box sill
+            ctx.fillStyle = warmPalette ? '#ec4899' : '#22c55e';
+            ctx.fillRect(wx - 5, wy + wh + 2, ww + 10, 6);
+        }
+    }
+    return configureTexture(new THREE.CanvasTexture(canvas), anisotropy, true, 1, 1);
+}
+function createContactShadowTexture() {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(15, 23, 42, 0.58)');
+    grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.25)');
+    grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+}
+function createSparkGlowTexture() {
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    // Crisp bright confetti/star circle
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+}
+function createProceduralTexturePack(renderer) {
+    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const { trackAlbedo, trackRoughness, trackBump } = createTrackTextures(anisotropy);
+    const hazardChevron = createHazardChevronTexture(anisotropy);
+    const boostChevron = createBoostChevronTexture(anisotropy);
+    const buildingFacadeA = createBuildingFacadeTexture(anisotropy, true);
+    const buildingFacadeB = createBuildingFacadeTexture(anisotropy, false);
+    const contactShadow = createContactShadowTexture();
+    const sparkGlow = createSparkGlowTexture();
+    return {
+        trackAlbedo,
+        trackRoughness,
+        trackBump,
+        hazardChevron,
+        boostChevron,
+        buildingFacadeA,
+        buildingFacadeB,
+        contactShadow,
+        sparkGlow,
+        dispose: () => {
+            trackAlbedo.dispose();
+            trackRoughness.dispose();
+            trackBump.dispose();
+            hazardChevron.dispose();
+            boostChevron.dispose();
+            buildingFacadeA.dispose();
+            buildingFacadeB.dispose();
+            contactShadow.dispose();
+            sparkGlow.dispose();
+        },
+    };
+}
+
+},
+"game/types": function(require,module,exports) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LANE_COLORS = exports.LANE_X = void 0;
+exports.LANE_X = {
+    left: -1.75,
+    right: 1.75,
+};
+exports.LANE_COLORS = {
+    left: {
+        primary: 0x0284c7,
+        hex: '#0284c7',
+        emissive: 0x38bdf8,
+    },
+    right: {
+        primary: 0xff3b7f,
+        hex: '#ff3b7f',
+        emissive: 0xff7aa8,
+    },
+};
+
+},
+"main": function(require,module,exports) {
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const jsx_runtime_1 = require("react/jsx-runtime");
+const client_1 = require("react-dom/client");
+const App_tsx_1 = __importDefault(require("./App.tsx"));
+(0, client_1.createRoot)(document.getElementById('root')).render((0, jsx_runtime_1.jsx)(App_tsx_1.default, {}));
+
+}
+};
+const cache = Object.create(null);
+function resolve(from, request) {
+  if (!request.startsWith('.')) return request;
+  const parts = from.split('/'); parts.pop();
+  for (const p of request.split('/')) {if (p==='..') parts.pop(); else if(p!=='.'&&p!=='') parts.push(p);}
+  return parts.join('/').replace(/\.tsx?$/, '');
+}
+function load(id) {
+  if (Object.prototype.hasOwnProperty.call(external,id)) return external[id];
+  if (cache[id]) return cache[id].exports;
+  if (!Object.prototype.hasOwnProperty.call(modules,id)) throw Error('Missing module: '+id);
+  const module={exports:{}}; cache[id]=module;
+  modules[id](request=>load(resolve(id,request)),module,module.exports);
+  return module.exports;
+}
+load('main');
+</script>
+  </body>
+</html>
