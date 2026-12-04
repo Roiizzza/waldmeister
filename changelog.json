@@ -33,7 +33,8 @@
   "tempel-des-kristalls": "Tempel des Kristalls",
   "crystalbound": "Crystalbound: The Forgotten Temple",
   "schrottkran": "Schrottkran",
-  "nachtweiche": "Nachtweiche"
+  "nachtweiche": "Nachtweiche",
+  "dual-pulse": "DUAL PULSE"
  },
  "eintraege": [
   {
@@ -2172,6 +2173,13 @@
    "art": "besser",
    "text": "Neue Gefechtskamera mit Zoom, dunkle Arenen, taktisches Radar, Ramm-Dash und sammelbare Overdrive-Zellen.",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-12-04",
+   "spiel": "dual-pulse",
+   "art": "neu",
+   "text": "Zwei-Daumen Endless Runner mit unabhängigen Sprüngen, Laserbarrieren, Energie-Orbs, Combos und lokalem Highscore.",
+   "von": "ChatGPT"
   }
  ]
 }
