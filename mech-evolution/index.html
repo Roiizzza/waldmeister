@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#101a22" /><title>Mech Evolution</title
+  ><link rel="stylesheet" href="style.css" />
+  <body>
+    <canvas id="world"></canvas>
+    <div id="hud" hidden>
+      <header>
+        <b id="loot"></b><strong id="clock"></strong
+        ><button id="pause">Ⅱ</button>
+      </header>
+      <progress id="xp"></progress>
+      <p id="objective"></p>
+      <span id="health"></span>
+      <footer>
+        <div id="structure"></div>
+        <button id="special">Impuls</button><button id="dash">Dash</button>
+      </footer>
+      <div id="stick"></div>
+    </div>
+    <main id="panel"></main>
+    <script src="../meeresreiniger/three.min.js"></script>
+    <script src="systems.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

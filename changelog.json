@@ -13,6 +13,7 @@
   "sternenschmied": "Sternenschmied",
   "arkhero": "Arkhero",
   "nachtschicht": "Nachtschicht 03:17",
+  "mech-evolution": "Mech Evolution",
   "magnet-mech": "Magnet Mech",
   "turm-auf-raedern": "Turm auf Rädern",
   "zeitschleife": "Zeitschleife",
@@ -2154,6 +2155,14 @@
    "spiel": "nachtweiche",
    "art": "besser",
    "text": "Desktop-Stellwerk mit großem Gleisplan, schlankem HUD und einklappbarem Menü.",
+   "von": "Codex"
+  },
+  {
+   "datum": "2026-12-04",
+   "zeit": "02:35",
+   "spiel": "mech-evolution",
+   "art": "neu",
+   "text": "36 Einsätze, sechs Regionen und Waffenfusionen für deinen wandelbaren Kampfmech.",
    "von": "Codex"
   }
  ]
