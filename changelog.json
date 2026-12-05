@@ -40,7 +40,9 @@
   "chroma-rush": "Chroma Rush",
   "dual-pulse-3d": "DUAL PULSE 3D",
   "formica-empire": "Formica: Empire of the Soil",
-  "scrap-force": "SCRAP FORCE"
+  "scrap-force": "SCRAP FORCE",
+  "drift-ohne-ende": "Drift ohne Ende",
+  "dirt-rallye": "Dirt Rallye"
  },
  "eintraege": [
   {
@@ -2251,6 +2253,22 @@
    "art": "besser",
    "text": "Version 0.2: Live-Magnet-Scanner mit farbigen Ringen und Symbolen, benötigter Magnetstufe, Traglast- und Platzanzeige, Richtungshinweis, Recycling und klarerer Freischalt-Rückmeldung. 51 simulierte Logikprüfungen und 8 Zustandsprüfungen bestanden; echter Gerätetest ausstehend.",
    "von": "ChatGPT"
+  },
+  {
+   "datum": "2026-12-05",
+   "zeit": "15:19",
+   "spiel": "drift-ohne-ende",
+   "art": "neu",
+   "text": "Neues Driftspiel: endlose Bergstraße mit Lenkung und Handbremse, drei Maps, vier Fahrzeuge und einstellbarer Steuerung.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-05",
+   "zeit": "15:19",
+   "spiel": "dirt-rallye",
+   "art": "neu",
+   "text": "Neues Rallyespiel: drei Etappen mit Federung, Sprüngen, Beifahreransagen und Geisterauto.",
+   "von": "Claude"
   }
  ]
 }
