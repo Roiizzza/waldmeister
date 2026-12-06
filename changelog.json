@@ -2269,6 +2269,14 @@
    "art": "neu",
    "text": "Neues Rallyespiel: drei Etappen mit Federung, Sprüngen, Beifahreransagen und Geisterauto.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-06",
+   "zeit": "19:38",
+   "spiel": "seite",
+   "art": "fix",
+   "text": "Tempel des Kristalls löscht beim Update nicht mehr die Offline-Daten anderer Spiele.",
+   "von": "Claude"
   }
  ]
 }

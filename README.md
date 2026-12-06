@@ -17,3 +17,5 @@ Alle Regeln stehen in `CLAUDE.md` (auch für Claude-Sitzungen verbindlich).
 Kurz: Vor dem Arbeiten `git pull` und `git config user.name "Dein Name"`. Nach jeder Änderung
 `python3 tools/log.py <spiel> <neu|besser|fix> "Text"` ausführen, dann committen und pushen.
 Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und den automatisch erzeugten Verlauf aller Commits.
+
+**Wichtig für alle:** Jedes Spiel bleibt in seinem eigenen Ordner und darf andere Spiele und deren Speicherstände nicht verändern. Details stehen in `CLAUDE.md` unter „Spiele sind voneinander getrennt“.
