@@ -1,64 +1,7 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { puzzles, chapters, isCorrect } = require("../puzzles.js");
-
-test("campaign contains 100 sequential levels in ten chapters", () => {
-  assert.equal(puzzles.length, 100);
-  assert.equal(chapters.length, 10);
-  assert.deepEqual(puzzles.map(p => p.id), Array.from({ length: 100 }, (_, i) => i + 1));
-  for (let chapter = 1; chapter <= 10; chapter++) assert.equal(puzzles.filter(p => p.chapter === chapter).length, 10);
-});
-
-test("every tenth level is a difficulty-five boss", () => {
-  const bosses = puzzles.filter(p => p.boss);
-  assert.deepEqual(bosses.map(p => p.id), [10,20,30,40,50,60,70,80,90,100]);
-  bosses.forEach(p => assert.equal(p.difficulty, 5));
-  puzzles.filter(p => p.id % 10 !== 0).forEach(p => assert.equal(p.boss, false));
-});
-
-test("all levels include complete player-facing copy", () => {
-  for (const puzzle of puzzles) {
-    assert.ok(puzzle.title.length > 3, `title ${puzzle.id}`);
-    assert.ok(puzzle.instruction.length > 10, `instruction ${puzzle.id}`);
-    assert.ok(puzzle.hint.length > 8, `hint ${puzzle.id}`);
-    assert.ok(puzzle.explanation.length > 8, `explanation ${puzzle.id}`);
-  }
-});
-
-test("all canonical answers are accepted", () => {
-  for (const puzzle of puzzles) assert.equal(isCorrect(puzzle, puzzle.answer ?? puzzle.sequence), true, `level ${puzzle.id}`);
-});
-
-test("representative wrong answers are rejected for every level", () => {
-  for (const puzzle of puzzles) {
-    let wrong = "definitely-wrong";
-    if (puzzle.type === "choice") wrong = (Number(puzzle.answer) + 1) % puzzle.options.length;
-    if (puzzle.type === "order") wrong = [...puzzle.answer].reverse();
-    if (puzzle.type === "memory") wrong = [];
-    if (puzzle.type === "toggle") wrong = Array(9).fill(0);
-    assert.equal(isCorrect(puzzle, wrong), false, `level ${puzzle.id}`);
-  }
-});
-
-test("every generated light board is solvable", () => {
-  for (const puzzle of puzzles.filter(p => p.type === "toggle")) {
-    let solved = false;
-    for (let mask = 0; mask < 512 && !solved; mask++) {
-      const board = [...puzzle.start];
-      for (let index = 0; index < 9; index++) if ((mask >> index) & 1) {
-        const row = Math.floor(index / 3), col = index % 3;
-        for (const [r, c] of [[row,col],[row-1,col],[row+1,col],[row,col-1],[row,col+1]])
-          if (r >= 0 && r < 3 && c >= 0 && c < 3) board[r * 3 + c] ^= 1;
-      }
-      solved = isCorrect(puzzle, board);
-    }
-    assert.equal(solved, true, `level ${puzzle.id}`);
-  }
-});
-
-test("campaign uses all supported interaction formats", () => {
-  assert.deepEqual(new Set(puzzles.map(p => p.type)), new Set(["choice", "input", "memory", "toggle", "order", "multi"]));
-});
-
+const test=require("node:test"),assert=require("node:assert/strict");const {puzzles,chapters,make,isCorrect}=require("../puzzles.js");
+test("10 categories each have 10 increasing levels",()=>{assert.equal(chapters.length,10);assert.equal(puzzles.length,100);for(let c=1;c<=10;c++){let a=puzzles.filter(x=>x.chapter===c);assert.deepEqual(a.map(x=>x.difficulty),[1,2,3,4,5,6,7,8,9,10]);assert.equal(a.filter(x=>x.boss).length,1);assert.equal(a[9].boss,true)}});
+test("100 levels and 20 variants each validate",()=>{for(let id=1;id<=100;id++)for(let v=0;v<20;v++){let p=make(id,v);assert.ok(p.instruction&&p.hint&&p.explanation);assert.ok(isCorrect(p,p.answer??p.sequence));assert.equal(isCorrect(p,p.type==="toggle"?Array(p.size*p.size).fill(0):p.type==="memory"?[]:"invalid"),false);if(p.type==="choice")assert.ok(p.answer>=0&&p.answer<p.options.length)}});
+test("all shuffled switch boards are solvable",()=>{for(let id=41;id<=50;id++)for(let v=0;v<20;v++){let p=make(id,v),board=[...p.start],s=p.size;for(let i of p.solution){let y=Math.floor(i/s),x=i%s;for(let [dy,dx] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])if(y+dy>=0&&y+dy<s&&x+dx>=0&&x+dx<s)board[(y+dy)*s+x+dx]^=1}assert.ok(isCorrect(p,board))}});
+test("every labyrinth path reaches its goal",()=>{for(let id=71;id<=80;id++)for(let v=0;v<20;v++){let p=make(id,v),x=0,y=0;for(let d of p.answer){if(d==="R")x++;else if(d==="L")x--;else if(d==="U")y--;else y++;assert.notEqual(p.grid[y][x],"■")}assert.equal(p.grid[y][x],"Z")}});
 
 

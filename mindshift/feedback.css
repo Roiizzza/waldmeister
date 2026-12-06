@@ -36,3 +36,11 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 
 
+
+#levelGrid:has(.category-card){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.category-card{position:relative;display:grid;gap:12px;text-align:left;background:linear-gradient(145deg,#17263b,#0d1324);border:1px solid #35415a;border-radius:20px;padding:22px;color:var(--text);min-height:145px;overflow:hidden;cursor:pointer}
+.category-card span{font-size:30px;color:var(--cyan)}.category-card small{color:var(--muted)}.category-card i{position:absolute;height:4px;bottom:0;left:0;background:var(--cyan)}.category-card:hover{border-color:var(--cyan)}
+.maze-board{display:grid;gap:4px;width:min(100%,360px);margin:0 auto 20px}.maze-board span{display:grid;place-items:center;aspect-ratio:1;border-radius:6px;color:var(--cyan);font-weight:bold}.maze-board .wall{background:#080b15}.maze-board .path{background:#263653}.maze-board .player{background:var(--cyan);color:#071019}.maze-controls{display:flex;justify-content:center;gap:8px}.maze-controls button{min-width:52px;min-height:48px;color:var(--cyan);background:#17263b;border:1px solid #35415a;border-radius:10px;font-size:24px}
+.memory-grid{grid-template-columns:repeat(2,minmax(64px,95px))}.memory-pad{height:64px}.toggle-grid{gap:7px}.prompt-row{flex-wrap:wrap}
+
+
