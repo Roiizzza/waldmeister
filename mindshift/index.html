@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070913">
+  <meta name="description" content="MindShift – zehn Logik-Minispiele in einer neon-dunklen Welt.">
+  <title>MindShift v0.1</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="feedback.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <main class="app-shell">
+    <header class="topbar">
+      <button class="brand" id="homeButton" aria-label="Zur Levelauswahl">
+        <span class="brand-mark">M</span><span>Mind<span class="accent">Shift</span></span>
+      </button>
+      <div class="stats" aria-label="Spielfortschritt">
+        <span><b id="solvedCount">0</b>/100 gelöst</span>
+        <span class="streak">⚡ <b id="scoreCount">0</b></span>
+      </div>
+    </header>
+
+    <section id="homeView" class="view active">
+      <div class="hero">
+        <p class="eyebrow">NEURAL TRAINING // V0.1</p>
+        <h1>Verschiebe deine<br><span class="gradient-text">Denkgrenzen.</span></h1>
+        <p class="hero-copy">Hundert Logiktests in zehn Kapiteln. Jeder zehnte Test ist eine besondere Boss-Mission.</p>
+        <button class="primary-button" id="continueButton">Mission starten <span>→</span></button>
+      </div>
+      <div class="progress-card">
+        <div class="progress-head"><span>FORTSCHRITT</span><b id="progressPercent">0%</b></div>
+        <div class="progress-track"><i id="progressFill"></i></div>
+      </div>
+      <div class="level-grid" id="levelGrid" aria-label="Levelauswahl"></div>
+      <button class="text-button danger" id="resetProgressButton">Gesamten Fortschritt löschen</button>
+    </section>
+
+    <section id="gameView" class="view">
+      <div class="game-heading">
+        <button class="icon-button" id="backButton" aria-label="Zurück">←</button>
+        <div class="level-meta"><span id="levelTag"></span><h2 id="levelTitle"></h2></div>
+        <button class="icon-button" id="restartButton" aria-label="Rätsel neu starten">↻</button>
+      </div>
+      <div class="game-card">
+        <div class="difficulty" id="difficultyDots"></div>
+        <p class="instruction" id="instruction"></p>
+        <div class="puzzle-area" id="puzzleArea"></div>
+        <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+      </div>
+      <div class="game-actions">
+        <button class="secondary-button" id="hintButton">✦ Hinweis <span id="hintCost">−25</span></button>
+        <button class="primary-button" id="checkButton">Prüfen</button>
+      </div>
+    </section>
+
+    <section id="completeView" class="view complete-view">
+      <div class="completion-orb">✓</div>
+      <p class="eyebrow">SYSTEM ONLINE</p>
+      <h1>MindShift<br><span class="gradient-text">abgeschlossen.</span></h1>
+      <p>Alle hundert Denkmodule und zehn Boss-Missionen wurden erfolgreich entschlüsselt.</p>
+      <div class="final-score"><span>ENDPUNKTZAHL</span><b id="finalScore"></b></div>
+      <button class="primary-button" id="finishHomeButton">Zur Levelauswahl</button>
+    </section>
+  </main>
+  <dialog id="confirmDialog">
+    <h3>Fortschritt löschen?</h3><p>Alle gelösten Level und Punkte werden lokal zurückgesetzt.</p>
+    <div><button class="secondary-button" id="cancelReset">Abbrechen</button><button class="primary-button danger-bg" id="confirmReset">Löschen</button></div>
+  </dialog>
+  <script src="puzzles.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
+
+

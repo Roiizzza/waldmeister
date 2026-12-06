@@ -42,7 +42,8 @@
   "formica-empire": "Formica: Empire of the Soil",
   "scrap-force": "SCRAP FORCE",
   "drift-ohne-ende": "Drift ohne Ende",
-  "dirt-rallye": "Dirt Rallye"
+  "dirt-rallye": "Dirt Rallye",
+  "mindshift": "MindShift"
  },
  "eintraege": [
   {
@@ -2277,6 +2278,14 @@
    "art": "fix",
    "text": "Tempel des Kristalls löscht beim Update nicht mehr die Offline-Daten anderer Spiele.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-06",
+   "zeit": "23:14",
+   "spiel": "mindshift",
+   "art": "neu",
+   "text": "MindShift ergänzt die Spielwiese um 100 Logikrätsel in zehn Kapiteln mit zehn Boss-Missionen.",
+   "von": "Codex"
   }
  ]
 }
