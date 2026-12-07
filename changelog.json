@@ -2294,6 +2294,14 @@
    "art": "besser",
    "text": "Zehn frei waeh­lbare Kategorien mit eigenem Fortschritt, ansteigender Schwierigkeit, wechselnden Aufgaben und Labyrinthen.",
    "von": "Codex"
+  },
+  {
+   "datum": "2026-12-07",
+   "zeit": "01:08",
+   "spiel": "mindshift",
+   "art": "besser",
+   "text": "Handy-Steuerung: Labyrinth per Wischen, Feld antippen oder Steuerkreuz (gedrückt halten läuft weiter), Ziel wird automatisch erkannt; Rückgängig-Knopf bei Reihenfolge- und Merk-Rätseln; kein Doppeltipp-Zoom mehr; Prüfen-Knopf bleibt unten sichtbar.",
+   "von": "TakiBak"
   }
  ]
 }

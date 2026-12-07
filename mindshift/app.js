@@ -51,6 +51,8 @@
     $("hintCost").textContent = state.hints.includes(id) ? "aktiv" : "−25";
     $("checkButton").disabled = false; $("checkButton").textContent = "Prüfen";
     renderPuzzle(); showView($("gameView")); applyActiveLock();
+    // Auf dem Handy das Labyrinth samt Steuerkreuz direkt ins Bild holen
+    if (currentPuzzle.type === "maze" && matchMedia("(max-width: 520px)").matches) setTimeout(() => $("puzzleArea").scrollIntoView({ block: "start", behavior: "smooth" }), 420);
   }
 
   function renderPuzzle() {
@@ -61,12 +63,25 @@
         <div class="option-grid">${p.options.map((x, i) => `<button class="option" data-value="${i}">${x}</button>`).join("")}</div>`;
       area.querySelectorAll(".option").forEach(btn => btn.addEventListener("click", () => { area.querySelectorAll(".option").forEach(b => b.classList.remove("selected")); btn.classList.add("selected"); currentAnswer = Number(btn.dataset.value); }));
     } else if (p.type === "input" || p.type === "multi") {
-      area.innerHTML = `${p.prompt ? `<div class="mapping-list">${p.prompt.map(x => `<span>${x}</span>`).join("")}</div>` : ""}${p.clues ? `<div class="clue-list compact">${p.clues.map(x => `<p>${x}</p>`).join("")}</div>` : ""}<input class="code-input" id="answerInput" aria-label="Antwort" inputmode="${p.inputMode || "text"}" maxlength="${p.maxLength || 8}" placeholder="${p.placeholder || "Antwort"}" autocomplete="off">`;
-      $("answerInput").addEventListener("input", e => currentAnswer = e.target.value);
+      area.innerHTML = `${p.prompt ? `<div class="mapping-list">${p.prompt.map(x => `<span>${x}</span>`).join("")}</div>` : ""}${p.clues ? `<div class="clue-list compact">${p.clues.map(x => `<p>${x}</p>`).join("")}</div>` : ""}<input class="code-input" id="answerInput" aria-label="Antwort" inputmode="${p.inputMode || "text"}" maxlength="${p.maxLength || 8}" placeholder="${p.placeholder || "Antwort"}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">`;
+      const input = $("answerInput");
+      input.addEventListener("input", e => currentAnswer = e.target.value);
+      input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); input.blur(); checkAnswer(); } });
+      input.addEventListener("focus", () => setTimeout(() => input.scrollIntoView({ block: "center", behavior: "smooth" }), 300));
     } else if (p.type === "order") {
-      area.innerHTML = `<div class="order-output" id="orderOutput">Tippe den ersten Knoten</div><div class="node-field">${p.values.map(x => `<button class="node" data-value="${x}">${x}</button>`).join("")}</div>`;
+      area.innerHTML = `<div class="order-output" id="orderOutput">Tippe den ersten Knoten</div><div class="node-field">${p.values.map(x => `<button class="node" data-value="${x}">${x}</button>`).join("")}</div><button class="undo-button" id="undoButton" disabled>↶ Rückgängig</button>`;
       currentAnswer = [];
-      area.querySelectorAll(".node").forEach(btn => btn.addEventListener("click", () => { if (btn.classList.contains("selected")) return; btn.classList.add("selected"); currentAnswer.push(Number(btn.dataset.value)); $("orderOutput").textContent = currentAnswer.join(" → "); }));
+      const nodes = [...area.querySelectorAll(".node")];
+      const sync = () => { $("orderOutput").textContent = currentAnswer.length ? currentAnswer.join(" → ") : "Tippe den ersten Knoten"; $("undoButton").disabled = !currentAnswer.length; };
+      nodes.forEach(btn => btn.addEventListener("click", () => {
+        if (completed) return;
+        if (btn.classList.contains("selected")) { // erneutes Tippen auf den letzten Knoten nimmt ihn zurück
+          if (Number(btn.dataset.value) === currentAnswer[currentAnswer.length - 1]) { currentAnswer.pop(); btn.classList.remove("selected"); sync(); buzz(8); }
+          return;
+        }
+        btn.classList.add("selected"); currentAnswer.push(Number(btn.dataset.value)); sync(); buzz(8);
+      }));
+      $("undoButton").addEventListener("click", () => { if (completed || !currentAnswer.length) return; const v = currentAnswer.pop(); const b = nodes.find(n => Number(n.dataset.value) === v && n.classList.contains("selected")); if (b) b.classList.remove("selected"); sync(); });
     } else if (p.type === "toggle") {
       area.innerHTML = `<div class="toggle-grid" style="grid-template-columns:repeat(${p.size},1fr)">${currentAnswer.map((v, i) => `<button class="light ${v ? "on" : ""}" data-index="${i}" aria-label="Zelle ${i + 1}"></button>`).join("")}</div>`;
       area.querySelectorAll(".light").forEach(btn => btn.addEventListener("click", () => toggleLight(Number(btn.dataset.index))));
@@ -75,24 +90,77 @@
   }
 
   function renderMaze(){
-    const p=currentPuzzle,area=$("puzzleArea"); 
-    area.innerHTML=`<div class="maze-board" style="grid-template-columns:repeat(${p.grid.length},1fr)">${p.grid.flatMap((row,y)=>row.map((v,x)=>`<span class="${v==="■"?"wall":"path"} ${mazePos[0]===y&&mazePos[1]===x?"player":""}">${mazePos[0]===y&&mazePos[1]===x?"●":v==="Z"?"Z":v==="S"?"S":""}</span>`)).join("")}</div><div class="maze-controls"><button data-dir="U">↑</button><button data-dir="L">←</button><button data-dir="D">↓</button><button data-dir="R">→</button></div>`;
-    area.querySelectorAll("[data-dir]").forEach(b=>b.onclick=()=>{if(completed)return;const d=b.dataset.dir,delta={U:[-1,0],D:[1,0],L:[0,-1],R:[0,1]}[d],y=mazePos[0]+delta[0],x=mazePos[1]+delta[1];if(p.grid[y]?.[x]&&p.grid[y][x]!=="■"){mazePos=[y,x];currentAnswer=p.grid[y][x]==="Z"?p.answer:"";renderMaze();}});
+    const p=currentPuzzle,area=$("puzzleArea"),n=p.grid.length;
+    area.innerHTML=`<div class="maze-board" id="mazeBoard" style="grid-template-columns:repeat(${n},1fr)" aria-label="Labyrinth – wischen oder Pfeiltasten">${p.grid.flatMap((row,y)=>row.map((v,x)=>`<span class="${v==="■"?"wall":"path"}" data-y="${y}" data-x="${x}">${v==="Z"?"Z":v==="S"?"S":""}</span>`)).join("")}</div><p class="maze-tip">Wischen, Feld antippen oder Steuerkreuz</p><div class="maze-controls" role="group" aria-label="Steuerkreuz"><button data-dir="U" aria-label="Hoch">↑</button><button data-dir="L" aria-label="Links">←</button><button data-dir="D" aria-label="Runter">↓</button><button data-dir="R" aria-label="Rechts">→</button></div>`;
+    const board=$("mazeBoard"),cells=[...board.children];
+    paintMaze(cells,n);
+    // Steuerkreuz: gedrückt halten wiederholt den Schritt
+    area.querySelectorAll("[data-dir]").forEach(b=>{
+      let rep=null,delay=null;
+      const stop=()=>{clearTimeout(delay);clearInterval(rep);b.classList.remove("held")};
+      b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);b.classList.add("held");mazeStep(b.dataset.dir);delay=setTimeout(()=>rep=setInterval(()=>mazeStep(b.dataset.dir),110),320)});
+      ["pointerup","pointercancel","lostpointercapture"].forEach(t=>b.addEventListener(t,stop));
+      b.addEventListener("click",e=>{if(e.detail===0)mazeStep(b.dataset.dir)}); // Tastatur/Screenreader
+    });
+    // Wischen auf dem Spielfeld: jede Zelle Wischweg = ein Schritt
+    let sx=0,sy=0,tracking=false,moved=false;
+    board.addEventListener("pointerdown",e=>{tracking=true;moved=false;sx=e.clientX;sy=e.clientY;board.setPointerCapture?.(e.pointerId)});
+    board.addEventListener("pointermove",e=>{
+      if(!tracking)return;
+      // ab 60 % einer Zellbreite zählt ein Schritt; der Ankerpunkt rückt um eine ganze Zelle vor (kein Überzählen bei langen Wischern)
+      const cell=board.clientWidth/n,dx=e.clientX-sx,dy=e.clientY-sy;
+      if(Math.abs(dx)<cell*.6&&Math.abs(dy)<cell*.6)return;
+      moved=true;
+      if(Math.abs(dx)>=Math.abs(dy)){mazeStep(dx>0?"R":"L");sx+=Math.sign(dx)*cell;sy=e.clientY}
+      else{mazeStep(dy>0?"D":"U");sy+=Math.sign(dy)*cell;sx=e.clientX}
+    });
+    const end=e=>{
+      if(!tracking)return;tracking=false;
+      if(moved)return;
+      // Antippen eines Feldes in gerader Linie: so weit wie möglich dorthin laufen
+      const t=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-y]");
+      if(!t)return;
+      const ty=+t.dataset.y,tx=+t.dataset.x,[py,px]=mazePos;
+      if(ty===py&&tx!==px){for(let i=0;i<Math.abs(tx-px);i++)if(!mazeStep(tx>px?"R":"L"))break}
+      else if(tx===px&&ty!==py){for(let i=0;i<Math.abs(ty-py);i++)if(!mazeStep(ty>py?"D":"U"))break}
+    };
+    board.addEventListener("pointerup",end);
+    board.addEventListener("pointercancel",()=>tracking=false);
   }
+  function paintMaze(cells,n){
+    const p=currentPuzzle;
+    cells.forEach(c=>{const y=+c.dataset.y,x=+c.dataset.x,me=mazePos[0]===y&&mazePos[1]===x,v=p.grid[y][x];c.classList.toggle("player",me);c.textContent=me?"●":v==="Z"?"Z":v==="S"?"S":""});
+  }
+  function mazeStep(d){
+    const p=currentPuzzle;
+    if(completed||!p||p.type!=="maze")return false;
+    const delta={U:[-1,0],D:[1,0],L:[0,-1],R:[0,1]}[d],y=mazePos[0]+delta[0],x=mazePos[1]+delta[1];
+    const board=$("mazeBoard");
+    if(!(p.grid[y]?.[x]&&p.grid[y][x]!=="■")){board?.classList.remove("bump");void board?.offsetWidth;board?.classList.add("bump");buzz(15);return false}
+    mazePos=[y,x];currentAnswer=p.grid[y][x]==="Z"?p.answer:"";
+    paintMaze([...board.children],p.grid.length);
+    if(p.grid[y][x]==="Z"){buzz([10,40,10]);checkAnswer()}
+    return true;
+  }
+  function buzz(pattern){try{navigator.vibrate?.(pattern)}catch{}}
   function toggleLight(index) {
     const size = currentPuzzle.size, row = Math.floor(index / size), col = index % size;
-    [[row,col],[row-1,col],[row+1,col],[row,col-1],[row,col+1]].forEach(([r,c]) => { if (r >= 0 && r < size && c >= 0 && c < size) { const i = r * size + c; currentAnswer[i] = currentAnswer[i] ? 0 : 1; } });
-    renderPuzzle();
+    if (completed) return;
+    const lights = $("puzzleArea").querySelectorAll(".light");
+    [[row,col],[row-1,col],[row+1,col],[row,col-1],[row,col+1]].forEach(([r,c]) => { if (r >= 0 && r < size && c >= 0 && c < size) { const i = r * size + c; currentAnswer[i] = currentAnswer[i] ? 0 : 1; lights[i]?.classList.toggle("on", !!currentAnswer[i]); } });
+    buzz(8);
   }
 
   function renderMemory() {
     const token=generation; const area = $("puzzleArea"); memoryLocked = true; currentAnswer = [];
-    area.innerHTML = `<div class="memory-status" id="memoryStatus">Signal wird gesendet …</div><div class="memory-grid">${currentPuzzle.labels.map((x, i) => `<button class="memory-pad" data-value="${i}" disabled>${x}</button>`).join("")}</div>`;
+    area.innerHTML = `<div class="memory-status" id="memoryStatus">Signal wird gesendet …</div><div class="memory-grid">${currentPuzzle.labels.map((x, i) => `<button class="memory-pad" data-value="${i}" disabled>${x}</button>`).join("")}</div><button class="undo-button" id="memoryUndo" hidden disabled>↶ Rückgängig</button>`;
     const pads = [...area.querySelectorAll(".memory-pad")];
     let delay = 400;
     currentPuzzle.sequence.forEach(value => { setTimeout(() => pads[value].classList.add("flash"), delay); setTimeout(() => pads[value].classList.remove("flash"), delay + 420); delay += 650; });
-    setTimeout(() => { if(token!==generation||!$("memoryStatus"))return; memoryLocked = false; $("memoryStatus").textContent = "Jetzt wiederholen"; pads.forEach(pad => { pad.disabled = false; pad.addEventListener("click", () => { if (memoryLocked) return; currentAnswer.push(Number(pad.dataset.value)); pad.classList.add("tap"); setTimeout(() => pad.classList.remove("tap"), 180); $("memoryStatus").textContent = `${currentAnswer.length} / ${currentPuzzle.sequence.length}`; }); }); }, delay);
+    setTimeout(() => { if(token!==generation||!$("memoryStatus"))return; memoryLocked = false; $("memoryStatus").textContent = "Jetzt wiederholen"; pads.forEach(pad => { pad.disabled = false; pad.addEventListener("click", () => { if (memoryLocked || completed) return; currentAnswer.push(Number(pad.dataset.value)); pad.classList.add("tap"); setTimeout(() => pad.classList.remove("tap"), 180); buzz(10); syncMemory(); }); }); const undo=$("memoryUndo"); undo.hidden=false; undo.addEventListener("click",()=>{ if(memoryLocked||completed||!currentAnswer.length)return; currentAnswer.pop(); syncMemory(); }); syncMemory(); }, delay);
   }
+
+  function syncMemory(){ if(!$("memoryStatus"))return; $("memoryStatus").textContent = currentAnswer.length ? `${currentAnswer.length} / ${currentPuzzle.sequence.length}` : "Jetzt wiederholen"; $("memoryUndo").disabled = !currentAnswer.length; }
 
   function checkAnswer() {
     if (completed) { if (state.solved.length===100)showComplete(); else if(currentPuzzle.boss)renderHome(); else openLevel(currentPuzzle.id+1); return; }
@@ -100,7 +168,7 @@
     const feedback = $("feedback");
     if (currentAnswer === null || currentAnswer === "" || (Array.isArray(currentAnswer) && currentAnswer.length === 0)) { feedback.className = "feedback error"; feedback.textContent = "Wähle oder gib zuerst eine Antwort ein."; return; }
     if (!isCorrect(currentPuzzle, currentAnswer)) {
-      flashScreen("error");
+      flashScreen("error"); buzz([30,60,30]);
       const id = currentPuzzle.id;
       state.mistakes[id] = (state.mistakes[id] || 0) + 1;
       feedback.className = "feedback error";
@@ -116,7 +184,7 @@
       }
       return;
     }
-    completed=true; flashScreen("success");
+    completed=true; flashScreen("success"); buzz(25);
     state.mistakes[currentPuzzle.id] = 0; delete state.locks[currentPuzzle.id];
     if (!state.solved.includes(currentPuzzle.id)) { state.solved.push(currentPuzzle.id); state.score += 100 + currentPuzzle.difficulty * 20; state.solved.sort((a,b) => a-b); saveState(); }
     feedback.className = "feedback success"; feedback.textContent = currentPuzzle.explanation;
@@ -167,6 +235,11 @@
   $("resetProgressButton").addEventListener("click", () => $("confirmDialog").showModal());
   $("cancelReset").addEventListener("click", () => $("confirmDialog").close());
   $("confirmReset").addEventListener("click", () => { localStorage.removeItem(STORAGE_KEY); state = { solved: [], score: 100, hints: [], current: 1, mistakes: {}, locks: {} }; $("confirmDialog").close(); renderHome(); });
+  document.addEventListener("keydown", e => {
+    if (!$("gameView").classList.contains("active") || currentPuzzle?.type !== "maze") return;
+    const d = { ArrowUp: "U", ArrowDown: "D", ArrowLeft: "L", ArrowRight: "R", w: "U", s: "D", a: "L", d: "R" }[e.key];
+    if (d) { e.preventDefault(); mazeStep(d); }
+  });
   renderHome();
 })();
 

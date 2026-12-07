@@ -60,7 +60,7 @@ p=choice("Wer steht auf Platz "+(n%count+1)+"?",shuffle(clues,r),names,ans,"Verk
 const size=3+2*Math.ceil(n/2),grid=Array.from({length:size},()=>Array(size).fill("■")),dirs=[[0,2,"RR"],[2,0,"DD"],[0,-2,"LL"],[-2,0,"UU"]];let path="";
 function carve(y,x,route){grid[y][x]="·";if(y===size-1&&x===size-1)path=route;for(const [dy,dx,d] of shuffle(dirs,r)){const ny=y+dy,nx=x+dx;if(ny>=0&&nx>=0&&ny<size&&nx<size&&grid[ny][nx]==="■"){grid[y+dy/2][x+dx/2]="·";carve(ny,nx,route+d)}}}
 carve(0,0,"");grid[0][0]="S";grid[size-1][size-1]="Z";
-p={type:"maze",grid,answer:path,instruction:"Finde den Weg von S nach Z. Tippe die Pfeiltasten; schwarze Felder sind Wände.",hint:"Folge den freien Feldern. Ein falscher Schritt zählt nicht.",explanation:"Der Zielpunkt ist erreicht."};
+p={type:"maze",grid,answer:path,instruction:"Finde den Weg von S nach Z. Wische über das Feld oder nutze die Pfeile; schwarze Felder sind Wände.",hint:"Folge den freien Feldern. Ein falscher Schritt zählt nicht.",explanation:"Der Zielpunkt ist erreicht."};
 }else if(c===8){
 let red=a+n,blue=b+n,total=red+blue,num,den,question;
 if(n<=3){num=red;den=total;question="Ein Zug: Rot."}else if(n<=6){num=red*(red-1);den=total*(total-1);question="Zwei Züge ohne Zurücklegen: beide Rot."}else{num=red*red*red;den=total**3;question="Drei Züge mit Zurücklegen: alle Rot."}

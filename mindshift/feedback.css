@@ -44,3 +44,49 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .memory-grid{grid-template-columns:repeat(2,minmax(64px,95px))}.memory-pad{height:64px}.toggle-grid{gap:7px}.prompt-row{flex-wrap:wrap}
 
 
+
+/* ---- Handy-Steuerung ---- */
+button, .light, .node, .memory-pad, .option, .maze-board { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.maze-board { touch-action: none; overscroll-behavior: contain; cursor: pointer; }
+.maze-board.bump { animation: maze-bump .18s; }
+@keyframes maze-bump { 50% { transform: scale(.985); box-shadow: 0 0 0 2px rgba(255,85,119,.5); } }
+.maze-board .player { box-shadow: 0 0 14px rgba(95,251,241,.6); transition: background .08s; }
+.maze-tip { text-align: center; color: var(--muted); font-size: 12px; margin: -8px 0 12px; }
+.maze-controls { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 58px); grid-template-areas: ". u ." "l d r"; gap: 8px; justify-content: center; }
+.maze-controls [data-dir="U"] { grid-area: u; } .maze-controls [data-dir="L"] { grid-area: l; }
+.maze-controls [data-dir="D"] { grid-area: d; } .maze-controls [data-dir="R"] { grid-area: r; }
+.maze-controls button { min-width: 0; min-height: 0; width: 100%; height: 100%; border-radius: 14px; }
+.maze-controls button.held, .maze-controls button:active { background: var(--cyan); color: #071019; }
+.undo-button { justify-self: center; margin-top: 16px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); cursor: pointer; }
+.undo-button:not(:disabled):active { color: var(--text); border-color: var(--cyan); }
+.node, .memory-pad, .light, .option { transition: transform .08s, background .12s; }
+.node:active, .memory-pad:active, .light:active, .option:active { transform: scale(.94); }
+
+/* Hover-Effekte nur bei Maus, damit Kacheln auf dem Handy nicht „hängen bleiben“ */
+@media (hover: none) {
+  .primary-button:hover, .level-tile:hover:not(:disabled) { transform: none; }
+}
+
+@media (max-width: 520px) {
+  .instruction { font-size: 16px; margin: 16px 0 20px; }
+  .game-card { padding: 18px 14px; min-height: 0; }
+  .puzzle-area { min-height: 0; }
+  .option-grid { gap: 8px; }
+  .option { min-height: 56px; }
+  .node { width: 58px; height: 58px; font-size: 17px; }
+  .memory-grid { grid-template-columns: repeat(2, minmax(72px, 1fr)); width: min(100%, 280px); margin: 0 auto; }
+  .memory-pad { height: 76px; font-size: 20px; }
+  .toggle-grid { width: min(100%, 320px); }
+  .maze-board { gap: 3px; width: min(100%, 420px); }
+  .maze-board span { border-radius: 4px; font-size: 12px; }
+  /* Aktionsleiste bleibt am unteren Rand erreichbar */
+  .game-actions { position: sticky; bottom: 0; z-index: 5; grid-template-columns: 1fr 1.6fr; gap: 8px; margin: 12px -14px 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 70%, transparent); }
+  .game-actions .secondary-button { padding: 0 10px; font-size: 14px; }
+  .app-shell { padding-bottom: 0; }
+}
+
+/* Labyrinth passt mit Steuerkreuz auf den Bildschirm */
+.puzzle-area > * { min-width: 0; }
+.maze-board { width: min(100%, 420px, 46vh, 46svh); max-width: 100%; }
+@media (max-width: 520px) { .maze-board { width: min(100%, 46vh, 46svh); } .maze-controls { grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(2, 52px); } }
+@media (max-width: 520px) { .game-actions .secondary-button { white-space: nowrap; font-size: 13px; } .puzzle-area { scroll-margin-top: 12px; } }
