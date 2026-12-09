@@ -2361,6 +2361,70 @@
    "art": "neu",
    "text": "Neues Spiel: Parkservice am Flughafen. Kundenautos (auch mit Anhänger) auf das richtige Feld parken, per Rohrpost zurück zum Terminal fahren; 8 Schichten mit Touch-Steuerung.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "fix",
+   "text": "Das Fahrzeug rollt nicht mehr von allein an – ohne Gas bremst der Motor bis zum Stillstand.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "besser",
+   "text": "Gas wirkt jetzt dosiert: je länger gedrückt, desto schneller; Lenkung reagiert schneller und schlägt bei hohem Tempo weniger stark ein.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "besser",
+   "text": "Zu Fuß läuft man deutlich schneller (fast doppelt so flott).",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "besser",
+   "text": "Neues Bedienfeld-Layout: Tempo steht im Gang-Knopf, Meldungen und Parksensor überlappen nichts mehr, die Minikarte zeigt den Ausschnitt um dein Fahrzeug.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "neu",
+   "text": "Neue Fahrzeuge: Lkw, Reisebus, Kleinbus, Traktor und Sattelzugmaschine mit eigenem Fahrverhalten (träger, größerer Wendekreis).",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "neu",
+   "text": "Neue Anhänger: Pferdeanhänger, Ackerwagen, Lkw-Anhänger und Auflieger; die Kamera zoomt bei langen Gespannen automatisch heraus.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "neu",
+   "text": "Neuer Schwerlast-Hof für Busse und Lkw sowie 12 statt 8 Schichten mit höherem Schwierigkeitsgrad.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "19:26",
+   "spiel": "flughafen-valet",
+   "art": "neu",
+   "text": "Fußgänger queren die Fahrgassen – Kontakt zählt als Treffer.",
+   "von": "Claude"
   }
  ]
 }

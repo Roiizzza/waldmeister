@@ -77,7 +77,7 @@ function hold(el, on, off) {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-hold($('gas'), () => { inp.gas = true; $('gas').classList.add('on'); }, () => { inp.gas = false; $('gas').classList.remove('on'); });
+hold($('gas'), () => { inp.gas = true; inp.power = 0.4; $('gas').classList.add('on'); }, () => { inp.gas = false; $('gas').classList.remove('on'); });
 hold($('brake'), () => { inp.brake = true; $('brake').classList.add('on'); }, () => { inp.brake = false; $('brake').classList.remove('on'); });
 (function wheel() {
   const z = $('wheelzone'); let sx = 0, s0 = 0, id = null;
@@ -136,7 +136,8 @@ function resize() {
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150));
 resize();
 function cycleZoom() { zoomIdx = (zoomIdx + 1) % ZOOMS.length; }
-const scale = () => baseScale * ZOOMS[zoomIdx];
+let autoZ = 1;
+const scale = () => baseScale * ZOOMS[zoomIdx] * autoZ;
 
 /* ---------------- Hilfsfunktionen Zeichnen ---------------- */
 function rr(x, y, w, h, r) {
@@ -154,12 +155,15 @@ const LOOK = {
   limo: { rw: [.08, .20], roof: [.20, .52], ws: [.52, .68] },
   suv: { rw: [.06, .16], roof: [.16, .58], ws: [.58, .73] },
   van: { rw: [.04, .10], roof: [.10, .62], ws: [.62, .80] },
-  pickup: { rw: [.40, .46], roof: [.46, .78], ws: [.78, .90], bed: [.02, .39] }
+  pickup: { rw: [.40, .46], roof: [.46, .78], ws: [.78, .90], bed: [.02, .39] },
+  kleinbus: { rw: [.03, .08], roof: [.08, .74], ws: [.74, .90] }
 };
+const BIG = { traktor: 1, lkw: 1, bus: 1, zug: 1 };
 
 function drawCar(x, y, th, spec, color, o) {
   o = o || {};
   const c = CARS[spec.car], L = c.L, W = c.W, bx = -c.ro, lk = LOOK[spec.car], xf = f => bx + f * L;
+  if (BIG[spec.car]) return drawBig(x, y, th, spec, color, o);
   ctx.save(); ctx.translate(x, y); ctx.rotate(th);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(bx + 0.1, -W / 2 + 0.16, L, W, 0.4); ctx.fill();
   // Räder
@@ -188,6 +192,44 @@ function drawCar(x, y, th, spec, color, o) {
   if (o.brake) { ctx.fillStyle = 'rgba(255,60,60,.25)'; ctx.fillRect(bx - 0.5, -W / 2, 0.5, W); }
   ctx.restore();
 }
+function drawBig(x, y, th, spec, color, o) {
+  const k = spec.car, c = CARS[k], L = c.L, W = c.W, bx = -c.ro, xf = f => bx + f * L;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(th);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(bx + 0.12, -W / 2 + 0.2, L, W, 0.3); ctx.fill();
+  const wheel = (ax, wy, w2, st) => { ctx.save(); ctx.translate(ax, wy); if (st) ctx.rotate(o.steer || 0); ctx.fillStyle = '#14171c'; ctx.fillRect(-w2 / 2, -0.17, w2, 0.34); ctx.restore(); };
+  const glass = '#1d2a3a';
+  if (k === 'traktor') {
+    for (const sy of [-1, 1]) { wheel(0, sy * (W / 2 - 0.2), 1.3); wheel(c.wb, sy * (W / 2 - 0.55), 0.8, 1); }
+    ctx.fillStyle = color; rr(xf(0.28), -0.5, L * 0.72, 1.0, 0.25); ctx.fill();            // Motorhaube
+    ctx.fillStyle = shade(color, 0.7); ctx.fillRect(xf(0.9), -0.3, 0.22, 0.6);
+    ctx.fillStyle = color; rr(bx, -W / 2 + 0.35, L * 0.3, W - 0.7, 0.2); ctx.fill();
+    ctx.fillStyle = glass; rr(xf(0.0) + 0.1, -0.75, L * 0.24, 1.5, 0.12); ctx.fill();    // Kabine
+    ctx.fillStyle = shade(color, 1.15); rr(xf(0.0) + 0.2, -0.65, L * 0.2, 1.3, 0.1); ctx.fill();
+    ctx.fillStyle = '#e8e5c0'; ctx.fillRect(bx + L - 0.12, -0.45, 0.1, 0.25); ctx.fillRect(bx + L - 0.12, 0.2, 0.1, 0.25);
+  } else if (k === 'bus') {
+    for (const sy of [-1, 1]) { wheel(0, sy * (W / 2 - 0.1), 1.0); wheel(-1.0, sy * (W / 2 - 0.1), 1.0); wheel(c.wb, sy * (W / 2 - 0.1), 1.0, 1); }
+    ctx.fillStyle = color; rr(bx, -W / 2, L, W, 0.45); ctx.fill(); ctx.lineWidth = 0.06; ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.stroke();
+    ctx.fillStyle = shade(color, 1.18); rr(bx + 0.4, -W / 2 + 0.25, L - 1.5, W - 0.5, 0.25); ctx.fill();   // Dach
+    ctx.fillStyle = '#c9d2db'; for (let i = 0; i < 3; i++) ctx.fillRect(bx + 1.2 + i * 3.2, -0.35, 1.2, 0.7);   // Luken
+    ctx.fillStyle = glass; ctx.beginPath(); ctx.moveTo(bx + L - 1.0, -W / 2 + 0.15); ctx.lineTo(bx + L - 0.15, -W / 2 + 0.45); ctx.lineTo(bx + L - 0.15, W / 2 - 0.45); ctx.lineTo(bx + L - 1.0, W / 2 - 0.15); ctx.closePath(); ctx.fill();
+    ctx.fillRect(bx + 0.1, -W / 2 + 0.14, 0.3, W - 0.28);
+    ctx.fillStyle = '#fff'; ctx.fillRect(bx + 0.5, -W / 2 + 0.05, L - 1.6, 0.1); ctx.fillRect(bx + 0.5, W / 2 - 0.15, L - 1.6, 0.1);
+  } else {                                                       // lkw, zug
+    for (const sy of [-1, 1]) { wheel(0, sy * (W / 2 - 0.12), 1.0); if (k === 'zug') wheel(-1.2, sy * (W / 2 - 0.12), 1.0); wheel(c.wb, sy * (W / 2 - 0.12), 1.0, 1); }
+    const cab = k === 'zug' ? 0.4 : 0.26;
+    ctx.fillStyle = color; rr(xf(1 - cab), -W / 2, L * cab, W, 0.25); ctx.fill(); ctx.lineWidth = 0.06; ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.stroke();
+    ctx.fillStyle = glass; ctx.beginPath(); ctx.moveTo(xf(1 - cab * 0.32), -W / 2 + 0.18); ctx.lineTo(xf(1 - cab * 0.12), -W / 2 + 0.3); ctx.lineTo(xf(1 - cab * 0.12), W / 2 - 0.3); ctx.lineTo(xf(1 - cab * 0.32), W / 2 - 0.18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = shade(color, 1.15); rr(xf(1 - cab) + 0.2, -W / 2 + 0.3, L * cab * 0.45, W - 0.6, 0.15); ctx.fill();
+    if (k === 'lkw') { ctx.fillStyle = '#586271'; rr(bx, -W / 2 + 0.1, L * (1 - cab) - 0.1, W - 0.2, 0.12); ctx.fill(); ctx.fillStyle = '#3b424b'; rr(bx + 0.15, -W / 2 + 0.25, L * (1 - cab) - 0.4, W - 0.5, 0.1); ctx.fill(); ctx.fillStyle = '#d99b2b'; rr(bx + 0.4, -0.5, L * (1 - cab) - 1.0, 1.0, 0.1); ctx.fill(); }
+    else { ctx.fillStyle = '#2a2f36'; ctx.fillRect(-0.6, -0.9, 1.3, 1.8); ctx.fillStyle = '#c8d0d8'; ctx.beginPath(); ctx.arc(-0.1, 0, 0.45, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#e8e5c0'; ctx.fillRect(bx + L - 0.12, -W / 2 + 0.12, 0.1, 0.3); ctx.fillRect(bx + L - 0.12, W / 2 - 0.42, 0.1, 0.3);
+  }
+  const fx = bx + L - 0.12;
+  if (o.lights) { ctx.fillStyle = '#fff7c2'; ctx.fillRect(fx, -W / 2 + 0.12, 0.12, 0.3); ctx.fillRect(fx, W / 2 - 0.42, 0.12, 0.3); }
+  ctx.fillStyle = o.brake ? '#ff3b3b' : '#8a1f1f'; ctx.fillRect(bx + 0.02, -W / 2 + 0.1, 0.1, 0.3); ctx.fillRect(bx + 0.02, W / 2 - 0.4, 0.1, 0.3);
+  if (o.rev) { ctx.fillStyle = '#fff'; ctx.fillRect(bx + 0.02, -0.15, 0.1, 0.3); }
+  ctx.restore();
+}
 function drawTrailer(type, cx, cy, ang, o) {
   const t = TRAILERS[type], L = t.L, W = t.W;
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
@@ -195,7 +237,8 @@ function drawTrailer(type, cx, cy, ang, o) {
   // Deichsel
   ctx.strokeStyle = '#2a2f36'; ctx.lineWidth = 0.14; ctx.beginPath(); ctx.moveTo(L / 2, -0.3); ctx.lineTo(L / 2 + t.tongue, 0); ctx.lineTo(L / 2, 0.3); ctx.stroke();
   // Räder
-  ctx.fillStyle = '#14171c'; for (const sy of [-1, 1]) ctx.fillRect(-L * 0.05 - 0.36, sy * (W / 2 - 0.02) - 0.14, 0.72, 0.28);
+  const axx = L / 2 - t.ax * L; ctx.fillStyle = '#14171c';
+  for (const sy of [-1, 1]) { ctx.fillRect(axx - 0.36, sy * (W / 2 - 0.02) - 0.14, 0.72, 0.28); if (type === 'auflieger' || type === 'lkwanh') ctx.fillRect(axx - 1.4, sy * (W / 2 - 0.02) - 0.14, 0.72, 0.28); }
   if (type === 'wohn') {
     ctx.fillStyle = '#eef0f2'; rr(-L / 2, -W / 2, L, W, 0.35); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 0.06; ctx.stroke();
     ctx.fillStyle = '#d7dde3'; rr(-L / 2 + 0.25, -W / 2 + 0.22, L - 0.5, W - 0.44, 0.25); ctx.fill();
@@ -207,6 +250,18 @@ function drawTrailer(type, cx, cy, ang, o) {
     ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-L / 2 + 0.1, -W / 2 + 0.2); ctx.lineTo(L / 2 - 0.9, -W / 2 + 0.28); ctx.quadraticCurveTo(L / 2 + 0.1, 0, L / 2 - 0.9, W / 2 - 0.28); ctx.lineTo(-L / 2 + 0.1, W / 2 - 0.2); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#c8362e'; ctx.lineWidth = 0.16; ctx.stroke();
     ctx.fillStyle = '#b9d7ee'; rr(-L * 0.12, -0.45, 1.1, 0.9, 0.2); ctx.fill();
+  } else if (type === 'pferd') {
+    ctx.fillStyle = '#f2f0ea'; rr(-L / 2, -W / 2, L, W, 0.3); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 0.06; ctx.stroke();
+    ctx.fillStyle = '#c7ccd2'; rr(-L / 2 + 0.2, -W / 2 + 0.2, L - 0.4, W - 0.4, 0.2); ctx.fill();
+    ctx.fillStyle = '#8a6a4a'; ctx.fillRect(-0.1, -0.1, 0.1, 0.2); ctx.fillStyle = '#6b4a2f'; ctx.beginPath(); ctx.ellipse(-0.5, -0.45, 0.35, 0.22, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(0.9, 0.45, 0.35, 0.22, 0, 0, 7); ctx.fill();
+  } else if (type === 'acker') {
+    ctx.fillStyle = '#7a5a2e'; rr(-L / 2, -W / 2, L, W, 0.12); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 0.08; ctx.stroke();
+    ctx.fillStyle = '#c9a227'; rr(-L / 2 + 0.2, -W / 2 + 0.2, L - 0.4, W - 0.4, 0.2); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,90,10,.6)'; ctx.lineWidth = 0.05; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(-L / 2 + 0.3, i * 0.38); ctx.lineTo(L / 2 - 0.3, i * 0.38); ctx.stroke(); }
+  } else if (type === 'lkwanh' || type === 'auflieger') {
+    ctx.fillStyle = type === 'auflieger' ? (o && o.color ? o.color : '#dfe3e8') : '#5d7aa0'; rr(-L / 2, -W / 2, L, W, 0.12); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.07; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; rr(-L / 2 + 0.25, -W / 2 + 0.25, L - 0.5, W - 0.5, 0.12); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 0.05; for (let x = -L / 2 + 1.5; x < L / 2 - 1; x += 1.5) { ctx.beginPath(); ctx.moveTo(x, -W / 2 + 0.3); ctx.lineTo(x, W / 2 - 0.3); ctx.stroke(); }
   } else {
     ctx.fillStyle = '#3b424b'; rr(-L / 2, -W / 2, L, W, 0.12); ctx.fill();
     ctx.fillStyle = '#242a31'; rr(-L / 2 + 0.12, -W / 2 + 0.12, L - 0.24, W - 0.24, 0.08); ctx.fill();
@@ -374,6 +429,7 @@ function update(dt) {
     if (G.tubeT > 1.5) finishTube();
     return;
   }
+  G.wt = (G.wt || 0) + dt;
   if (G.phase === 'car') updateCar(dt); else if (G.phase === 'foot') updateFoot(dt);
   engineUpdate(G.cs.v, G.phase === 'car');
 }
@@ -381,7 +437,7 @@ function updateFoot(dt) {
   const k = inp.keys; let mx = inp.joy.x, my = inp.joy.y;
   if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1; if (k.KeyW || k.ArrowUp) my -= 1; if (k.KeyS || k.ArrowDown) my += 1;
   const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
-  const p = G.p, sp = 3.7;
+  const p = G.p, sp = 6.4;
   if (m > 0.08) {
     p.face = Math.atan2(my, mx); p.anim += dt * 11;
     let nx = p.x + mx * sp * dt, ny = p.y + my * sp * dt;
@@ -404,13 +460,16 @@ function updateCar(dt) {
     else if (Math.abs(cs.v) < 0.15) { (want > 0 ? (inp.fwdHold += dt) : (inp.backHold += dt)); if ((want > 0 ? inp.fwdHold : inp.backHold) > 0.25) { cs.gear = want; cs.v = 0; inp.fwdHold = inp.backHold = 0; } brake = true; }
     else brake = true;
   } else inp.fwdHold = inp.backHold = 0;
+  const pk = k.KeyW || k.ArrowUp || k.KeyS || k.ArrowDown;
+  if (gas || pk) inp.power = Math.min(1, (inp.power || 0.4) + dt * 0.9); else inp.power = 0.4;
   let left = dt;
   while (left > 0) {
     const d = Math.min(left, 1 / 60); left -= d;
-    const res = C.stepVehicle(G.w, cs, G.spec, { steer: inp.steer, gas, brake }, d);
+    const res = C.stepVehicle(G.w, cs, G.spec, { steer: inp.steer, gas, brake, power: inp.power }, d);
     if (res === 'hit') crash();
     else if (res === 'jack' && G.hitCool <= 0) { G.hitCool = 1; toast('Knickwinkel! Gespann erst gerade ziehen', 'warn', 1500); sfx.warn(); }
   }
+  if (C.walkerHit(G.w, G.wt, cs, G.spec)) { if (Math.abs(cs.v) > 0.3) cs.v = 0; crash(); }
   G.chk = C.checkPark(cs, G.spec, G.job.slot);
   // Parksensor
   sensT -= dt; const sd = nearestSens(1.6);
@@ -429,6 +488,7 @@ function camUpdate(dt) {
   let tx, ty;
   if (G.phase === 'car') { const c = carCenter(); tx = c[0] + Math.cos(G.cs.th) * G.cs.v * 0.45; ty = c[1] + Math.sin(G.cs.th) * G.cs.v * 0.45; }
   else { tx = G.p.x; ty = G.p.y; }
+  const az = G.phase === 'car' ? clamp(9 / C.comboLength(G.spec), 0.42, 1) : 1; autoZ += (az - autoZ) * (1 - Math.exp(-3 * dt));
   const k = 1 - Math.exp(-5 * dt);
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }
@@ -439,7 +499,7 @@ function drawWorld(t) {
   const x0 = cam.x - vw / 2 / s - 2, x1 = cam.x + vw / 2 / s + 2, y0 = cam.y - focusY / s - 2, y1 = cam.y + (vh - focusY) / s + 2;
   ctx.fillStyle = '#26352b'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   // Asphalt
-  ctx.fillStyle = '#3c424b'; ctx.fillRect(0, 14, 130, 56);
+  ctx.fillStyle = '#3c424b'; ctx.fillRect(0, 14, 130, mapH(w) - 14);
   ctx.fillStyle = '#353b44';
   for (const r of [[10.5, 30, 90, 5.8], [10.5, 43, 90, 11.6], [10.5, 61.4, 90, 5.8]]) { /* leichte Fugen */ }
   // Gehweg + Bordstein
@@ -476,7 +536,7 @@ function drawWorld(t) {
       case 'hedge': ctx.fillStyle = '#2f6b3a'; rr(o.cx - o.hl, o.cy - o.hw, o.hl * 2, o.hw * 2, 0.5); ctx.fill(); ctx.fillStyle = '#3d8a4a'; for (let x = o.cx - o.hl + 1; x < o.cx + o.hl; x += 2.2) { if (x < x0 || x > x1) continue; ctx.beginPath(); ctx.arc(x, o.cy, o.hw * 0.7, 0, 7); ctx.fill(); } break;
       case 'kerb': break;
       case 'pcar': { const c = CARS[o.spec.car], off = c.L / 2 - c.ro; drawCar(o.cx - Math.cos(o.ang) * off, o.cy - Math.sin(o.ang) * off, o.ang, o.spec, o.color, {}); break; }
-      case 'ptr': drawTrailer(o.tr, o.cx, o.cy, o.ang, {}); break;
+      case 'ptr': drawTrailer(o.tr, o.cx, o.cy, o.ang, { color: o.color }); break;
       case 'cone': ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(o.cx + 0.07, o.cy + 0.1, 0.27, 0, 7); ctx.fill(); ctx.fillStyle = '#1d2026'; ctx.fillRect(o.cx - 0.24, o.cy - 0.24, 0.48, 0.48); ctx.fillStyle = '#ff6a1a'; ctx.beginPath(); ctx.arc(o.cx, o.cy, 0.2, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.cx, o.cy, 0.11, 0, 7); ctx.fill(); ctx.fillStyle = '#ff6a1a'; ctx.beginPath(); ctx.arc(o.cx, o.cy, 0.05, 0, 7); ctx.fill(); break;
       case 'bollard': ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(o.cx + 0.07, o.cy + 0.1, 0.25, 0, 7); ctx.fill(); ctx.fillStyle = '#8b939e'; ctx.beginPath(); ctx.arc(o.cx, o.cy, 0.23, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 0.1; ctx.stroke(); break;
       case 'trolley': ctx.save(); ctx.translate(o.cx, o.cy); ctx.rotate(o.ang); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(-0.45, -0.22, 1, 0.64); ctx.fillStyle = '#9aa4b0'; rr(-0.5, -0.3, 1, 0.6, 0.06); ctx.fill(); ctx.strokeStyle = '#59636f'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.fillStyle = '#4a90d9'; ctx.fillRect(-0.22, -0.16, 0.5, 0.32); ctx.fillStyle = '#323943'; ctx.fillRect(0.4, -0.32, 0.1, 0.64); ctx.restore(); break;
@@ -485,18 +545,19 @@ function drawWorld(t) {
   }
   // Rohrpost-Stationen
   for (const st of w.stations) drawStation(st, t);
+  for (const wk of w.walkers || []) { const q = C.walkerPos(wk, G.wt || 0); if (q.x < x0 - 2 || q.x > x1 + 2 || q.y < y0 - 2 || q.y > y1 + 2) continue; drawPerson(q.x, q.y, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, q.mv ? (G.wt || 0) * 9 : 0, wk.color, '#d9a679'); }
   // Kunde
   if (G.cust) { const c = G.cust; drawPerson(c.x, c.y, c.mode === 'leave' ? -Math.PI / 2 : Math.PI / 2, c.mode === 'leave' ? t * 11 : 0, '#3a7ca5', '#d9a679'); if (c.mode === 'wait') { ctx.fillStyle = '#5b3a1e'; rr(c.x + 0.45, c.y - 0.2, 0.5, 0.7, 0.08); ctx.fill(); } }
   // Ankommendes Kundenauto
   if (G.arr) {
     const e = 1 - Math.pow(1 - G.arr.t / G.arr.dur, 2), x = 1 + (C.DROP.x - 1) * e;
     drawCar(x, C.DROP.y, 0, G.spec, G.job.color, { brake: G.arr.t / G.arr.dur > 0.6, lights: true });
-    if (G.spec.tr) { const tb = C.trBody({ x, y: C.DROP.y, th: 0, psi: 0 }, G.spec); drawTrailer(G.spec.tr, tb.cx, tb.cy, 0, {}); }
+    if (G.spec.tr) { const tb = C.trBody({ x, y: C.DROP.y, th: 0, psi: 0 }, G.spec); drawTrailer(G.spec.tr, tb.cx, tb.cy, 0, { color: G.job.color }); }
   }
   // Fahrzeug des Spielers
   if (G.phase === 'car') {
     const cs = G.cs, brk = (inp.brake || inp.keys.Space) && Math.abs(cs.v) > 0.1 || (G.parkedBrake);
-    if (G.spec.tr) { const tb = C.trBody(cs, G.spec); drawTrailer(G.spec.tr, tb.cx, tb.cy, cs.psi, { brake: brk }); }
+    if (G.spec.tr) { const tb = C.trBody(cs, G.spec); drawTrailer(G.spec.tr, tb.cx, tb.cy, cs.psi, { brake: brk, color: G.job.color }); }
     drawCar(cs.x, cs.y, cs.th, G.spec, G.job.color, { steer: cs.steer, brake: brk || Math.abs(cs.v) < 0.05, rev: cs.gear < 0, lights: true });
   } else if (G.phase === 'foot' || G.phase === 'tube') {
     drawPerson(G.p.x, G.p.y, G.p.face, G.p.anim, '#ff8a00', '#e8b98a');
@@ -597,11 +658,13 @@ function drawNight(s, focusY) {
 
 /* ---------------- Minikarte ---------------- */
 const mini = $('mini'), mctx = mini.getContext('2d');
+const MINI_W = 300, MINI_H = 180, MINI_VIEW = 56, MINI_BK = 5;
+function mapH(w) { return w.heavy ? C.WORLD_H : 72; }
 function makeMini(w) {
-  const c = document.createElement('canvas'); c.width = 300; c.height = 162; const x = c.getContext('2d'), k = 300 / C.WORLD_W;
-  x.scale(k, k); x.fillStyle = '#26352b'; x.fillRect(0, 0, 130, 70); x.fillStyle = '#3c424b'; x.fillRect(0, 14, 130, 56);
-  x.fillStyle = '#2a3340'; x.fillRect(0, 0, 130, 14); x.fillStyle = '#a7adb5'; x.fillRect(0, 14, 130, 3.4);
-  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 0.18; x.beginPath();
+  const H = mapH(w), c = document.createElement('canvas'); c.width = C.WORLD_W * MINI_BK; c.height = H * MINI_BK; const x = c.getContext('2d');
+  x.scale(MINI_BK, MINI_BK); x.fillStyle = '#26352b'; x.fillRect(0, 0, C.WORLD_W, H); x.fillStyle = '#3c424b'; x.fillRect(0, 14, C.WORLD_W, H - 14);
+  x.fillStyle = '#2a3340'; x.fillRect(0, 0, C.WORLD_W, 14); x.fillStyle = '#a7adb5'; x.fillRect(0, 14, C.WORLD_W, 3.4);
+  x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 0.18; x.beginPath();
   for (const s of w.slots) {
     if (s.grp === 'G') { x.moveTo(s.cx - s.hl, s.cy - s.hw); x.lineTo(s.cx + s.hl, s.cy - s.hw); }
     else if (s.grp === 'P') { x.moveTo(s.cx - s.hl, s.cy - 1.3); x.lineTo(s.cx + s.hl, s.cy - 1.3); }
@@ -612,14 +675,18 @@ function makeMini(w) {
   return c;
 }
 function drawMini(t) {
-  if (!G) return; const k = 300 / C.WORLD_W; mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.drawImage(G.minimap, 0, 0);
-  mctx.scale(k, k);
-  for (const o of G.w.statics) { if (o.dead) continue; if (o.kind === 'pcar') { mctx.fillStyle = o.mine ? '#fff' : '#8d96a3'; mctx.save(); mctx.translate(o.cx, o.cy); mctx.rotate(o.ang); mctx.fillRect(-o.hl, -o.hw, o.hl * 2, o.hw * 2); mctx.restore(); } else if (o.kind === 'ptr') { mctx.fillStyle = '#6f7885'; mctx.save(); mctx.translate(o.cx, o.cy); mctx.rotate(o.ang); mctx.fillRect(-o.hl, -o.hw, o.hl * 2, o.hw * 2); mctx.restore(); } }
-  for (const st of G.w.stations) { mctx.fillStyle = st.terminal ? '#ffb703' : '#38d6c8'; mctx.beginPath(); mctx.arc(st.cx, st.cy, 2.2, 0, 7); mctx.fill(); }
+  if (!G) return;
+  const px = G.phase === 'car' ? carCenter()[0] : G.p.x, py = G.phase === 'car' ? carCenter()[1] : G.p.y;
+  const k = MINI_W / MINI_VIEW, vh2 = MINI_H / k, H = mapH(G.w);
+  const cx = clamp(px, MINI_VIEW / 2, C.WORLD_W - MINI_VIEW / 2), cy = clamp(py, vh2 / 2, H - vh2 / 2), vx = cx - MINI_VIEW / 2, vy = cy - vh2 / 2;
+  mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.fillStyle = '#14181d'; mctx.fillRect(0, 0, MINI_W, MINI_H);
+  mctx.setTransform(k, 0, 0, k, -vx * k, -vy * k); mctx.drawImage(G.minimap, 0, 0, C.WORLD_W, H);
+  for (const o of G.w.statics) { if (o.dead || o.cx < vx - 12 || o.cx > vx + MINI_VIEW + 12 || o.cy < vy - 12 || o.cy > vy + vh2 + 12) continue; if (o.kind === 'pcar' || o.kind === 'ptr') { mctx.fillStyle = o.mine ? '#fff' : o.kind === 'ptr' ? '#6f7885' : '#8d96a3'; mctx.save(); mctx.translate(o.cx, o.cy); mctx.rotate(o.ang); mctx.fillRect(-o.hl, -o.hw, o.hl * 2, o.hw * 2); mctx.restore(); } else if (o.kind === 'cone' || o.kind === 'bollard' || o.kind === 'trolley') { mctx.fillStyle = '#ff8a3a'; mctx.fillRect(o.cx - 0.5, o.cy - 0.5, 1, 1); } }
+  for (const wk of G.w.walkers || []) { const q = C.walkerPos(wk, G.wt || 0); mctx.fillStyle = '#ffe14a'; mctx.beginPath(); mctx.arc(q.x, q.y, 0.9, 0, 7); mctx.fill(); }
+  for (const st of G.w.stations) { mctx.fillStyle = st.terminal ? '#ffb703' : '#38d6c8'; mctx.beginPath(); mctx.arc(st.cx, st.cy, 1.6, 0, 7); mctx.fill(); }
   const s = G.job.slot, blink = Math.sin(t * 6) > 0;
   mctx.save(); mctx.translate(s.cx, s.cy); mctx.rotate(s.ang); mctx.fillStyle = blink ? '#35d07f' : '#1f8a55'; mctx.fillRect(-s.hl, -s.hw, s.hl * 2, s.hw * 2); mctx.restore();
-  const px = G.phase === 'car' ? carCenter()[0] : G.p.x, py = G.phase === 'car' ? carCenter()[1] : G.p.y;
-  mctx.fillStyle = '#ff8a00'; mctx.strokeStyle = '#000'; mctx.lineWidth = 0.4; mctx.beginPath(); mctx.arc(px, py, 2.6, 0, 7); mctx.fill(); mctx.stroke();
+  mctx.fillStyle = '#ff8a00'; mctx.strokeStyle = '#000'; mctx.lineWidth = 0.3; mctx.beginPath(); mctx.arc(px, py, 1.7, 0, 7); mctx.fill(); mctx.stroke();
   if (!G.boarded && G.carStat === null && G.arr) { /* Auto fährt vor */ }
 }
 
@@ -648,10 +715,10 @@ function updateHud() {
     if (ch) { pb.className = 'on' + (ch.ok ? ' ok' : ''); pb.textContent = ch.ok ? '✔ Perfekt – Handbremse & aussteigen' : (ch.inside ? ch.why : 'Fahre ins grüne Feld'); }
     const sd = G.sensD == null ? 9 : G.sensD, sens = $('sens'); sens.className = sd < 1.6 ? 'on' : '';
     [...sens.children].forEach((e, i) => { const lvl = (i + 1) / 6, th = 1.6 - lvl * 1.5, on = sd < 1.6 - i * 0.25; e.style.height = (8 + i * 3.5) + 'px'; e.className = on ? (i < 2 ? 'a' : i < 4 ? 'b' : 'c') : ''; });
-    $('speed').className = 'on'; $('speed').textContent = Math.round(Math.abs(G.cs.v) * 3.6) + ' km/h';
+    $('gearSub').textContent = Math.round(Math.abs(G.cs.v) * 3.6) + ' km/h';
     const gb = $('gear'); gb.firstChild.nodeValue = G.cs.gear > 0 ? 'D' : 'R'; gb.classList.toggle('rev', G.cs.gear < 0);
   } else { goal.textContent = 'Rohrpost unterwegs …'; }
-  if (G.phase !== 'car') { pb.className = ''; $('sens').className = ''; $('speed').className = ''; }
+  if (G.phase !== 'car') { pb.className = ''; $('sens').className = ''; }
   act.firstChild ? (act.textContent = al) : (act.textContent = al); act.classList.toggle('dis', !ok); act.classList.toggle('pulse', pulse);
   $('wheel').style.transform = 'rotate(' + (inp.steer * 150) + 'deg)';
 }
@@ -676,7 +743,7 @@ function helpPanel(back) {
   <div class="help">
    <div><b>1. Einsteigen</b><br>Lauf zum Kundenauto (linke Bildschirmhälfte ziehen) und tippe <b>Einsteigen</b>.</div>
    <div><b>2. Fahren</b><br>Lenkrad links ziehen, <b>Gas</b>/<b>Bremse</b> rechts. <b>D/R</b> wechselt vorwärts und rückwärts (im Stand).</div>
-   <div><b>3. Parken</b><br>Ganz ins grüne Feld, gerade, anhalten – dann <b>Aussteigen</b>. Auto ohne Gas rollt langsam von allein.</div>
+   <div><b>3. Parken</b><br>Ganz ins grüne Feld, gerade, anhalten – dann <b>Aussteigen</b>. Ohne Gas bremst das Fahrzeug bis zum Stillstand – es rollt nicht von allein an. Gas ruhig dosieren: je länger gedrückt, desto schneller.</div>
    <div><b>4. Rohrpost</b><br>Zur Station laufen und <b>Rohrpost nehmen</b>: Du landest wieder am Terminal.</div>
    <div><b>Anhänger</b><br>Rückwärts lenkt der Anhänger gegen: Lenke zum Anhänger hin, um ihn zu drehen. Zu stark = Knickwinkel!</div>
    <div><b>Wertung</b><br>Mittig & gerade parken, keine Kontakte, schnell sein = mehr Trinkgeld und Sterne.</div>
@@ -687,7 +754,7 @@ function helpPanel(back) {
 }
 function introPanel(i) {
   const s = SHIFTS[i];
-  const list = s.jobs.map(j => `<tr><td>${CARS[j.car].name}${j.tr ? ' + ' + TRAILERS[j.tr].name : ''}</td><td>${{ R1: 'Querparken', R2: 'Querparken', R3: 'Querparken', R4: 'Querparken', P: 'Längsparken', G: 'Gespann-Feld' }[j.g]}</td></tr>`).join('');
+  const list = s.jobs.map(j => `<tr><td>${CARS[j.car].name}${j.tr ? ' + ' + TRAILERS[j.tr].name : ''}</td><td>${{ R1: 'Querparken', R2: 'Querparken', R3: 'Querparken', R4: 'Querparken', P: 'Längsparken', G: 'Gespann-Feld', H: 'Schwerlast-Hof' }[j.g]}</td></tr>`).join('');
   showScreen(`<h2>Schicht ${i + 1}: ${s.name}${s.night ? ' 🌙' : ''}</h2><p>${s.sub}</p><table class="sum"><tr><th>Fahrzeug</th><th>Aufgabe</th></tr>${list}</table>
   <div class="row"><button class="btn main" data-a="go" data-i="${i}">Schicht starten</button><button class="btn" data-a="menu">Zurück</button></div>`);
 }

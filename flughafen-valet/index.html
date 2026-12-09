@@ -24,13 +24,13 @@
       <button id="bZoom" aria-label="Zoom">🔍</button>
       <button id="bSnd" aria-label="Ton">🔊</button>
     </div>
-    <canvas id="mini" width="300" height="162"></canvas>
+    <canvas id="mini" width="300" height="180"></canvas>
     <div id="stats"><span id="sCash">€ 0</span><span id="sHits">⚠ 0</span></div>
   </div>
   <div id="toast"></div>
   <div id="parkbadge"></div>
   <div id="sens"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div id="speed">0 km/h</div>
+  
 </div>
 
 <div id="controls">
@@ -42,9 +42,9 @@
       <circle r="14" fill="#2a3442" stroke="#8aa0bd" stroke-width="2"/>
       <rect x="-5" y="-57" width="10" height="14" rx="3" fill="#ffb703"/>
     </svg>
-    <div id="wheelhint">Ziehen zum Lenken</div>
+    <div id="wheelhint">Ziehen = lenken · 2× tippen = gerade</div>
   </div>
-  <button id="gear" aria-label="Fahrstufe">D<small>Fahrstufe</small></button>
+  <button id="gear" aria-label="Fahrstufe">D<small id="gearSub">0 km/h</small></button>
   <div id="pedals">
     <button id="brake" class="pedal" aria-label="Bremse"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="#fff"/></svg>BREMSE</button>
     <button id="gas" class="pedal" aria-label="Gas"><svg viewBox="0 0 24 24"><path d="M12 3l8 14H4z" fill="#fff"/></svg>GAS</button>
