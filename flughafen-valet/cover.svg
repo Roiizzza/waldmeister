@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3340"/><stop offset="1" stop-color="#3c424b"/></linearGradient></defs>
+<rect width="640" height="360" fill="url(#g)"/>
+<rect width="640" height="92" fill="#2a3340"/><rect y="64" width="640" height="28" fill="#7fa6c4"/>
+<rect y="92" width="640" height="46" fill="#a7adb5"/><rect y="138" width="640" height="6" fill="#d9dde2"/>
+<text x="320" y="48" font-family="system-ui,Arial" font-weight="800" font-size="30" fill="#e8eef5" text-anchor="middle" letter-spacing="3">TERMINAL 1 ✈</text>
+<g stroke="#fff" stroke-width="4" opacity=".8"><path d="M300 210V360M380 210V360M460 210V360M540 210V360M620 210V360M300 210H620"/></g>
+<rect x="306" y="228" width="68" height="124" fill="#35d07f" opacity=".22"/><rect x="306" y="228" width="68" height="124" fill="none" stroke="#35d07f" stroke-width="5"/>
+<g><rect x="388" y="236" width="64" height="116" rx="14" fill="#e4572e"/><rect x="398" y="262" width="44" height="26" rx="6" fill="#1d2a3a"/><rect x="398" y="300" width="44" height="30" rx="8" fill="#f06b44"/></g>
+<g><rect x="468" y="236" width="64" height="116" rx="14" fill="#3a7ca5"/><rect x="478" y="262" width="44" height="26" rx="6" fill="#1d2a3a"/><rect x="478" y="300" width="44" height="30" rx="8" fill="#4d93bf"/></g>
+<g transform="translate(100 215) rotate(-18)"><rect width="140" height="64" rx="16" fill="#ffb703"/><rect x="82" y="8" width="26" height="48" rx="6" fill="#1d2a3a"/><rect x="40" y="10" width="40" height="44" rx="10" fill="#ffd36b"/><rect x="-120" y="12" width="100" height="40" rx="8" fill="#f1f3f5"/><path d="M-20 32H0" stroke="#2a2f36" stroke-width="6"/></g>
+<rect x="26" y="150" width="150" height="62" rx="16" fill="#2f8f95" stroke="#e7edf3" stroke-width="6"/>
+<text x="101" y="188" font-family="system-ui,Arial" font-weight="800" font-size="19" fill="#fff" text-anchor="middle">ROHRPOST</text>
+<text x="320" y="338" font-family="system-ui,Arial" font-weight="900" font-size="0" fill="none"></text>
+</svg>

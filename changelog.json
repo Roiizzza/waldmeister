@@ -43,7 +43,8 @@
   "scrap-force": "SCRAP FORCE",
   "drift-ohne-ende": "Drift ohne Ende",
   "dirt-rallye": "Dirt Rallye",
-  "mindshift": "MindShift"
+  "mindshift": "MindShift",
+  "flughafen-valet": "Flughafen-Valet"
  },
  "eintraege": [
   {
@@ -2302,6 +2303,14 @@
    "art": "besser",
    "text": "Handy-Steuerung: Labyrinth per Wischen, Feld antippen oder Steuerkreuz (gedrückt halten läuft weiter), Ziel wird automatisch erkannt; Rückgängig-Knopf bei Reihenfolge- und Merk-Rätseln; kein Doppeltipp-Zoom mehr; Prüfen-Knopf bleibt unten sichtbar.",
    "von": "TakiBak"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:48",
+   "spiel": "flughafen-valet",
+   "art": "neu",
+   "text": "Neues Spiel: Parkservice am Flughafen. Kundenautos (auch mit Anhänger) auf das richtige Feld parken, per Rohrpost zurück zum Terminal fahren; 8 Schichten mit Touch-Steuerung.",
+   "von": "Claude"
   }
  ]
 }
