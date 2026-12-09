@@ -45,7 +45,8 @@
   "dirt-rallye": "Dirt Rallye",
   "mindshift": "MindShift",
   "strandgold": "Strandgold",
-  "bloom-bazaar": "Bloom Bazaar"
+  "bloom-bazaar": "Bloom Bazaar",
+  "flughafen-valet": "Flughafen-Valet"
  },
  "eintraege": [
   {
@@ -2351,6 +2352,14 @@
    "spiel": "wuestensauger",
    "art": "fix",
    "text": "Spiel startet wieder; ein Initialisierungsfehler beim Laden der Wüste ist behoben.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:48",
+   "spiel": "flughafen-valet",
+   "art": "neu",
+   "text": "Neues Spiel: Parkservice am Flughafen. Kundenautos (auch mit Anhänger) auf das richtige Feld parken, per Rohrpost zurück zum Terminal fahren; 8 Schichten mit Touch-Steuerung.",
    "von": "Claude"
   }
  ]

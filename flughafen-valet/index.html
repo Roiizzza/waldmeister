@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10151c">
+<title>Flughafen-Valet</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="nocontrol">
+<canvas id="cv"></canvas>
+
+<div id="hud">
+  <div id="jobcard">
+    <div class="l1"><span id="hShift">Schicht 1</span><span id="hTime">0:00</span></div>
+    <div class="l2" id="hCust">–</div>
+    <div class="l3" id="hCar">–</div>
+    <div id="goal">–</div>
+  </div>
+  <div id="top-right">
+    <div id="btns">
+      <button id="bPause" aria-label="Pause">⏸</button>
+      <button id="bZoom" aria-label="Zoom">🔍</button>
+      <button id="bSnd" aria-label="Ton">🔊</button>
+    </div>
+    <canvas id="mini" width="300" height="162"></canvas>
+    <div id="stats"><span id="sCash">€ 0</span><span id="sHits">⚠ 0</span></div>
+  </div>
+  <div id="toast"></div>
+  <div id="parkbadge"></div>
+  <div id="sens"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="speed">0 km/h</div>
+</div>
+
+<div id="controls">
+  <div id="wheelzone">
+    <svg id="wheel" viewBox="-60 -60 120 120" aria-label="Lenkrad">
+      <circle r="52" fill="none" stroke="#1d242e" stroke-width="12"/>
+      <circle r="52" fill="none" stroke="#5b6b82" stroke-width="8"/>
+      <path d="M-52 0H-14M52 0H14M0 14V52" stroke="#5b6b82" stroke-width="9" stroke-linecap="round"/>
+      <circle r="14" fill="#2a3442" stroke="#8aa0bd" stroke-width="2"/>
+      <rect x="-5" y="-57" width="10" height="14" rx="3" fill="#ffb703"/>
+    </svg>
+    <div id="wheelhint">Ziehen zum Lenken</div>
+  </div>
+  <button id="gear" aria-label="Fahrstufe">D<small>Fahrstufe</small></button>
+  <div id="pedals">
+    <button id="brake" class="pedal" aria-label="Bremse"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="#fff"/></svg>BREMSE</button>
+    <button id="gas" class="pedal" aria-label="Gas"><svg viewBox="0 0 24 24"><path d="M12 3l8 14H4z" fill="#fff"/></svg>GAS</button>
+  </div>
+  <button id="act" class="dis">Aktion</button>
+</div>
+<div id="stickhint">Links ziehen zum Laufen</div>
+<div id="stick"><i></i></div>
+
+<div id="fade"></div>
+<div id="screen"><div class="panel" id="panel"></div></div>
+
+<script src="core.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
