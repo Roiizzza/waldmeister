@@ -503,7 +503,9 @@ html #pauseBtn{bottom:calc(20.8rem + env(safe-area-inset-bottom,0px))}
 </div>
 <div id="shopScreen" class="screen hidden"></div>
 <div id="levelScreen" class="screen hidden"></div>
-<style>#pauseMain .btn,#pauseMain .btn2,#pauseSet .btn{display:block;width:100%;margin:.6rem 0 0}</style><div id="pauseScreen" class="screen hidden"><div class="card"><div id="pauseMain"><h2>PAUSE</h2><div class="note" id="pauseWeapon"></div><h3 style="margin:.8rem 0 .2rem;font-size:1.3rem;color:#ffc34f">AKTIVE EFFEKTE</h3><div id="pauseTal"></div><button class="btn" id="btnResume">WEITER</button><button class="btn2" id="btnSettings">EINSTELLUNGEN</button><button class="btn2" id="btnPauseAdmin">ADMIN (TEST)</button><button class="btn2" id="btnMenu">ZUM HAUPTMENÜ</button></div><div id="pauseSet" class="hidden"><h2>EINSTELLUNGEN</h2><div id="pauseOpts"></div><button class="btn" id="btnSetBack">ZURÜCK</button></div></div></div>
+<style>#pauseMain .btn,#pauseMain .btn2,#pauseSet .btn{display:block;width:100%;margin:.6rem 0 0}/* Touch: größere Tippflächen auf Handy/Tablet */
+@media(pointer:coarse){.chip,.pill{min-height:42px;min-width:42px;display:inline-flex;align-items:center;justify-content:center}.skinRow .pill,.ftabs .pill{min-height:40px;min-width:40px}}
+</style><div id="pauseScreen" class="screen hidden"><div class="card"><div id="pauseMain"><h2>PAUSE</h2><div class="note" id="pauseWeapon"></div><h3 style="margin:.8rem 0 .2rem;font-size:1.3rem;color:#ffc34f">AKTIVE EFFEKTE</h3><div id="pauseTal"></div><button class="btn" id="btnResume">WEITER</button><button class="btn2" id="btnSettings">EINSTELLUNGEN</button><button class="btn2" id="btnPauseAdmin">ADMIN (TEST)</button><button class="btn2" id="btnMenu">ZUM HAUPTMENÜ</button></div><div id="pauseSet" class="hidden"><h2>EINSTELLUNGEN</h2><div id="pauseOpts"></div><button class="btn" id="btnSetBack">ZURÜCK</button></div></div></div>
 <div id="adminScreen" class="screen hidden" style="z-index:70"></div>
 <div id="workScreen" class="screen tab hidden"></div>
 <div id="smithScreen" class="screen tab hidden"></div>

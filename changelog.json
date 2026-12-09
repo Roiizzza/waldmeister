@@ -43,7 +43,9 @@
   "scrap-force": "SCRAP FORCE",
   "drift-ohne-ende": "Drift ohne Ende",
   "dirt-rallye": "Dirt Rallye",
-  "mindshift": "MindShift"
+  "mindshift": "MindShift",
+  "strandgold": "Strandgold",
+  "bloom-bazaar": "Bloom Bazaar"
  },
  "eintraege": [
   {
@@ -2302,6 +2304,54 @@
    "art": "besser",
    "text": "Handy-Steuerung: Labyrinth per Wischen, Feld antippen oder Steuerkreuz (gedrückt halten läuft weiter), Ziel wird automatisch erkannt; Rückgängig-Knopf bei Reihenfolge- und Merk-Rätseln; kein Doppeltipp-Zoom mehr; Prüfen-Knopf bleibt unten sichtbar.",
    "von": "TakiBak"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:13",
+   "spiel": "arkhero",
+   "art": "besser",
+   "text": "Größere Tippflächen für Schalter und Pfeile auf Handy und Tablet.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:13",
+   "spiel": "strandgold",
+   "art": "besser",
+   "text": "Größere Tippflächen in der oberen Leiste auf Handy und Tablet.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:13",
+   "spiel": "taktwerk",
+   "art": "besser",
+   "text": "Größere Tippflächen für Menü und Werkzeugleiste auf Handy und Tablet; Werkzeugleiste liegt nicht mehr auf der unteren Leiste.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:13",
+   "spiel": "skytamer",
+   "art": "besser",
+   "text": "Intro im Querformat auf dem Handy kompakter und über der Oberfläche, nichts überlappt mehr.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:13",
+   "spiel": "bloom-bazaar",
+   "art": "fix",
+   "text": "Spiel startet wieder; ein Textfehler hatte das Laden verhindert.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-09",
+   "zeit": "14:13",
+   "spiel": "wuestensauger",
+   "art": "fix",
+   "text": "Spiel startet wieder; ein Initialisierungsfehler beim Laden der Wüste ist behoben.",
+   "von": "Claude"
   }
  ]
 }

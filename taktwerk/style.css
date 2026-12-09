@@ -1358,3 +1358,6 @@ footer button:hover:not(:disabled) {
     display: none;
   }
 }
+
+/* Touch: größere Tippflächen auf Handy/Tablet */
+@media(pointer:coarse){.nav button,.util-btn,.tabs button,.tool-slot,footer button,.card-actions button,.city-controls button,.up-row button{min-height:40px}.util-btn{min-width:40px}.tool-bar{margin-bottom:12px}}
