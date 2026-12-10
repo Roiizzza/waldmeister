@@ -17,6 +17,11 @@ function loadSave() {
 }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 let save = loadSave();
+/* ---------------- Admin-Modus (Testen/Cheats; Ergebnisse zählen dann nicht für Sterne/Konto) ---------------- */
+const ADMIN_KEY = 'flughafen-valet:admin';
+const admin = { on: false, god: false };
+try { admin.on = localStorage.getItem(ADMIN_KEY) === '1' || /[?&]admin\b/.test(location.search); } catch (e) {}
+function setAdmin(v) { admin.on = v; if (!v) admin.god = false; try { localStorage.setItem(ADMIN_KEY, v ? '1' : '0'); } catch (e) {} const b = document.getElementById('bAdmin'); if (b) b.style.display = v ? '' : 'none'; }
 
 /* ---------------- Ton ---------------- */
 let AC = null, eng = null;
@@ -66,6 +71,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyR') toggleGear();
   else if (e.code === 'KeyZ') cycleZoom();
   else if (e.code === 'Escape' || e.code === 'KeyP') pauseGame();
+  else if (e.code === 'F9' && admin.on) { e.preventDefault(); adminPanel(); }
 });
 addEventListener('keyup', e => { inp.keys[e.code] = false; });
 addEventListener('blur', () => { inp.keys = {}; inp.gas = inp.brake = false; });
@@ -102,6 +108,8 @@ $('bPause').addEventListener('pointerdown', e => { e.preventDefault(); audioInit
 $('bZoom').addEventListener('pointerdown', e => { e.preventDefault(); cycleZoom(); });
 $('bSnd').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); save.snd = save.snd ? 0 : 1; persist(); $('bSnd').textContent = save.snd ? '🔊' : '🔇'; });
 $('bSnd').textContent = save.snd ? '🔊' : '🔇';
+$('bAdmin').addEventListener('pointerdown', e => { e.preventDefault(); adminPanel(); });
+$('bAdmin').style.display = admin.on ? '' : 'none';
 
 // Laufen: schwebender Joystick auf der linken Bildschirmhälfte
 cv.addEventListener('pointerdown', e => {
@@ -387,8 +395,7 @@ function finishTube() {
 }
 function endShift() {
   const st = Math.round(G.results.reduce((a, r) => a + r.stars, 0) / G.results.length);
-  const oldS = save.stars[G.idx] || 0; if (st > oldS) save.stars[G.idx] = st;
-  save.cash += G.cash; persist(); G.phase = 'done'; G.finalStars = st; setBody();
+  if (!G.cheat) { const oldS = save.stars[G.idx] || 0; if (st > oldS) save.stars[G.idx] = st; save.cash += G.cash; persist(); } G.phase = 'done'; G.finalStars = st; setBody();
   showSummary();
 }
 
@@ -477,6 +484,7 @@ function updateCar(dt) {
   if (sd < 1.5 && Math.abs(cs.v) > 0.05 && sensT <= 0) { sensT = 0.1 + sd * 0.3; beep(sd < 0.4 ? 1500 : 1000, 0.05, 0.035, 'square'); }
 }
 function crash() {
+  if (admin.on && admin.god) return;
   if (G.hitCool > 0) return; G.hitCool = 0.7; G.hits++; G.shake = 1; G.flash = 1; sfx.thud();
   if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
   toast('Kontakt! Vorsichtiger', 'warn', 1300);
@@ -730,13 +738,14 @@ function stars(n) { return '★'.repeat(n) + '☆'.repeat(3 - n); }
 function menu() {
   G = null; document.body.className = 'nocontrol'; engineUpdate(0, false);
   const tot = save.stars.reduce((a, b) => a + b, 0);
-  let h = `<h1>Flughafen‑Valet</h1><p>Übernimm Kundenautos am Terminal, parke sie auf dem richtigen Feld und fahre per Rohrpost zurück. Konto: <b>${save.cash} €</b> · Sterne: <b>${tot}/${SHIFTS.length * 3}</b></p><div class="shifts">`;
+  let h = `<h1 id="mtitle">Flughafen‑Valet</h1><p>Übernimm Kundenautos am Terminal, parke sie auf dem richtigen Feld und fahre per Rohrpost zurück. Konto: <b>${save.cash} €</b> · Sterne: <b>${tot}/${SHIFTS.length * 3}</b></p><div class="shifts">`;
   SHIFTS.forEach((s, i) => {
-    const lock = i > 0 && !save.stars[i - 1];
+    const lock = !admin.on && i > 0 && !save.stars[i - 1];
     h += `<button class="shift ${lock ? 'lock' : ''}" data-a="shift" data-i="${i}" ${lock ? 'disabled' : ''}><b>${i + 1}. ${s.name}${s.night ? ' 🌙' : ''}</b><small>${lock ? 'Schließe die vorige Schicht ab' : s.sub}</small><span class="stars">${lock ? '🔒' : stars(save.stars[i] || 0)}</span> <small style="display:inline">${s.jobs.length} Autos</small></button>`;
   });
-  h += `</div><div class="row"><button class="btn" data-a="help">So geht’s</button><a class="btn" href="../">← Spielwiese</a></div>`;
+  h += `</div><div class="row"><button class="btn" data-a="help">So geht’s</button><a class="btn" href="../">← Spielwiese</a>${admin.on ? '<button class="btn" data-a="adm">🛠 Admin</button>' : ''}</div>`;
   showScreen(h);
+  const mt = $('mtitle'); if (mt) { let n = 0, t0 = 0; mt.addEventListener('click', () => { const now = Date.now(); n = now - t0 < 800 ? n + 1 : 1; t0 = now; if (n >= 5 && !admin.on) { setAdmin(true); sfx.fanfare(); menu(); toast('Admin-Modus aktiv', 'good', 1800); } }); }
 }
 function helpPanel(back) {
   showScreen(`<h2>So geht’s</h2>
@@ -776,8 +785,51 @@ $('panel').addEventListener('click', e => {
   else if (a === 'help') helpPanel(G && G.paused ? 'resume' : 'menu');
   else if (a === 'resume') { G.paused = false; closeScreen(); }
   else if (a === 'restart') { startShift(G.idx); }
+  else if (a.startsWith('adm')) adminCmd(a, i);
 });
 $('panel').addEventListener('pointerdown', e => e.stopPropagation());
+
+/* ---------------- Admin-Befehle ---------------- */
+function adminPanel() {
+  const inGame = G && G.phase !== 'done';
+  if (inGame) { if (screenOn && !G.paused) return; G.paused = true; }
+  const on = v => v ? '✅' : '⬜';
+  const row = (a, t, extra) => `<button class="btn" data-a="${a}" ${extra || ''}>${t}</button>`;
+  let h = `<h2>🛠 Admin</h2><p>Aktiv – Ergebnisse aus Admin-Läufen zählen nicht für Sterne und Konto.${inGame ? ' Schicht ' + (G.idx + 1) + ', Auftrag ' + (G.ji + 1) + '/' + G.w.jobs.length + '.' : ''}</p><div class="row">`;
+  h += row('adm:unlock', '🔓 Alle Level: 3 Sterne') + row('adm:cash', '💶 +1000 €') + row('adm:reset', '🗑 Spielstand löschen');
+  if (inGame) {
+    h += `</div><div class="row">` + row('adm:god', on(admin.god) + ' Gott-Modus (keine Treffer)') + row('adm:park', '🅿 Sofort einparken') + row('adm:skip', '⏭ Auftrag überspringen') + row('adm:tocar', '🚶 Zum Auto') + row('adm:tostation', '🚇 Zur Station') + row('adm:fixcar', '🔧 Gespann geradeziehen');
+    h += `</div><div class="row">` + SHIFTS.map((s, k) => `<button class="btn" data-a="adm:shift" data-i="${k}">${k + 1}</button>`).join('');
+  }
+  h += `</div><div class="row">` + row('adm:off', 'Admin ausschalten') + (inGame ? `<button class="btn main" data-a="resume">Weiter</button>` : `<button class="btn main" data-a="menu">Menü</button>`) + `</div>`;
+  showScreen(h);
+}
+function adminCmd(a, i) {
+  const c = a.slice(4); const inGame = G && G.phase !== 'done';
+  if (c === 'unlock') { save.stars = SHIFTS.map(() => 3); persist(); toast('Alle Level 3 Sterne', 'good', 1200); }
+  else if (c === 'cash') { save.cash += 1000; persist(); toast('Konto: ' + save.cash + ' €', 'good', 1200); }
+  else if (c === 'reset') { if (!confirm('Spielstand wirklich löschen?')) return; save.stars = SHIFTS.map(() => 0); save.cash = 0; persist(); toast('Spielstand gelöscht', 'warn', 1200); }
+  else if (c === 'off') { setAdmin(false); if (inGame) { G.paused = false; closeScreen(); } else menu(); return; }
+  else if (c === 'shift') { startShift(i); G.cheat = true; return; }
+  else if (inGame) {
+    G.cheat = true;
+    if (c === 'god') admin.god = !admin.god;
+    else if (c === 'fixcar' && G.phase === 'car') { G.cs.psi = G.cs.th; G.cs.steer = 0; }
+    else if (c === 'tocar') { const q = carCenter(); const e = G.phase === 'car' ? null : C.resolveCircle(G.w, q[0] + 0.5, q[1] - 2.2, 0.34); if (e) { G.p.x = e[0]; G.p.y = e[1]; } }
+    else if (c === 'tostation') { const st = nearestStation(G.p.x, G.p.y); if (G.phase !== 'car') { G.p.x = st.door[0]; G.p.y = st.door[1]; } else toast('Erst aussteigen', 'warn', 1200); }
+    else if (c === 'park' || c === 'skip') {
+      if (!G.boarded) { const q = carCenter(); G.p.x = q[0] + 1; G.p.y = q[1] - 2.2; boardCar(false); }
+      if (G.phase === 'car') {
+        const s = G.job.slot, sp = G.spec, car = CARS[sp.car], th = s.ang + Math.PI * (s.grp === 'G' || s.grp === 'P' ? 0 : (s.dir > 0 ? 1 : 0));
+        const cl = C.comboLength(sp), ux = Math.cos(th), uy = Math.sin(th);
+        Object.assign(G.cs, { th, psi: th, v: 0, steer: 0, x: s.cx + ux * cl / 2 - ux * (car.L - car.ro), y: s.cy + uy * cl / 2 - uy * (car.L - car.ro) });
+        G.cs.gear = 1; exitCar();
+      }
+      if (c === 'skip' && G.parked) { const st = nearestStation(G.p.x, G.p.y); G.p.x = st.door[0]; G.p.y = st.door[1]; G.paused = false; closeScreen(); takeTube(st); return; }
+    }
+  }
+  adminPanel();
+}
 
 /* ---------------- Hauptschleife ---------------- */
 let last = performance.now();
@@ -790,5 +842,5 @@ function frame(now) {
 }
 menu(); if (!save.seen) helpPanel('menu');
 requestAnimationFrame(frame);
-window.__valet = { get G() { return G; }, C, inp, startShift, doAction, cam, setZoom(i) { zoomIdx = i; }, get screenOn() { return screenOn; }, closeScreen };
+window.__valet = { admin, setAdmin, adminCmd, adminPanel, get G() { return G; }, C, inp, startShift, doAction, cam, setZoom(i) { zoomIdx = i; }, get screenOn() { return screenOn; }, closeScreen };
 })();

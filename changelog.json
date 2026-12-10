@@ -2425,6 +2425,14 @@
    "art": "neu",
    "text": "Fußgänger queren die Fahrgassen – Kontakt zählt als Treffer.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-10",
+   "zeit": "02:24",
+   "spiel": "flughafen-valet",
+   "art": "neu",
+   "text": "Admin-Modus (Titel im Menü 5× antippen, F9 oder ?admin): alle Level freigeschaltet, Gott-Modus, Sofort-Einparken, Auftrag überspringen, Teleport, Geld, Spielstand zurücksetzen.",
+   "von": "Claude"
   }
  ]
 }
