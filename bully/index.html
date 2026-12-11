@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d14">
+<title>Bully – Eishockey aus der Ich-Perspektive</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='18' rx='12' ry='6' fill='%23111'/%3E%3Cellipse cx='16' cy='15' rx='12' ry='6' fill='%23333'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="board">
+    <span class="team home">BUL</span><b id="sHome">0</b>
+    <span id="mid"><span id="sClock">3:00</span><small id="sPer">1/3</small></span>
+    <b id="sAway">0</b><span class="team away">FRO</span>
+  </div>
+  <canvas id="mini" width="248" height="112"></canvas>
+  <div id="cross"></div>
+  <div id="msg"><div id="msgMain"></div><div id="msgSub"></div></div>
+  <div id="hint"></div>
+  <div id="bars">
+    <div id="charge"><i id="chargeFill"></i><span>Schuss</span></div>
+    <div id="stam"><i id="stamFill"></i><span>Ausdauer</span></div>
+  </div>
+  <div id="puckTag">PUCK</div>
+</div>
+
+<!-- Touch-Steuerung -->
+<div id="touch">
+  <div id="lookZone"></div>
+  <div id="stickZone"><div id="stickBase"><div id="knob"></div></div></div>
+  <div id="tBtns">
+    <button data-act="shoot" id="tShoot" class="big">SCHUSS</button>
+    <button data-act="pass" id="tPass">PASS</button>
+    <button data-act="check" id="tCheck">CHECK</button>
+    <button data-act="sprint" id="tSprint">SPRINT</button>
+  </div>
+  <div id="tTop">
+    <button data-act="view" id="tView" aria-label="Kamera wechseln">👁</button>
+    <button id="tPause" aria-label="Pause">⏸</button>
+  </div>
+</div>
+<div id="rotate">Bitte das Gerät quer halten</div>
+
+<!-- Hauptmenü -->
+<div id="menu" class="overlay">
+  <div class="panel wide">
+    <a class="back" href="../">← Spielwiese</a>
+    <h1>BULLY</h1>
+    <p class="lead">Eishockey aus der Ich-Perspektive · 3 gegen 3 · Prototyp</p>
+    <form id="settings" onsubmit="return false">
+      <fieldset>
+        <legend>Spiel</legend>
+        <label>Position
+          <select name="role"><option value="skater">Stürmer (Center)</option><option value="goalie">Torwart</option></select>
+        </label>
+        <label>Schwierigkeit
+          <select name="difficulty"><option value="leicht">Leicht</option><option value="normal">Normal</option><option value="schwer">Schwer</option></select>
+        </label>
+        <label>Drittel-Länge
+          <select name="periodMin"><option value="1">1 Minute</option><option value="2">2 Minuten</option><option value="3">3 Minuten</option><option value="5">5 Minuten</option><option value="10">10 Minuten</option><option value="20">20 Minuten</option></select>
+        </label>
+        <label>Anzahl Drittel
+          <select name="periods"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Regeln</legend>
+        <label class="tog"><input type="checkbox" name="offside"><span>Abseits</span></label>
+        <label class="tog"><input type="checkbox" name="icing"><span>Icing (unerlaubter Weitschuss)</span></label>
+        <label>Bei Gleichstand
+          <select name="overtime"><option value="sd">Verlängerung (Sudden Death)</option><option value="none">Unentschieden</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Optionen</legend>
+        <label>Maus/Blick-Empfindlichkeit <output id="sensVal">1.0</output>
+          <input type="range" name="sens" min="0.3" max="2.5" step="0.1">
+        </label>
+        <label class="tog"><input type="checkbox" name="invertY"><span>Blick vertikal invertieren</span></label>
+        <label class="tog"><input type="checkbox" name="marker"><span>Puck-Markierung auf Distanz</span></label>
+        <label class="tog"><input type="checkbox" name="sound"><span>Ton</span></label>
+        <label>Grafik
+          <select name="quality"><option value="hoch">Hoch (Schatten)</option><option value="niedrig">Niedrig (schneller)</option></select>
+        </label>
+        <p id="qualityNote" class="note" hidden>Grafik-Änderung gilt nach dem Neuladen der Seite.</p>
+      </fieldset>
+    </form>
+    <div class="row">
+      <button id="btnStart" class="primary">Aufs Eis!</button>
+      <button id="btnHelp">Steuerung</button>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay hidden">
+  <div class="panel">
+    <h2>Steuerung</h2>
+    <h3>Stürmer</h3>
+    <table>
+      <tr><td>W A S D</td><td>Laufen (S bremst)</td><td>Wischen links</td></tr>
+      <tr><td>Maus</td><td>Blick und Zielen mit dem Fadenkreuz</td><td>Wischen rechts</td></tr>
+      <tr><td>Shift</td><td>Sprint (kostet Ausdauer)</td><td>Stick ganz auslenken</td></tr>
+      <tr><td>Linksklick halten</td><td>Schuss aufladen, loslassen schießt aufs Fadenkreuz</td><td>SCHUSS</td></tr>
+      <tr><td>Linksklick ohne Puck</td><td>Stockcheck (Puck abluchsen)</td><td>SCHUSS</td></tr>
+      <tr><td>Rechtsklick / E</td><td>Pass zum Mitspieler in Blickrichtung, ohne Puck: Pass fordern</td><td>PASS</td></tr>
+      <tr><td>Leertaste</td><td>Bodycheck</td><td>CHECK</td></tr>
+      <tr><td>V</td><td>Kamera: Ich-Perspektive / Schulterblick</td><td>👁</td></tr>
+      <tr><td>Esc</td><td>Pause</td><td>⏸</td></tr>
+    </table>
+    <p>Beim Bully: im Moment klicken, in dem der Puck aufs Eis fällt. Hohe Schüsse: Fadenkreuz auf die obere Torecke richten.</p>
+    <h3>Torwart</h3>
+    <table>
+      <tr><td>W A S D</td><td>Im Torraum bewegen</td><td>Stick</td></tr>
+      <tr><td>Linksklick halten</td><td>Butterfly (unten dicht)</td><td>BUTTERFLY</td></tr>
+      <tr><td>Leertaste</td><td>Hechtsprung zur Seite</td><td>HECHT</td></tr>
+      <tr><td>Klick mit Puck</td><td>Puck zum Mitspieler passen</td><td>PASS</td></tr>
+    </table>
+    <div class="row"><button id="btnHelpClose" class="primary">Verstanden</button></div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>Pause</h2>
+    <div class="col">
+      <button id="btnResume" class="primary">Weiter</button>
+      <button id="btnRestart">Neues Spiel</button>
+      <button id="btnQuit">Hauptmenü</button>
+    </div>
+  </div>
+</div>
+
+<div id="break" class="overlay hidden">
+  <div class="panel">
+    <h2 id="breakTitle">Drittelpause</h2>
+    <p id="breakSub"></p>
+    <div class="row"><button id="btnBreak" class="primary">Weiter</button></div>
+  </div>
+</div>
+
+<div id="end" class="overlay hidden">
+  <div class="panel">
+    <h2 id="endTitle">Spielende</h2>
+    <p id="endScore" class="score"></p>
+    <p id="endStats"></p>
+    <div class="row"><button id="btnAgain" class="primary">Nochmal</button><button id="btnEndMenu">Hauptmenü</button></div>
+  </div>
+</div>
+
+<noscript>Bully braucht JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

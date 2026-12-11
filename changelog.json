@@ -46,7 +46,8 @@
   "mindshift": "MindShift",
   "strandgold": "Strandgold",
   "bloom-bazaar": "Bloom Bazaar",
-  "flughafen-valet": "Flughafen-Valet"
+  "flughafen-valet": "Flughafen-Valet",
+  "bully": "Bully"
  },
  "eintraege": [
   {
@@ -2424,6 +2425,14 @@
    "spiel": "flughafen-valet",
    "art": "neu",
    "text": "Fußgänger queren die Fahrgassen – Kontakt zählt als Treffer.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-11",
+   "zeit": "20:50",
+   "spiel": "bully",
+   "art": "neu",
+   "text": "Neues Spiel: Eishockey aus der Ich-Perspektive, 3 gegen 3 mit Torwart, als Stürmer oder Torwart spielbar, mit einstellbaren Regeln (Drittel, Abseits, Icing, Verlängerung) und Touch-Steuerung.",
    "von": "Claude"
   }
  ]
