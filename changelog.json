@@ -48,7 +48,8 @@
   "bloom-bazaar": "Bloom Bazaar",
   "flughafen-valet": "Flughafen-Valet",
   "bully": "Bully",
-  "hortmeister": "Hortmeister"
+  "hortmeister": "Hortmeister",
+  "drachenschieber": "Drachenschieber"
  },
  "eintraege": [
   {
@@ -2458,6 +2459,14 @@
    "spiel": "hortmeister",
    "art": "neu",
    "text": "Ormgard liegt jetzt sichtbar in der Höhle. Halten zeigt ein Stück unter der Lupe, das Samtkissen dient als Ablage, der Blick lässt sich drehen.",
+   "von": "Roiizzza"
+  },
+  {
+   "datum": "2026-12-13",
+   "zeit": "22:19",
+   "spiel": "drachenschieber",
+   "art": "neu",
+   "text": "Neues Spiel (Prototyp): Münzschieber im Drachenhort mit Schätzen, Rubinmünzen und Münzregen. Nur Spielmünzen.",
    "von": "Roiizzza"
   }
  ]
