@@ -47,7 +47,8 @@
   "strandgold": "Strandgold",
   "bloom-bazaar": "Bloom Bazaar",
   "flughafen-valet": "Flughafen-Valet",
-  "bully": "Bully"
+  "bully": "Bully",
+  "hortmeister": "Hortmeister"
  },
  "eintraege": [
   {
@@ -2434,6 +2435,14 @@
    "art": "neu",
    "text": "Neues Spiel: Eishockey aus der Ich-Perspektive, 3 gegen 3 mit Torwart, als Stürmer oder Torwart spielbar, mit einstellbaren Regeln (Drittel, Abseits, Icing, Verlängerung) und Touch-Steuerung.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-13",
+   "zeit": "19:43",
+   "spiel": "hortmeister",
+   "art": "neu",
+   "text": "Neues Spiel (Prototyp): Schatzhaufen einer schlafenden Drachin mit dem Daumen nach Gold und Silber sortieren, ohne sie zu wecken. Deutsch und Englisch.",
+   "von": "Roiizzza"
   }
  ]
 }
