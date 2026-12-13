@@ -23,3 +23,7 @@ Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und de
 ## Timber & Craft
 
 `timber-craft/` ist ein Godot-4.3-Web-Export (Compatibility-Renderer, ohne Threads). Fällen, verarbeiten, verkaufen, aufrüsten. Läuft auf Handy (Touch-Joystick) und PC. Der Spielstand liegt unter dem localStorage-Schlüssel `timber-craft:save`.
+
+## Sunshy
+
+`sunshy/` ist ein Godot-4.7.2-Web-Export (Compatibility-Renderer, ohne Threads). Schattenrätsel mit 100 Leveln: Sonne über den Bogen ziehen, bis ein Schattenweg zur Kellertür führt. Läuft auf Handy (Touch) und PC (Maus oder Pfeiltasten + Leertaste). Der Spielstand liegt unter dem localStorage-Schlüssel `sunshy:save`.

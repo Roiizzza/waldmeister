@@ -50,7 +50,8 @@
   "flughafen-valet": "Flughafen-Valet",
   "bully": "Bully",
   "hortmeister": "Hortmeister",
-  "drachenschieber": "Drachenschieber"
+  "drachenschieber": "Drachenschieber",
+  "sunshy": "Sunshy"
  },
  "eintraege": [
   {
@@ -2477,6 +2478,14 @@
    "art": "neu",
    "text": "Neues Spiel (Prototyp): Bäume fällen, Stämme an Säge, Drehbank, CNC-Fräse und Schleifer verarbeiten, Produkte und Kundenaufträge verkaufen und die Werkstatt aufrüsten. Mit Anleitungen, Timing-Minispiel sowie Touch-Steuerung für Handys (Joystick und Aktionsknopf).",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-13",
+   "zeit": "23:49",
+   "spiel": "sunshy",
+   "art": "neu",
+   "text": "Neues Spiel (Prototyp): Schattenrätsel mit 100 Leveln. Dreh die Sonne, bis die Schatten der Häuser einen sicheren Weg zur Kellertür bauen. Mit Luken, Schlüsseln, Zeitlimit und Jägern.",
+   "von": "TakiBak"
   }
  ]
 }
