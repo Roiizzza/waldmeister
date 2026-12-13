@@ -12,6 +12,7 @@
   "bohrinsel": "Bohrinsel",
   "sternenschmied": "Sternenschmied",
   "arkhero": "Arkhero",
+  "timber-craft": "Timber & Craft",
   "nachtschicht": "Nachtschicht 03:17",
   "mech-evolution": "Mech Evolution",
   "magnet-mech": "Magnet Mech",
@@ -2468,6 +2469,14 @@
    "art": "neu",
    "text": "Neues Spiel (Prototyp): Münzschieber im Drachenhort mit Schätzen, Rubinmünzen und Münzregen. Nur Spielmünzen.",
    "von": "Roiizzza"
+  },
+  {
+   "datum": "2026-12-13",
+   "zeit": "22:40",
+   "spiel": "timber-craft",
+   "art": "neu",
+   "text": "Neues Spiel (Prototyp): Bäume fällen, Stämme an Säge, Drehbank, CNC-Fräse und Schleifer verarbeiten, Produkte und Kundenaufträge verkaufen und die Werkstatt aufrüsten. Mit Anleitungen, Timing-Minispiel sowie Touch-Steuerung für Handys (Joystick und Aktionsknopf).",
+   "von": "Claude"
   }
  ]
 }

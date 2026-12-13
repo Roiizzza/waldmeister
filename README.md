@@ -19,3 +19,7 @@ Kurz: Vor dem Arbeiten `git pull` und `git config user.name "Dein Name"`. Nach j
 Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und den automatisch erzeugten Verlauf aller Commits.
 
 **Wichtig für alle:** Jedes Spiel bleibt in seinem eigenen Ordner und darf andere Spiele und deren Speicherstände nicht verändern. Details stehen in `CLAUDE.md` unter „Spiele sind voneinander getrennt“.
+
+## Timber & Craft
+
+`timber-craft/` ist ein Godot-4.3-Web-Export (Compatibility-Renderer, ohne Threads). Fällen, verarbeiten, verkaufen, aufrüsten. Läuft auf Handy (Touch-Joystick) und PC. Der Spielstand liegt unter dem localStorage-Schlüssel `timber-craft:save`.
