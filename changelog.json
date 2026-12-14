@@ -2486,6 +2486,14 @@
    "art": "neu",
    "text": "Neues Spiel (Prototyp): Schattenrätsel mit 100 Leveln. Dreh die Sonne, bis die Schatten der Häuser einen sicheren Weg zur Kellertür bauen. Mit Luken, Schlüsseln, Zeitlimit und Jägern.",
    "von": "TakiBak"
+  },
+  {
+   "datum": "2026-12-14",
+   "zeit": "15:07",
+   "spiel": "sunshy",
+   "art": "fix",
+   "text": "Los pendelt nicht mehr zwischen zwei Schirmen hin und her: Das Wesen geht jetzt zuerst zu Plätzen, an denen es noch nicht war. Betraf Level 7 und viele spätere Level.",
+   "von": "TakiBak"
   }
  ]
 }
