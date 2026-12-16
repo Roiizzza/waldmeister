@@ -2494,6 +2494,14 @@
    "art": "fix",
    "text": "Los pendelt nicht mehr zwischen zwei Schirmen hin und her: Das Wesen geht jetzt zuerst zu Plätzen, an denen es noch nicht war. Betraf Level 7 und viele spätere Level.",
    "von": "TakiBak"
+  },
+  {
+   "datum": "2026-12-16",
+   "zeit": "21:50",
+   "spiel": "sunshy",
+   "art": "fix",
+   "text": "Level 22 „Unter dem Pflaster“ hängt nicht mehr an einer knappen Schattenkante: Ein kleines Haus sorgt für einen sicheren Schattenweg.",
+   "von": "TakiBak"
   }
  ]
 }
