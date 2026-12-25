@@ -17,6 +17,7 @@ func erzeuge() -> void:
 	_baue_netz()
 	_baue_kollision()
 	_baue_deko()
+	_baue_modelle()
 
 func _lade_echt() -> bool:
 	var f := FileAccess.open("res://data/hoehe.bin", FileAccess.READ)
@@ -155,12 +156,6 @@ func _baue_deko() -> void:
 	licht.omni_range = 18.0
 	licht.position = lager + Vector3(0, 2, -6)
 	add_child(licht)
-	# Wasserstelle
-	var teich := CylinderMesh.new()
-	teich.top_radius = 4.0
-	teich.bottom_radius = 4.0
-	teich.height = 0.3
-	_klotz(teich, Color("2f8fc0"), lager + Vector3(12, 0.1, 4))
 	# Fluss im erzeugten Canyon
 	if not echt:
 		var wasser := PlaneMesh.new()
@@ -191,3 +186,76 @@ func _baue_deko() -> void:
 	gruen.albedo_color = Color("5d6b32")
 	mmi.material_override = gruen
 	add_child(mmi)
+
+# ---------- Modelle aus der Asset-Fabrik ----------
+func _grenzen(n: Node, t: Transform3D, teile: Array) -> void:
+	if n is Node3D:
+		t = t * n.transform
+	if n is MeshInstance3D:
+		teile.append([n, t * n.get_aabb()])
+	for k in n.get_children():
+		_grenzen(k, t, teile)
+
+# Stellt ein Modell mit gewünschter Höhe auf den Boden
+func _modell(datei: String, x: float, z: float, hoch: float, dreh := 0.0, fest := true, ton := Color.WHITE) -> void:
+	var m: Node3D = load("res://modelle/%s.glb" % datei).instantiate()
+	var teile: Array = []
+	_grenzen(m, Transform3D.IDENTITY, teile)
+	var box: AABB = teile[0][1]
+	for t in teile:
+		box = box.merge(t[1])
+		var mi: MeshInstance3D = t[0]
+		mi.visibility_range_end = 450.0
+		if ton != Color.WHITE:
+			for i in mi.mesh.get_surface_count():
+				var mat: BaseMaterial3D = mi.mesh.surface_get_material(i).duplicate()
+				mat.albedo_color = ton
+				mi.set_surface_override_material(i, mat)
+	var s := hoch / box.size.y
+	var halter := Node3D.new()
+	halter.position = Vector3(x, hoehe(x, z) - 0.05, z)
+	halter.rotation.y = dreh
+	m.scale *= s
+	m.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z) * s
+	halter.add_child(m)
+	if fest:
+		var koerper := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var form := CylinderShape3D.new()
+		form.radius = min(box.size.x, box.size.z) * s * 0.3
+		form.height = hoch
+		cs.shape = form
+		cs.position.y = hoch * 0.5
+		koerper.add_child(cs)
+		halter.add_child(koerper)
+	add_child(halter)
+
+func _baue_modelle() -> void:
+	# Lager
+	_modell("brunnen", 12, 4, 3.2)
+	_modell("werkbank", -7, -3, 1.5, 0.8)
+	_modell("truhe", -6, 2, 1.0, 1.9)
+	_modell("kiste", -8.5, 4, 1.1, 0.3)
+	_modell("rucksack", -5, 3.5, 0.7, 2.4, false)
+	_modell("wegweiser", -3, 14, 2.4, 3.1)
+	_modell("lore", 16, -12, 1.6, 0.6)
+	# Wahrzeichen (Bogen ohne Kollision, damit man hindurchgehen kann)
+	var sandstein := Color(1.0, 0.66, 0.45)
+	_modell("felsbogen", 0, 60, 14.0, 0.0, false, sandstein)
+	_modell("felsbogen", -360, 480, 22.0, 0.9, false, sandstein)
+	_modell("stele", -240, 320, 4.0)
+	_modell("stele", -600, 800, 6.0)
+	_modell("stele", -1080, 1440, 8.0)
+	# Verstreut
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for eintrag in [["kaktus", 90, 2.0, 4.5], ["baumstumpf", 30, 0.6, 1.2], ["steinhaufen", 30, 1.0, 2.5]]:
+		var gesetzt := 0
+		while gesetzt < eintrag[1]:
+			var x := rng.randf_range(-600.0, 600.0)
+			var z := rng.randf_range(-600.0, 600.0)
+			# nur auf halbwegs flachem Boden, nicht mitten im Lager
+			if Vector2(x, z).length() < 25.0 or abs(hoehe(x + 2, z) - hoehe(x - 2, z)) > 1.5 or abs(hoehe(x, z + 2) - hoehe(x, z - 2)) > 1.5:
+				continue
+			_modell(eintrag[0], x, z, rng.randf_range(eintrag[2], eintrag[3]), rng.randf() * TAU)
+			gesetzt += 1

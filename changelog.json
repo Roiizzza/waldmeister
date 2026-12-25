@@ -2511,6 +2511,14 @@
    "art": "neu",
    "text": "Erster Prototyp: Canyon erkunden, sprinten, springen, klettern, Wasser am Lager auffüllen, Menüs und Test-Adminbereich.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "00:08",
+   "spiel": "grand-canyon",
+   "art": "besser",
+   "text": "Neue 3D-Modelle aus der Asset-Fabrik: Brunnen, Lagerausrüstung, Felsbögen, Kakteen, Steinhaufen und Wegmarken.",
+   "von": "Claude"
   }
  ]
 }
