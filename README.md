@@ -27,3 +27,7 @@ Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und de
 ## Sunshy
 
 `sunshy/` ist ein Godot-4.7.2-Web-Export (Compatibility-Renderer, ohne Threads). Schattenrätsel mit 100 Leveln: Sonne über den Bogen ziehen, bis ein Schattenweg zur Kellertür führt. Läuft auf Handy (Touch) und PC (Maus oder Pfeiltasten + Leertaste). Der Spielstand liegt unter dem localStorage-Schlüssel `sunshy:save`.
+
+## Grand Canyon Survival
+
+`grand-canyon/` ist ein Godot-4.4.1-Web-Export (ohne Threads), Quelle in `grand-canyon/quelle/`. Spielstand: `grand-canyon-save.cfg`. Adminbereich zum Testen: `grand-canyon/?admin=1`.

@@ -51,7 +51,8 @@
   "bully": "Bully",
   "hortmeister": "Hortmeister",
   "drachenschieber": "Drachenschieber",
-  "sunshy": "Sunshy"
+  "sunshy": "Sunshy",
+  "grand-canyon": "Grand Canyon Survival"
  },
  "eintraege": [
   {
@@ -2502,6 +2503,14 @@
    "art": "fix",
    "text": "Level 22 „Unter dem Pflaster“ hängt nicht mehr an einer knappen Schattenkante: Ein kleines Haus sorgt für einen sicheren Schattenweg.",
    "von": "TakiBak"
+  },
+  {
+   "datum": "2026-12-25",
+   "zeit": "23:54",
+   "spiel": "grand-canyon",
+   "art": "neu",
+   "text": "Erster Prototyp: Canyon erkunden, sprinten, springen, klettern, Wasser am Lager auffüllen, Menüs und Test-Adminbereich.",
+   "von": "Claude"
   }
  ]
-}
+}
