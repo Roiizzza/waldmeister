@@ -15,11 +15,14 @@ func _tasten() -> Dictionary:
 		"klettern": [Vector2(s.x - 240, s.y - 80), 52.0, "Klettern"],
 		"sprint": [Vector2(s.x - 90, s.y - 240), 52.0, "Sprint"],
 		"menue": [Vector2(s.x - 60, 55), 40.0, "Menü"],
+		"angriff": [Vector2(s.x - 230, s.y - 200), 56.0, "Angriff"],
+		"nutzen": [Vector2(s.x - 370, s.y - 90), 52.0, "Nutzen"],
+		"essen": [Vector2(s.x - 90, s.y - 370), 40.0, "Essen"],
 	}
 	if spiel.admin_erlaubt:
 		t["admin"] = [Vector2(s.x - 160, 55), 40.0, "Admin"]
 		if spieler.fliegen:
-			t["runter"] = [Vector2(s.x - 240, s.y - 200), 52.0, "Runter"]
+			t["runter"] = [Vector2(s.x - 370, s.y - 220), 52.0, "Runter"]
 	return t
 
 func loslassen() -> void:
@@ -55,6 +58,12 @@ func _druecke(i: int, pos: Vector2) -> void:
 		if pos.distance_to(t[k][0]) <= t[k][1]:
 			if k == "menue":
 				spiel._zeige.call_deferred(spiel.pausemenue)
+			elif k == "angriff":
+				spiel.spiel.angriff()
+			elif k == "nutzen":
+				spiel.spiel.nutze.call_deferred()
+			elif k == "essen":
+				spiel.spiel.iss()
 			elif k == "admin":
 				spiel._zeige.call_deferred(spiel.admin)
 			else:

@@ -2,10 +2,15 @@ extends Node3D
 
 const Welt := preload("res://welt.gd")
 const Spieler := preload("res://spieler.gd")
+const Spiel := preload("res://spiel.gd")
 const SPEICHER := "user://grand-canyon-save.cfg"
 const ZONEN := [[0.0, "Zone 1: Lagergebiet"], [400.0, "Zone 2: Rote Wände"], [1000.0, "Zone 3: Flussschlucht"], [1800.0, "Zone 4: Tiefe"]]
 
 var welt
+var spiel
+var werkbank: Control
+var _werkliste: VBoxContainer
+var beutel: Label
 var spieler
 var sonne: DirectionalLight3D
 var ui: CanvasLayer
@@ -36,6 +41,12 @@ func _ready() -> void:
 	spieler.gestorben.connect(_tod)
 	spieler.setze(welt.lager + Vector3(0, 0.2, 0))
 	spieler.kamera.make_current()
+	spiel = Spiel.new()
+	spiel.main = self
+	spiel.welt = welt
+	spiel.spieler = spieler
+	add_child(spiel)
+	spiel.starte()
 	if OS.has_feature("web"):
 		admin_erlaubt = str(JavaScriptBridge.eval("window.location.search")).contains("admin=1")
 	else:
@@ -136,6 +147,8 @@ func _baue_ui() -> void:
 		balken[eintrag[0]] = p
 	zonenlabel = _text(werte, "")
 	zonenlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	beutel = _text(werte, "", 16)
+	beutel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	debug = _text(werte, "", 14)
 	debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	debug.visible = false
@@ -150,7 +163,7 @@ func _baue_ui() -> void:
 	_knopf(h[1], "Neues Spiel", _neu)
 	_knopf(h[1], "Fortsetzen", _laden).disabled = not FileAccess.file_exists(SPEICHER)
 	_knopf(h[1], "Einstellungen", func(): _oeffne_optionen(hauptmenue))
-	_text(h[1], "Handy: links laufen, rechts wischen zum Umsehen" if DisplayServer.is_touchscreen_available() else "WASD laufen · Shift sprinten · Leertaste springen\nE halten: klettern · Esc: Pause" + ("\nF10: Adminbereich" if admin_erlaubt else ""), 15)
+	_text(h[1], "Handy: links laufen, rechts wischen zum Umsehen" if DisplayServer.is_touchscreen_available() else "WASD laufen · Shift sprinten · Leertaste springen\nE halten: klettern · Klick: Angriff\nF: nutzen · R: essen · Esc: Pause" + ("\nF10: Adminbereich" if admin_erlaubt else ""), 15)
 
 	var p := _fenster("Pause")
 	pausemenue = p[0]
@@ -158,6 +171,12 @@ func _baue_ui() -> void:
 	_knopf(p[1], "Speichern", _speichern)
 	_knopf(p[1], "Einstellungen", func(): _oeffne_optionen(pausemenue))
 	_knopf(p[1], "Zum Hauptmenü", func(): im_spiel = false; _zeige(hauptmenue))
+
+	var wb := _fenster("Werkbank")
+	werkbank = wb[0]
+	_werkliste = VBoxContainer.new()
+	wb[1].add_child(_werkliste)
+	_knopf(wb[1], "Schließen", _weiter)
 
 	var o := _fenster("Einstellungen")
 	optionen = o[0]
@@ -186,11 +205,16 @@ func _baue_ui() -> void:
 	_schalter(raster, "Infos anzeigen", func(an): debug.visible = an)
 	_schalter(raster, "Doppeltes Tempo", func(an): spieler.tempo = 2.0 if an else 1.0)
 	_knopf(raster, "Werte auffüllen", func(): spieler.leben = 100.0; spieler.ausdauer = 100.0; spieler.durst = 100.0)
-	_knopf(raster, "Zum Lager", func(): spieler.setze(welt.lager + Vector3(0, 0.5, 0)))
+	_knopf(raster, "Zum Lager", func(): spiel.verlasse_mine(); spieler.setze(welt.lager + Vector3(0, 0.5, 0)))
 	_knopf(raster, "Teleport Zone 2", func(): _teleport(600.0))
 	_knopf(raster, "Teleport Zone 3", func(): _teleport(1300.0))
 	_knopf(raster, "Teleport Zone 4", func(): _teleport(1900.0))
 	_knopf(raster, "Spielstand löschen", func(): DirAccess.remove_absolute(SPEICHER); _melde("Spielstand gelöscht"))
+	_schalter(raster, "Gegner ignorieren mich", func(an): spieler.unsichtbar = an)
+	_knopf(raster, "Material +20", func(): for k in ["Holz", "Stein", "Leder", "Erz", "Kristall", "Fleisch"]: spiel.gib(k, 20))
+	_knopf(raster, "Wolf spawnen", func(): spiel.spawne_vor_spieler("wolf"); _weiter())
+	_knopf(raster, "Echse spawnen", func(): spiel.spawne_vor_spieler("echse"); _weiter())
+	_knopf(raster, "Zur Alten Mine", func(): spiel.zum_eingang(); _weiter())
 	_text(a[1], "Tageszeit")
 	var t := HSlider.new()
 	t.min_value = 5
@@ -209,7 +233,7 @@ func _schalter(box: Node, text: String, tat: Callable) -> void:
 
 # ---------- Zustände ----------
 func _zeige(fenster: Control) -> void:
-	for f in [hauptmenue, pausemenue, optionen, admin]:
+	for f in [hauptmenue, pausemenue, optionen, admin, werkbank]:
 		f.visible = f == fenster
 	spieler.aktiv = fenster == null
 	hud.visible = im_spiel
@@ -225,7 +249,21 @@ func _weiter() -> void:
 	im_spiel = true
 	_zeige(null)
 
+func oeffne_werkbank() -> void:
+	for k in _werkliste.get_children():
+		k.queue_free()
+	for name in spiel.REZEPTE:
+		var r: Array = spiel.REZEPTE[name]
+		var teile: Array = []
+		for k in r[0]:
+			teile.append("%d/%d %s" % [spiel.inventar.get(k, 0), r[0][k], k])
+		var fertig: bool = spiel.besitz.has(name)
+		var b := _knopf(_werkliste, "%s: %s\n%s" % [name, r[1], "vorhanden" if fertig else ", ".join(teile)], func(): spiel.stelle_her(name); oeffne_werkbank())
+		b.disabled = not spiel.kann(name)
+	_zeige(werkbank)
+
 func _neu() -> void:
+	spiel.neu()
 	spieler.leben = 100.0
 	spieler.ausdauer = 100.0
 	spieler.durst = 100.0
@@ -235,7 +273,10 @@ func _neu() -> void:
 
 func _speichern() -> void:
 	var c := ConfigFile.new()
-	c.set_value("spieler", "pos", spieler.position)
+	c.set_value("spieler", "pos", welt.lager + Vector3(0, 0.2, 0) if spiel.in_mine else spieler.position)
+	c.set_value("spiel", "inventar", spiel.inventar)
+	c.set_value("spiel", "besitz", spiel.besitz)
+	c.set_value("spiel", "boss", spiel.boss_tot)
 	c.set_value("spieler", "leben", spieler.leben)
 	c.set_value("spieler", "durst", spieler.durst)
 	c.save(SPEICHER)
@@ -247,16 +288,25 @@ func _laden() -> void:
 	if c.load(SPEICHER) != OK:
 		_neu()
 		return
+	spiel.neu()
+	spiel.inventar = c.get_value("spiel", "inventar", {})
+	spiel.besitz = c.get_value("spiel", "besitz", [])
+	spiel.boss_tot = c.get_value("spiel", "boss", false)
 	spieler.setze(c.get_value("spieler", "pos", welt.lager))
 	spieler.leben = c.get_value("spieler", "leben", 100.0)
 	spieler.durst = c.get_value("spieler", "durst", 100.0)
 	_weiter()
 
 func _tod() -> void:
-	_neu()
-	_melde("Du bist gestorben und wieder am Lager.")
+	spiel.tod()
+	spieler.leben = 100.0
+	spieler.ausdauer = 100.0
+	spieler.durst = 100.0
+	spieler.setze(welt.lager + Vector3(0, 0.2, 0))
+	_melde("Du bist gestorben. Dein Rucksack liegt dort, wo es passiert ist.")
 
 func _teleport(abstand: float) -> void:
+	spiel.verlasse_mine()
 	var x: float = welt.lager.x - abstand * 0.6
 	var z: float = welt.lager.z + abstand * 0.8
 	spieler.setze(Vector3(x, welt.hoehe(x, z) + 1.0, z))
@@ -269,7 +319,11 @@ func _melde(t: String) -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.pressed or e.echo:
 		return
-	if e.physical_keycode == KEY_F10 and admin_erlaubt and im_spiel:
+	if spieler.aktiv and e.physical_keycode == KEY_F:
+		spiel.nutze()
+	elif spieler.aktiv and e.physical_keycode == KEY_R:
+		spiel.iss()
+	elif e.physical_keycode == KEY_F10 and admin_erlaubt and im_spiel:
 		if admin.visible:
 			_weiter()
 		else:
@@ -283,6 +337,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	# Im Browser gibt Esc die Maus frei: Klick holt sie zurück
 	if e is InputEventMouseButton and e.pressed and spieler.aktiv and not mobil:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and e.button_index == MOUSE_BUTTON_LEFT:
+			spiel.angriff()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _process(dt: float) -> void:
@@ -294,6 +350,14 @@ func _process(dt: float) -> void:
 			zonenlabel.text = "%s  (%d m zum Lager)" % [z[1], int(abstand)]
 	if debug.visible:
 		debug.text = "FPS %d\nPosition %d / %d / %d\n%s" % [Engine.get_frames_per_second(), spieler.position.x, spieler.position.y, spieler.position.z, "USGS-Gelände" if welt.echt else "erzeugtes Gelände"]
+	spieler.schutz = 0.7 if spiel.besitz.has("Lederkleidung") else 1.0
+	var teile: Array = []
+	for k in spiel.inventar:
+		if spiel.inventar[k] > 0:
+			teile.append("%s %d" % [k, spiel.inventar[k]])
+	beutel.text = "  ".join(teile)
+	if spiel.in_mine:
+		zonenlabel.text = "Alte Mine"
 	_hinweiszeit -= dt
 	if _hinweiszeit <= 0.0:
-		hinweis.text = ""
+		hinweis.text = spiel.hinweistext() if spieler.aktiv else ""

@@ -8,6 +8,10 @@ var ausdauer := 100.0
 var durst := 100.0
 var unverwundbar := false
 var fliegen := false
+var unsichtbar := false
+var schutz := 1.0
+var waffe: Node3D
+var _schwung := 0.0
 var tempo := 1.0
 var klettert := false
 var _fallstart := 0.0
@@ -38,6 +42,15 @@ func _ready() -> void:
 	_teil(Vector3(0.2, 0.6, 0.25), Vector3(-0.17, 0.3, 0), Color("4a3b2a"))
 	_teil(Vector3(0.2, 0.6, 0.25), Vector3(0.17, 0.3, 0), Color("4a3b2a"))
 	_teil(Vector3(0.45, 0.55, 0.25), Vector3(0, 1.05, 0.3), Color("8a5a2b"))
+	waffe = Node3D.new()
+	waffe.position = Vector3(0.42, 1.05, 0)
+	figur.add_child(waffe)
+	var stiel := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.08, 0.08, 0.9)
+	stiel.mesh = sm
+	stiel.position.z = -0.35
+	waffe.add_child(stiel)
 	drehpunkt = Node3D.new()
 	drehpunkt.position.y = 1.6
 	add_child(drehpunkt)
@@ -69,6 +82,15 @@ func _unhandled_input(e: InputEvent) -> void:
 func schaue(d: Vector2) -> void:
 	drehpunkt.rotate_y(-d.x * maus)
 	arm.rotation.x = clampf(arm.rotation.x - d.y * maus, -1.3, 0.8)
+
+func schwung() -> void:
+	_schwung = 0.25
+
+func verletze(s: float) -> void:
+	if not unverwundbar:
+		leben -= s * schutz
+		if leben <= 0.0:
+			gestorben.emit()
 
 func setze(pos: Vector3) -> void:
 	position = pos
@@ -112,11 +134,13 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	if richtung.length() > 0.1:
 		figur.rotation.y = lerp_angle(figur.rotation.y, atan2(-richtung.x, -richtung.z), 12.0 * dt)
+	_schwung -= dt
+	waffe.rotation.x = -sin(clampf(_schwung / 0.25, 0.0, 1.0) * PI) * 1.4
 	_fallschaden()
 	_werte(dt, sprint)
 	# Sicherheitsnetz: nie unter das Gelände fallen
 	var boden: float = welt.hoehe(position.x, position.z)
-	if position.y < boden - 5.0:
+	if position.y < boden - 5.0 and position.y > -100.0:
 		setze(Vector3(position.x, boden + 1.0, position.z))
 	position.x = clampf(position.x, -welt.HALB + 2.0, welt.HALB - 2.0)
 	position.z = clampf(position.z, -welt.HALB + 2.0, welt.HALB - 2.0)

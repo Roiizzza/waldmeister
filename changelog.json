@@ -2519,6 +2519,14 @@
    "art": "besser",
    "text": "Neue 3D-Modelle aus der Asset-Fabrik: Brunnen, Lagerausrüstung, Felsbögen, Kakteen, Steinhaufen und Wegmarken.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "00:14",
+   "spiel": "grand-canyon",
+   "art": "neu",
+   "text": "Tiere in vier Zonen, Kampf, Sammeln, Werkbank mit fünf Gegenständen und die Alte Mine mit Riesenskorpion und Schatztruhe.",
+   "von": "Claude"
   }
  ]
 }

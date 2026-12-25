@@ -197,7 +197,7 @@ func _grenzen(n: Node, t: Transform3D, teile: Array) -> void:
 		_grenzen(k, t, teile)
 
 # Stellt ein Modell mit gewünschter Höhe auf den Boden
-func _modell(datei: String, x: float, z: float, hoch: float, dreh := 0.0, fest := true, ton := Color.WHITE) -> void:
+func _modell(datei: String, x: float, z: float, hoch: float, dreh := 0.0, fest := true, ton := Color.WHITE) -> Node3D:
 	var m: Node3D = load("res://modelle/%s.glb" % datei).instantiate()
 	var teile: Array = []
 	_grenzen(m, Transform3D.IDENTITY, teile)
@@ -205,7 +205,7 @@ func _modell(datei: String, x: float, z: float, hoch: float, dreh := 0.0, fest :
 	for t in teile:
 		box = box.merge(t[1])
 		var mi: MeshInstance3D = t[0]
-		mi.visibility_range_end = 450.0
+		mi.visibility_range_end = 250.0
 		if ton != Color.WHITE:
 			for i in mi.mesh.get_surface_count():
 				var mat: BaseMaterial3D = mi.mesh.surface_get_material(i).duplicate()
@@ -229,6 +229,7 @@ func _modell(datei: String, x: float, z: float, hoch: float, dreh := 0.0, fest :
 		koerper.add_child(cs)
 		halter.add_child(koerper)
 	add_child(halter)
+	return halter
 
 func _baue_modelle() -> void:
 	# Lager
@@ -249,7 +250,7 @@ func _baue_modelle() -> void:
 	# Verstreut
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	for eintrag in [["kaktus", 90, 2.0, 4.5], ["baumstumpf", 30, 0.6, 1.2], ["steinhaufen", 30, 1.0, 2.5]]:
+	for eintrag in [["kaktus", 45, 2.0, 4.5]]:
 		var gesetzt := 0
 		while gesetzt < eintrag[1]:
 			var x := rng.randf_range(-600.0, 600.0)
