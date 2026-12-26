@@ -40,12 +40,37 @@ addEventListener('touchend',function(){
 },true);
 })();
 (function(){
-const engine=new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11498668,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}),l=document.getElementById('laden'),t=document.getElementById('text'),b=document.getElementById('balken');
+const engine=new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11253096,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}),l=document.getElementById('laden'),t=document.getElementById('text'),b=document.getElementById('balken');
 function fehler(m){t.textContent=m;document.getElementById('bahn').style.display='none'}
 const fehlt=Engine.getMissingFeatures({threads:false});
 if(fehlt.length){fehler('Dein Browser kann das Spiel nicht starten: '+fehlt.join(', '));return}
 engine.startGame({onProgress:function(a,g){if(g>0){b.style.width=Math.min(100,100*a/g)+'%';if(a>=g)t.textContent='Schlucht wird gebaut …'}}})
  .then(function(){l.remove()},function(e){console.error(e);fehler('Das Spiel konnte nicht starten. Bitte lade die Seite neu.')});
+})();
+// Musik: zwei Stücke, Wechsel auf den Schlag, Schleife mit ausschwingendem Ende. Vorgaben wie in scripts/musik.gd
+(function(){
+const S={menue:{schleife:168,schlag:.75,aus:1.8},flug:{schleife:144,schlag:.5,aus:2.2}},LAUT=.45,LEISE=.14;
+let c=null,ziel='menue',jetzt='',leise=false,an=true,uhr=0;const p={},vorn={menue:0,flug:0};
+function baue(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return false;c=new A();
+ for(const n in S)p[n]=[0,1].map(function(i){const e=new Audio('musik_'+n+'.mp3');e.preload=i?'none':'auto';const g=c.createGain();g.gain.value=0;c.createMediaElementSource(e).connect(g);g.connect(c.destination);return{e:e,g:g.gain}});return true}
+function blende(g,w,t){const z=c.currentTime;g.cancelScheduledValues(z);g.setValueAtTime(g.value,z);g.linearRampToValueAtTime(w,z+t)}
+function starte(n){const v=vorn[n]=1-vorn[n],q=p[n][v];q.e.currentTime=0;blende(q.g,leise?LEISE:LAUT,.02);const r=q.e.play();if(r)r.catch(function(){});jetzt=n}
+function weg(n){p[n].forEach(function(q){if(!q.e.paused){blende(q.g,0,S[n].aus);setTimeout(function(){if(jetzt!==n)q.e.pause()},S[n].aus*1000+100)}})}
+function wechsle(){clearTimeout(uhr);if(ziel===jetzt||!c)return;let w=0;const alt=jetzt;
+ if(alt){const q=p[alt][vorn[alt]].e;if(!q.paused){const t=S[alt].schlag;w=t-q.currentTime%t-.03;if(w<0)w+=t}}
+ uhr=setTimeout(function(){if(ziel===jetzt)return;starte(ziel);if(alt)weg(alt)},w*1000)}
+window.wingMusik=function(n,l,a){const lw=l!==leise;ziel=n;leise=l;an=a;if(!c)return;
+ if(an&&!document.hidden)c.resume();else c.suspend();
+ if(!an||document.hidden){for(const k in p)p[k].forEach(function(q){q.halt=q.halt||!q.e.paused;q.e.pause()});return}
+ for(const k in p)p[k].forEach(function(q){if(q.halt){q.halt=false;const r=q.e.play();if(r)r.catch(function(){})}});
+ if(lw&&jetzt)blende(p[jetzt][vorn[jetzt]].g,leise?LEISE:LAUT,.6);wechsle()};
+setInterval(function(){if(!c||!jetzt||!an||document.hidden)return;const q=p[jetzt][vorn[jetzt]];if(!q.e.paused&&q.e.currentTime>=S[jetzt].schleife-.03)starte(jetzt)},30);
+// Browser erlauben Ton erst nach der ersten Berührung; dabei alle Spieler freischalten
+function los(){if(c)return;if(!baue())return;c.resume();for(const n in p)p[n].forEach(function(q){const r=q.e.play();if(r)r.then(function(){if(q.e.currentTime<1&&q.g.value===0&&!q.frei){q.frei=true;if(!(jetzt===n&&p[n][vorn[n]]===q))q.e.pause()}}).catch(function(){})});setTimeout(function(){wingMusik(ziel,leise,an)},60)}
+['touchend','pointerup','keydown'].forEach(function(e){addEventListener(e,los,true)});
+document.addEventListener('visibilitychange',function(){if(c)wingMusik(ziel,leise,an)});
+window.wingMusikStand=function(){return{jetzt:jetzt,ziel:ziel,an:an,ctx:c&&c.state,s:Object.keys(p).map(function(n){return p[n].map(function(q){return n+' '+(q.e.paused?'aus':'an')+' '+q.e.currentTime.toFixed(2)+' '+q.g.value.toFixed(2)})})}};
+window.wingMusikSprung=function(t){p[jetzt][vorn[jetzt]].e.currentTime=t};
 })();
 </script>
 </body>

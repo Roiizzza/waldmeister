@@ -2738,6 +2738,14 @@
    "art": "besser",
    "text": "Neuer Wingsuit-Pilot mit richtigem Körper, Helm, Rucksack, flatterndem Stoff und beweglichem Kopf, dazu sechs eigene Anzug-Designs.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "22:26",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Neue Hintergrundmusik für Menü und Flug, beim Start wechselt sie genau im Takt.",
+   "von": "Claude"
   }
  ]
 }

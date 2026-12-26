@@ -49,6 +49,7 @@ var modus := ENDLOS; var kurs := Parkour.new(); var herzen := 5; var ringe_ok :=
 var wind := 0.0                      ## Seitenwind in m/s, für Anzeige und Flug
 var naechster := {}                  ## nächster Ring für den Wegweiser
 var _kp := 60.0; var _kp_ringe := [0, 0]; var _zurueck_in := 0.0; var _pi := 0; var _phase := 0.0; var _karte := ""; var _wetter: CPUParticles3D; var _feuer := {}; var _welle: MeshInstance3D; var _welle_t := 1.0; var _welle_r := 1.0; var _funken: CPUParticles3D; var _spur_t := 0.0; var _spur_glut := Color.WHITE; var _blitz_in := 4.0; var _blitzt := 0.0
+var musik: Musik
 var canyon: Canyon; var flieger: Flieger; var hud: Hud
 var kamera: Camera3D; var spiegelbild: SubViewport; var spiegelkamera: Camera3D
 var sonne: DirectionalLight3D; var umwelt: Environment; var umwelt_spiegel: Environment; var himmel: ShaderMaterial
@@ -412,8 +413,8 @@ func _wetter_blitz(dt: float) -> void:
 func _baue_klang() -> void:
 	for n in ["stoss", "fund", "leben", "tor", "schub", "ende"]:
 		var a := AudioStreamPlayer.new(); a.stream = load("res://assets/%s.wav" % n); a.volume_db = -5; a.max_polyphony = 3; add_child(a); _klang[n] = a
-	for n in ["wind", "musik"]:
-		var a := AudioStreamPlayer.new(); a.stream = load("res://assets/%s.ogg" % n); a.stream.loop = true; a.volume_db = -12 if n == "wind" else -11; add_child(a); a.play(); _klang[n] = a
+	var w := AudioStreamPlayer.new(); w.stream = load("res://assets/wind.ogg"); w.stream.loop = true; w.volume_db = -12; add_child(w); w.play(); _klang.wind = w
+	musik = Musik.new(); add_child(musik)
 func _ton() -> void: AudioServer.set_bus_mute(0, not ton_an)
 func _spiele(n: String, hoehe := 1.0) -> void: _klang[n].pitch_scale = hoehe; _klang[n].play()
 
@@ -505,6 +506,7 @@ func salto() -> void:
 # ---------------------------------------------------------------- Flug
 func _process(dt: float) -> void:
 	_leistung(dt); dt = minf(dt, 0.05); lenkung.lies(dt)
+	musik.spiele("flug" if zustand in [FLUG, PAUSE, ENDE] else "menue", zustand in [PAUSE, ENDE], ton_an)
 	if zustand == PAUSE: return
 	Fluss.zeit = fmod(Fluss.zeit + dt, 3600.0); RenderingServer.global_shader_parameter_set("fluss_zeit", Fluss.zeit)
 	if zustand == FLUG and _zurueck_in > 0:   # trudeln, dann an den Kontrollpunkt

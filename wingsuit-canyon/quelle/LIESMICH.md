@@ -28,6 +28,8 @@ Am PC: Pfeiltasten, Leertaste Schub, R Rolle, F Salto, P Pause.
 | `scripts/lenkung.gd` | Neigungssensor und Empfindlichkeit |
 | `scripts/hud.gd` | Anzeige und Menüs |
 
+**Musik:** Menü „Across the Canyon Floor“, Flug „Crest of the Hidden Valley“. Lautstärke, Schleifenpunkt und Überblendung stehen in `scripts/musik.gd`, für den Browser zusätzlich in `web/huelle.html`. Dort liegen auch die MP3-Dateien, die neben die `index.html` gehören.
+
 **Grafik:** Die Stufen stehen in `STUFEN` in `spiel.gd`. „Automatisch“ geht bei weniger als 50 Bildern pro Sekunde eine Stufe herunter.
 
-Browser-Version: Export-Vorlage „Web“ (ohne Threads), Hülle `web/huelle.html`, Startbild `web/start.jpg` neben die `index.html` legen. Spielstand: `wingsuit-canyon-stand.cfg`. Texturen, Klänge und Musik wurden für dieses Spiel erzeugt. Schrift: Barlow Condensed (OFL).
+Browser-Version: Export-Vorlage „Web“ (ohne Threads), Hülle `web/huelle.html`, Startbild `web/start.jpg` neben die `index.html` legen. Spielstand: `wingsuit-canyon-stand.cfg`. Texturen und Klänge wurden für dieses Spiel erzeugt. Schrift: Barlow Condensed (OFL).
