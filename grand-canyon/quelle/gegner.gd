@@ -35,6 +35,7 @@ func _ready() -> void:
 	var g: float = daten[4]
 	mat = StandardMaterial3D.new()
 	mat.albedo_color = Color(daten[5])
+	preload("res://grafik.gd").randlicht(mat)
 	koerper = Node3D.new()
 	koerper.scale = Vector3.ONE * g
 	add_child(koerper)

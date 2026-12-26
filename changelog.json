@@ -2527,6 +2527,14 @@
    "art": "neu",
    "text": "Tiere in vier Zonen, Kampf, Sammeln, Werkbank mit fünf Gegenständen und die Alte Mine mit Riesenskorpion und Schatztruhe.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "01:00",
+   "spiel": "grand-canyon",
+   "art": "besser",
+   "text": "Realistischere Optik: Felsstruktur, weiche Verschattung, Wasser mit Spiegelung und Lichtmustern, Staubdunst, Randlicht, Felsbrocken und eine wehende Flagge.",
+   "von": "Claude"
   }
  ]
 }

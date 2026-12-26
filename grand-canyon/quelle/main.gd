@@ -3,11 +3,13 @@ extends Node3D
 const Welt := preload("res://welt.gd")
 const Spieler := preload("res://spieler.gd")
 const Spiel := preload("res://spiel.gd")
+const Grafik := preload("res://grafik.gd")
 const SPEICHER := "user://grand-canyon-save.cfg"
 const ZONEN := [[0.0, "Zone 1: Lagergebiet"], [400.0, "Zone 2: Rote Wände"], [1000.0, "Zone 3: Flussschlucht"], [1800.0, "Zone 4: Tiefe"]]
 
 var welt
 var spiel
+var grafik
 var werkbank: Control
 var _werkliste: VBoxContainer
 var beutel: Label
@@ -47,6 +49,13 @@ func _ready() -> void:
 	spiel.spieler = spieler
 	add_child(spiel)
 	spiel.starte()
+	grafik = Grafik.new()
+	grafik.welt = welt
+	grafik.spieler = spieler
+	grafik.sonne = sonne
+	grafik.hoch = not DisplayServer.is_touchscreen_available()
+	add_child(grafik)
+	grafik.starte()
 	if OS.has_feature("web"):
 		admin_erlaubt = str(JavaScriptBridge.eval("window.location.search")).contains("admin=1")
 	else:
@@ -65,8 +74,9 @@ func _ready() -> void:
 
 func _licht() -> void:
 	sonne = DirectionalLight3D.new()
-	sonne.rotation_degrees = Vector3(-42, 35, 0)
-	sonne.light_energy = 0.8
+	sonne.rotation_degrees = Vector3(-34, 55, 0)
+	sonne.light_energy = 1.15
+	sonne.light_color = Color("fff0dc")
 	sonne.shadow_enabled = true
 	sonne.directional_shadow_max_distance = 150.0
 	add_child(sonne)
@@ -74,16 +84,26 @@ func _licht() -> void:
 	env.background_mode = Environment.BG_SKY
 	var himmel := Sky.new()
 	var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = Color("4a82c4")
-	mat.sky_horizon_color = Color("d9c3a5")
+	mat.sky_top_color = Color("3f74b8")
+	mat.sky_horizon_color = Color("e8c49a")
+	mat.sun_angle_max = 12.0
 	mat.ground_horizon_color = Color("d9c3a5")
 	himmel.sky_material = mat
 	env.sky = himmel
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.35
+	env.ambient_light_energy = 1.15
+	env.ambient_light_color = Color("c4bcc0")
+	env.ambient_light_sky_contribution = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.4
+	# Staub: Entfernungs- und Bodennebel, leuchtet zur Sonne hin
+	env.fog_sun_scatter = 0.35
+	env.fog_height = 8.0
+	env.fog_height_density = 0.025
+	env.fog_aerial_perspective = 0.35
 	env.fog_enabled = true
-	env.fog_light_color = Color("d9c3a5")
-	env.fog_density = 0.0002
+	env.fog_light_color = Color("e0b48a")
+	env.fog_density = 0.00045
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -193,6 +213,11 @@ func _baue_ui() -> void:
 	sch.button_pressed = true
 	sch.toggled.connect(func(an): sonne.shadow_enabled = an)
 	o[1].add_child(sch)
+	var gr := CheckButton.new()
+	gr.text = "Wasserspiegelung"
+	gr.button_pressed = grafik.hoch
+	gr.toggled.connect(func(an): grafik.hoch = an)
+	o[1].add_child(gr)
 	_knopf(o[1], "Zurück", func(): _zeige(_zurueck))
 
 	var a := _fenster("Admin (Test)")
@@ -214,6 +239,7 @@ func _baue_ui() -> void:
 	_knopf(raster, "Material +20", func(): for k in ["Holz", "Stein", "Leder", "Erz", "Kristall", "Fleisch"]: spiel.gib(k, 20))
 	_knopf(raster, "Wolf spawnen", func(): spiel.spawne_vor_spieler("wolf"); _weiter())
 	_knopf(raster, "Echse spawnen", func(): spiel.spawne_vor_spieler("echse"); _weiter())
+	_knopf(raster, "Zum Fluss", func(): _zum_fluss())
 	_knopf(raster, "Zur Alten Mine", func(): spiel.zum_eingang(); _weiter())
 	_text(a[1], "Tageszeit")
 	var t := HSlider.new()
@@ -310,6 +336,15 @@ func _teleport(abstand: float) -> void:
 	var x: float = welt.lager.x - abstand * 0.6
 	var z: float = welt.lager.z + abstand * 0.8
 	spieler.setze(Vector3(x, welt.hoehe(x, z) + 1.0, z))
+	_weiter()
+
+func _zum_fluss() -> void:
+	spiel.verlasse_mine()
+	var z := 0.0
+	while z < 900.0 and welt.hoehe(0, z) > 1.6:
+		z += 4.0
+	spieler.setze(Vector3(0, welt.hoehe(0, z - 8.0) + 1.0, z - 8.0))
+	spieler.drehpunkt.rotation.y = PI
 	_weiter()
 
 func _melde(t: String) -> void:

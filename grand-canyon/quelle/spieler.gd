@@ -71,6 +71,7 @@ func _teil(groesse: Vector3, pos: Vector3, farbe: Color) -> void:
 	mi.mesh = b
 	var m := StandardMaterial3D.new()
 	m.albedo_color = farbe
+	preload("res://grafik.gd").randlicht(m)
 	mi.material_override = m
 	mi.position = pos
 	figur.add_child(mi)

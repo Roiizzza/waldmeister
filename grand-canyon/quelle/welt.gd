@@ -83,19 +83,23 @@ func hoehe(wx: float, wz: float) -> float:
 		return _punkt(x, z) + (_punkt(x + 1, z) - _punkt(x, z)) * u + (_punkt(x, z + 1) - _punkt(x, z)) * v
 	return _punkt(x + 1, z + 1) + (_punkt(x, z + 1) - _punkt(x + 1, z + 1)) * (1.0 - u) + (_punkt(x + 1, z) - _punkt(x + 1, z + 1)) * (1.0 - v)
 
-func _farbe(y: float, steil: float) -> Color:
-	var schichten := [Color("5e3a30"), Color("a04628"), Color("c4683a"), Color("d99a5b"), Color("eac48c"), Color("8c3f2e")]
-	var c: Color = schichten[int(floorf(y / 19.0)) % schichten.size()]
-	return c.lerp(Color("b08555"), 0.45) if steil > 0.85 else c.darkened(0.12)
+# Gebackene Umgebungsverdeckung: wie viel Himmel sieht ein Punkt?
+func _verdeckung(x: int, z: int) -> float:
+	var y := _punkt(x, z)
+	var summe := 0.0
+	for r in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]:
+		var steigung := 0.0
+		for d in [1, 3, 7]:
+			var weg: float = d * ZELLE * (1.414 if r[0] != 0 and r[1] != 0 else 1.0)
+			steigung = max(steigung, (_punkt(x + r[0] * d, z + r[1] * d) - y) / weg)
+		summe += steigung / sqrt(1.0 + steigung * steigung)
+	return clampf(1.0 - summe / 8.0 * 1.4, 0.0, 1.0)
 
 func _normale(x: int, z: int) -> Vector3:
 	return Vector3(_punkt(x - 1, z) - _punkt(x + 1, z), 2.0 * ZELLE, _punkt(x, z - 1) - _punkt(x, z + 1)).normalized()
 
 func _baue_netz() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.0
+	var mat: ShaderMaterial = preload("res://grafik.gd").fels_material(true)
 	for cz in range(0, N - 1, CHUNK):
 		for cx in range(0, N - 1, CHUNK):
 			var st := SurfaceTool.new()
@@ -104,7 +108,8 @@ func _baue_netz() -> void:
 				for x in range(cx, cx + CHUNK + 1):
 					var n := _normale(x, z)
 					st.set_normal(n)
-					st.set_color(_farbe(_punkt(x, z), n.y))
+					var v := _verdeckung(x, z)
+					st.set_color(Color(v, v, v))
 					st.add_vertex(Vector3(x * ZELLE - HALB, _punkt(x, z), z * ZELLE - HALB))
 			var b := CHUNK + 1
 			for z in CHUNK:
@@ -146,9 +151,9 @@ func _baue_deko() -> void:
 	# Lagerfeuer
 	var feuer := CylinderMesh.new()
 	feuer.top_radius = 0.0
-	feuer.bottom_radius = 0.6
-	feuer.height = 1.4
-	var f := _klotz(feuer, Color("ff8a1f"), lager + Vector3(0, 0.7, -6))
+	feuer.bottom_radius = 0.3
+	feuer.height = 0.7
+	var f := _klotz(feuer, Color("ff8a1f"), lager + Vector3(0, 0.35, -6))
 	f.material_override.emission_enabled = true
 	f.material_override.emission = Color("ff6a00")
 	var licht := OmniLight3D.new()
@@ -156,11 +161,6 @@ func _baue_deko() -> void:
 	licht.omni_range = 18.0
 	licht.position = lager + Vector3(0, 2, -6)
 	add_child(licht)
-	# Fluss im erzeugten Canyon
-	if not echt:
-		var wasser := PlaneMesh.new()
-		wasser.size = Vector2(HALB * 2.0, HALB * 2.0)
-		_klotz(wasser, Color("3b7f8c"), Vector3(0, 1.0, 0))
 	# Büsche
 	var busch := SphereMesh.new()
 	busch.radius = 1.0
