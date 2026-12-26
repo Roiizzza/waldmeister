@@ -2,7 +2,7 @@ class_name Parkour
 extends RefCounted
 ## Baut aus der Aufgabenfolge eines Levels die Strecke: Hindernisse, Ringe, Kontrollpunkte und eine freie Bahn.
 
-const HERZEN := 5
+const HERZEN := 3
 var nr := 0
 var level: Dictionary
 var dinge := []       ## nach s sortiert: {art, s, x, h, r, ...}

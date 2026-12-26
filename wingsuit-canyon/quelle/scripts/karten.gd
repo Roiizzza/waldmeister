@@ -44,7 +44,7 @@ const KARTEN := {
 	himmel = {art = "himmel", gefaelle = 0.0, kurven = 0.55, weit = 60.0, hoch = 1.0, schmal = 1.0, schichten = "insel", schicht_laenge = 30.0, flach_a = Color(0.33, 0.56, 0.18), flach_b = Color(0.55, 0.72, 0.28), flach_ab = 0.50, ritze = Color(0.35, 0.25, 0.20), moos = 0.35, moos_farbe = Color(0.36, 0.55, 0.20), deko = [], h = [9.0, 36.0]},
 	tempel = {art = "mauer", gefaelle = 0.12, kurven = 0.5, weit = 7.5, hoch = 1.0, schmal = 1.0, schichten = "tempel", schicht_laenge = 60.0, flach_a = Color(0.66, 0.56, 0.36), flach_b = Color(0.80, 0.70, 0.48), ritze = Color(0.30, 0.22, 0.13), quader = 1.0, moos = 0.55, moos_farbe = Color(0.30, 0.42, 0.14), tief = Color(0.05, 0.34, 0.28), mittel = Color(0.20, 0.56, 0.42), dunst = true, deko = [["baum", 9, 1.6, 3.0, false], ["farn", 24, 1.0, 2.2, false], ["baum", 12, 2.6, 4.6, true]], h = [10.0, 31.0], wetter = "blaetter"},
 	neon = {art = "stadt", gefaelle = 0.0, kurven = 0.60, weit = 5.0, hoch = 1.25, schmal = 1.0, nacht = 1.0, flach_a = Color(0.20, 0.21, 0.26), flach_b = Color(0.28, 0.29, 0.35), ritze = Color(0.08, 0.08, 0.12), tief = Color(0.01, 0.08, 0.14), mittel = Color(0.04, 0.16, 0.24), deko = [["laterne", 10, 1.0, 1.0, false]], h = [9.0, 34.0], wetter = "regen"},
-	sturm = {art = "schlucht", gefaelle = 0.26, weit = 0.0, hoch = 1.1, schmal = 0.66, schichten = "sturm", flach_a = Color(0.34, 0.37, 0.40), flach_b = Color(0.46, 0.49, 0.52), ritze = Color(0.12, 0.13, 0.17), glatt = 0.35, hell = 1.1, tief = Color(0.02, 0.12, 0.17), mittel = Color(0.10, 0.28, 0.34), grund_a = Color(0.3, 0.33, 0.36), grund_b = Color(0.45, 0.48, 0.52), dunst = true, deko = [["tanne", 10, 1.6, 3.0, false], ["busch", 14, 0.9, 2.0, false]], h = [11.0, 36.0], wetter = "sturm"},
+	sturm = {art = "schlucht", gefaelle = 0.26, weit = 1.0, hoch = 1.1, schmal = 0.67, schichten = "sturm", flach_a = Color(0.34, 0.37, 0.40), flach_b = Color(0.46, 0.49, 0.52), ritze = Color(0.12, 0.13, 0.17), glatt = 0.35, hell = 1.1, tief = Color(0.02, 0.12, 0.17), mittel = Color(0.10, 0.28, 0.34), grund_a = Color(0.3, 0.33, 0.36), grund_b = Color(0.45, 0.48, 0.52), dunst = true, deko = [["tanne", 10, 1.6, 3.0, false], ["busch", 14, 0.9, 2.0, false]], h = [11.0, 36.0], wetter = "sturm"},
 }
 
 ## Licht der Karten, dieselben Angaben wie ZEITEN in spiel.gd
@@ -63,26 +63,26 @@ const LICHT := {
 ## tempo in m/s, abst = Meter zwischen zwei Aufgaben, ring = Radius der Ringe, wander = Anteil wandernder Ringe
 ## folge: Aufgaben in Reihenfolge, "k" = Kontrollpunkt
 const LEVEL := [
-	{name = "Grand Canyon", karte = "canyon", licht = 0, tipp = "Flieg durch jeden Ring", tempo = 34.0, abst = 84.0, ring = 5.6, wander = 0.0, versatz = 0.0, schmal = 1.0,
-		folge = "ring ring ring nadel ring k bruecke ring nadel ring k seil nadel ring tor"},
-	{name = "Nebelwald", karte = "wald", licht = "wald", tipp = "Slalom durch die Felssäulen", tempo = 36.0, abst = 78.0, ring = 5.0, wander = 0.0, versatz = 1.7,
-		folge = "ring nadel nadel ring seil k nadel2 ring nadel bruecke nadel k kondor nadel2 ring nadel2 seil nadel"},
-	{name = "Eisfjord", karte = "eis", licht = "eis", tipp = "Triff das Loch in der Eiswand", tempo = 39.0, abst = 72.0, ring = 3.7, wander = 0.0, versatz = 3.1,
-		folge = "ring bruecke nadel tor ring k nadel2 bruecke tor kondor ring k bruecke nadel2 tor nadel tor"},
-	{name = "Großstadt", karte = "stadt", licht = "stadt", tipp = "Achte auf die Abrissbirnen", tempo = 40.0, abst = 74.0, ring = 4.3, wander = 0.0, versatz = 0.9,
-		folge = "ring steg pendel ring steg k pendel drohne steg pendel ring k drohne pendel steg pendel steg pendel"},
-	{name = "Vulkan", karte = "vulkan", licht = "vulkan", tipp = "Warte die Lavafontänen ab", tempo = 40.0, abst = 72.0, ring = 4.5, wander = 0.0, versatz = 4.4,
-		folge = "ring fontaene nadel fontaene tor k fontaene bruecke fontaene nadel2 fontaene k tor fontaene2 nadel fontaene2 bruecke tor fontaene2"},
-	{name = "Kristallhöhle", karte = "hoehle", licht = "hoehle", tipp = "Über dir ist die Decke", tempo = 43.0, abst = 62.0, ring = 3.4, wander = 0.0, versatz = 2.2,
-		folge = "ring zapfen ring zapfen2 stein k zapfen kondor ring zapfen2 stein tor k zapfen2 stein zapfen2 ring tor zapfen2 stein"},
-	{name = "Himmelsinseln", karte = "himmel", licht = "himmel", tipp = "Seitenwind drückt dich weg", tempo = 43.5, abst = 68.0, ring = 3.8, wander = 0.35, versatz = 5.2,
-		folge = "ring insel ring wind insel ring k insel2 wind ring insel ballon k wind insel2 ring wind insel2 ballon k wind insel2 ring insel2"},
-	{name = "Tempel der Wächter", karte = "tempel", licht = "tempel", tipp = "Die Tore gehen auf und zu", tempo = 43.5, abst = 74.0, ring = 4.2, wander = 0.0, versatz = 1.1,
-		folge = "ring schieber ring rotor tor k pendel schieber ring rotor k tor pendel schieber ring rotor k schieber pendel ring rotor schieber"},
-	{name = "Neonstadt", karte = "neon", licht = "neon", tipp = "Laser wandern, achte auf ihren Takt", tempo = 47.0, abst = 66.0, ring = 3.8, wander = 0.3, versatz = 3.7,
-		folge = "ring laser steg laser drohne k schieber laser2 ring steg laser2 k pendel laser2 drohne schieber laser2 k steg laser2 schieber laser2 pendel"},
-	{name = "Sturmnacht", karte = "sturm", licht = "sturm", tipp = "Alles auf einmal. Viel Glück!", tempo = 50.0, abst = 63.0, ring = 3.8, wander = 0.35, versatz = 2.8,
-		folge = "ring nadel2 tor wind rotor k bruecke pendel nadel2 tor fontaene k wind rotor laser2 tor nadel2 k schieber pendel rotor tor laser2 k nadel2 schieber tor rotor tor"},
+	{name = "Grand Canyon", karte = "canyon", licht = 0, tipp = "Flieg durch jeden Ring", tempo = 39.0, abst = 72.0, ring = 4.0, wander = 0.0, versatz = 0.0, schmal = 1.0,
+		folge = "ring nadel ring nadel tor k bruecke nadel ring nadel2 k seil nadel tor nadel2 ring tor"},
+	{name = "Nebelwald", karte = "wald", licht = "wald", tipp = "Slalom durch die Felssäulen", tempo = 41.0, abst = 69.0, ring = 3.95, wander = 0.15, versatz = 1.7,
+		folge = "ring nadel2 nadel ring seil nadel2 k nadel2 kondor nadel tor nadel2 k kondor nadel2 ring nadel2 tor nadel2 nadel"},
+	{name = "Eisfjord", karte = "eis", licht = "eis", tipp = "Triff das Loch in der Eiswand", tempo = 43.0, abst = 63.0, ring = 3.7, wander = 0.2, versatz = 3.1,
+		folge = "ring bruecke nadel2 tor ring nadel k nadel2 tor kondor nadel2 tor k bruecke nadel2 tor nadel2 kondor tor nadel tor"},
+	{name = "Großstadt", karte = "stadt", licht = "stadt", tipp = "Achte auf die Abrissbirnen", tempo = 43.5, abst = 67.0, ring = 3.8, wander = 0.15, versatz = 0.9,
+		folge = "ring steg pendel drohne steg k pendel drohne steg pendel ring pendel k drohne pendel steg pendel drohne steg pendel ring"},
+	{name = "Vulkan", karte = "vulkan", licht = "vulkan", tipp = "Warte die Lavafontänen ab", tempo = 44.0, abst = 66.0, ring = 3.7, wander = 0.25, versatz = 4.4,
+		folge = "ring fontaene nadel fontaene2 tor k fontaene bruecke fontaene2 nadel2 fontaene k tor fontaene2 nadel2 fontaene2 ring tor fontaene2 fontaene"},
+	{name = "Kristallhöhle", karte = "hoehle", licht = "hoehle", tipp = "Über dir ist die Decke", tempo = 46.5, abst = 58.0, ring = 2.8, wander = 0.2, versatz = 2.2,
+		folge = "ring zapfen stein zapfen2 stein k zapfen2 kondor ring zapfen2 stein tor k zapfen2 stein zapfen2 kondor tor zapfen2 stein zapfen2 tor"},
+	{name = "Himmelsinseln", karte = "himmel", licht = "himmel", tipp = "Seitenwind drückt dich weg", tempo = 47.0, abst = 64.0, ring = 3.4, wander = 0.5, versatz = 5.2,
+		folge = "ring insel wind insel2 ring k insel2 wind ring insel2 ballon k wind insel2 ring wind insel2 ballon k wind insel2 ring insel2 wind ring"},
+	{name = "Tempel der Wächter", karte = "tempel", licht = "tempel", tipp = "Die Tore gehen auf und zu", tempo = 47.0, abst = 68.0, ring = 3.6, wander = 0.2, versatz = 1.1,
+		folge = "ring schieber rotor ring tor k pendel schieber ring rotor tor k schieber pendel rotor schieber k tor pendel ring rotor schieber tor"},
+	{name = "Neonstadt", karte = "neon", licht = "neon", tipp = "Laser wandern, achte auf ihren Takt", tempo = 49.0, abst = 63.0, ring = 3.5, wander = 0.4, versatz = 3.7,
+		folge = "ring laser2 steg laser drohne k schieber laser2 ring steg laser2 k pendel laser2 drohne schieber laser2 k steg laser2 schieber laser2 pendel laser2"},
+	{name = "Sturmnacht", karte = "sturm", licht = "sturm", tipp = "Alles auf einmal. Viel Glück!", tempo = 51.0, abst = 62.0, ring = 3.75, wander = 0.35, versatz = 2.8,
+		folge = "ring nadel2 tor wind rotor k bruecke pendel nadel2 tor fontaene2 k wind rotor laser2 tor nadel2 k schieber pendel rotor tor laser2 k nadel2 schieber tor rotor laser2 tor"},
 ]
 
 static func verlauf(namen: String) -> GradientTexture2D:

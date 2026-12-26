@@ -10,7 +10,7 @@ Wingsuit-Flug durch den Grand Canyon, Hochformat, für Godot 4.5 oder neuer (Com
 
 **Hauptmenü:** Endlosflug, Parkour, Werkstatt, Einstellungen.
 
-**Parkour:** Zehn Level auf zehn Karten (Grand Canyon, Nebelwald, Eisfjord, Großstadt, Vulkan, Kristallhöhle, Himmelsinseln, Tempel, Neonstadt, Sturmnacht). Jeder Ring zählt. Fünf Herzen, Kontrollpunkte, drei Sterne je Level. Das nächste Level öffnet sich erst, wenn das vorige geschafft ist. Upgrades wirken hier nicht, damit die Level für alle gleich schwer sind. Aufbau, Tempo und Reihenfolge der Hindernisse stehen in `LEVEL` in `scripts/karten.gd`, die Farben und das Gelände in `KARTEN`, das Licht in `LICHT`.
+**Parkour:** Zehn Level auf zehn Karten (Grand Canyon, Nebelwald, Eisfjord, Großstadt, Vulkan, Kristallhöhle, Himmelsinseln, Tempel, Neonstadt, Sturmnacht). Jeder Ring zählt. Drei Herzen (`HERZEN` in `scripts/parkour.gd`), Kontrollpunkte, drei Sterne je Level. Das nächste Level öffnet sich erst, wenn das vorige geschafft ist. Upgrades wirken hier nicht, damit die Level für alle gleich schwer sind. Aufbau, Tempo und Reihenfolge der Hindernisse stehen in `LEVEL` in `scripts/karten.gd`, die Farben und das Gelände in `KARTEN`, das Licht in `LICHT`.
 
 **Endlosflug, Fortschritt:** Jeder Flug endet, wenn die Kraft leer ist oder der Schutz verbraucht wurde. Münzen, Strecke, Etappen und Aufträge bringen Geld, das in der Werkstatt in acht Upgrades fließt.
 

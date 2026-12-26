@@ -14,7 +14,11 @@ var _spur_netz := ImmediateMesh.new()
 var _punkte := []            # [links, rechts, Alter]
 var spur_mat: StandardMaterial3D
 var _t := 0.0
-var _dunkel: ShaderMaterial
+var _stoff: ShaderMaterial; var _akzent: ShaderMaterial
+var _kopf: Node3D; var _licht: MeshInstance3D
+var _glieder := []            # [Knoten, Ruhelage] für Hände und Füße
+var _fuesse: Array[Node3D] = []
+var _kurve := 0.0; var _zug := 0.0; var _tritt := 0.0
 
 func _m(farbe: Color, abrieb := 0.08, rau := 0.5, metall := 0.0, relief := 0.12, muster := 0.0) -> ShaderMaterial:
 	var m: ShaderMaterial = _mat_basis.duplicate()
@@ -27,64 +31,111 @@ func _kapsel(p: Node, a: Vector3, b: Vector3, r: float, mat: Material) -> MeshIn
 	var i := Formen.instanz(p, c, mat); var y := (b - a).normalized(); var x := y.cross(Vector3(0.13, 1, 0.2)).normalized()
 	i.transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5); return i
 
-const SPANNE := 1.02
-func _vorn(x: float) -> float: return -0.60 + 0.42 * pow(x / SPANNE, 1.35)
-func _hinten(x: float) -> float:
-	if x < 0.40: return 0.98 + 0.06 * x / 0.40
-	return lerpf(1.04, -0.02, pow((x - 0.40) / (SPANNE - 0.40), 0.82))
+const SPANNE := 1.04
+func _vorn(x: float) -> float: return -0.60 + 0.46 * pow(x / SPANNE, 1.45)
+func _hinten(x: float) -> float:   # Beinflügel mit Einschnitt, dann Bogen von der Wade zum Handgelenk
+	if x < 0.40: return 0.90 + 0.15 * pow(x / 0.40, 1.6)
+	var t := (x - 0.40) / (SPANNE - 0.40); return lerpf(1.05, 0.0, pow(t, 0.70)) - 0.10 * sin(PI * t)
 
-## Tragfläche des Anzugs: gewölbte Ober- und Unterseite
+func _beule(d: float, b: float) -> float: return exp(-d * d / (b * b))
+## Höhe des Körpers über der Stofffläche: Rumpf, Arme und Beine
+func _relief(ax: float, z: float) -> float:
+	var schulter := smoothstep(-0.61, -0.47, z); var taille := lerpf(0.215, 0.150, smoothstep(-0.42, 0.02, z)); taille = lerpf(taille, 0.185, smoothstep(0.02, 0.22, z))
+	var h := 0.150 * _beule(ax, taille) * schulter * (1.0 - smoothstep(0.20, 0.46, z))
+	h += 0.030 * _beule(ax - 0.085, 0.085) * _beule(z - 0.20, 0.12)                       # Gesäß
+	var t := clampf((z - 0.18) / 0.86, 0.0, 1.0); var mx := lerpf(0.105, 0.375, t); var br := lerpf(0.100, 0.060, t) * (1.0 + 0.16 * _beule(t - 0.62, 0.12))
+	h = maxf(h, lerpf(0.128, 0.080, t) * (1.0 + 0.14 * _beule(t - 0.62, 0.14) - 0.08 * _beule(t - 0.47, 0.06)) * _beule(ax - mx, br) * smoothstep(0.10, 0.28, z))   # Bein mit Knie und Wade
+	var d := z - _vorn(ax); var a := smoothstep(0.12, 0.26, ax); var dick := lerpf(0.095, 0.058, smoothstep(0.2, 0.95, ax)) * (1.0 + 0.12 * _beule(ax - 0.36, 0.09))
+	return maxf(h, dick * _beule(d - 0.062, 0.058) * a)
+
+## Tragfläche und Körper aus einem Guss: gewölbte Ober- und Unterseite
 func _flaeche() -> ArrayMesh:
-	var v := PackedVector3Array(); var ix := PackedInt32Array(); var nx := 44; var nz := 22
+	var v := PackedVector3Array(); var ix := PackedInt32Array(); var f := PackedColorArray(); var uv := PackedVector2Array(); var u2 := PackedVector2Array(); var nx := 76; var nz := 38
 	for seite in 2:
 		for i in nx + 1:
 			var x := lerpf(-SPANNE, SPANNE, i / float(nx)); var ax := absf(x)
 			for j in nz + 1:
 				var u := j / float(nz); var z := lerpf(_vorn(ax), _hinten(ax), u)
-				var dick := 0.13 * pow(sin(PI * pow(u, 0.62)), 0.8) * (1.0 - 0.72 * pow(ax / SPANNE, 1.5))
-				dick *= 1.0 + 0.16 * cos(ax / 0.16 * TAU)       # geblähte Luftkammern
-				v.append(Vector3(x, (dick if seite == 0 else -dick * 0.55) + 0.05 * ax * ax, z))
+				var dick := 0.085 * pow(sin(PI * pow(u, 0.62)), 0.8) * (1.0 - 0.72 * pow(ax / SPANNE, 1.5)); dick *= 1.0 + 0.14 * cos(ax / 0.145 * TAU)
+				var k := _relief(ax, z) * smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.97, u); var y := maxf(dick, k) + 0.35 * minf(dick, k)
+				v.append(Vector3(x, (y if seite == 0 else -y * 0.62) + 0.05 * ax * ax, z)); f.append(Color(clampf(k / 0.085, 0.0, 1.0), 0, 0)); uv.append(Vector2(ax / SPANNE, u)); u2.append(Vector2(1.0 - seite, 0))
 				if i < nx and j < nz:
 					var q := seite * (nx + 1) * (nz + 1) + i * (nz + 1) + j
 					if seite == 0: ix.append_array([q, q + nz + 1, q + 1, q + 1, q + nz + 1, q + nz + 2])
 					else: ix.append_array([q, q + 1, q + nz + 1, q + 1, q + nz + 2, q + nz + 1])
 	var n := PackedVector3Array(); n.resize(v.size())
 	for k in range(0, ix.size(), 3):
-		var f := (v[ix[k + 2]] - v[ix[k]]).cross(v[ix[k + 1]] - v[ix[k]])
-		for o in 3: n[ix[k + o]] += f
+		var c := (v[ix[k + 2]] - v[ix[k]]).cross(v[ix[k + 1]] - v[ix[k]])
+		for o in 3: n[ix[k + o]] += c
 	for k in n.size(): n[k] = n[k].normalized()
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_INDEX] = ix; a[Mesh.ARRAY_COLOR] = f; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = u2
+	var g := ArrayMesh.new(); g.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return g
+
+## Verbiegung wie im Shader anzug.gdshader, damit Hände und Füße am Stoff bleiben
+func _biege(p: Vector3) -> Vector3:
+	var ax := absf(p.x); var u := maxf(p.z - 0.2, 0.0); p.y += _kurve * p.x * ax * 0.16 + _zug * ax * ax * 0.10 - _zug * u * u * 0.16
+	var s := maxf(-_zug, 0.0); p.z += s * ax * ax * 0.30; p.x *= 1.0 - s * 0.16 * ax; return p
+
+## Ausschnitt einer Kugel, für Visier und Helmstreifen: w = Drehung um y (0 = nach vorn), h = Höhe über dem Äquator
+func _schale(r: float, w0: float, w1: float, h0: float, h1: float, quer := false) -> ArrayMesh:
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var ix := PackedInt32Array(); var a := 14; var b := 8
+	for i in a + 1:
+		for j in b + 1:
+			var w := lerpf(w0, w1, i / float(a)); var h := lerpf(h0, h1, j / float(b)); var d := Vector3(sin(w) * cos(h), sin(h), -cos(w) * cos(h))
+			if quer: d = Vector3(sin(h), sin(w) * cos(h), -cos(w) * cos(h))
+			v.append(d * r); n.append(d)
+			if i < a and j < b: var q := i * (b + 1) + j; ix.append_array([q, q + 1, q + b + 1, q + 1, q + b + 2, q + b + 1, q, q + b + 1, q + 1, q + 1, q + b + 1, q + b + 2])
 	return Formen.netz(v, n, ix)
+
+static func _tr(p := Vector3.ZERO, r := Vector3.ZERO, g := Vector3.ONE) -> Transform3D: return Transform3D(Basis.from_euler(r).scaled_local(g), p)
+func _bunt(rau := 0.4, abrieb := 0.05) -> ShaderMaterial: var m := _m(Color.WHITE, abrieb, rau); m.set_shader_parameter("vertexfarbe", 1.0); return m
+static func _stab(a: Vector3, b: Vector3, r0: float, r1: float, n := 12) -> ArrayMesh: return Formen.ring([a, a.lerp(b, 0.06), a.lerp(b, 0.5), a.lerp(b, 0.94), b], [r0 * 0.6, r0, (r0 + r1) * 0.52, r1, r1 * 0.6], n)
 
 func baue(mat_basis: ShaderMaterial, welt: Node) -> void:
 	_mat_basis = mat_basis; _koerper = Node3D.new(); add_child(_koerper)
-	var schwarz := _m(Color(0.035, 0.04, 0.05), 0.05, 0.6); var haut := _m(Color(0.6, 0.38, 0.26), 0.0, 0.5); var stoff := _m(Color(0.02, 0.50, 0.62), 0.05, 0.55, 0.0, 0.10, 2.0)
-	_anzug = Formen.instanz(_koerper, _flaeche(), stoff)
-	# Körper im Anzug
-	var dunkel := _m(Color(0.02, 0.38, 0.48), 0.05, 0.6)
-	Formen.instanz(_koerper, Formen.ring([Vector3(0, 0.03, -0.62), Vector3(0, 0.05, -0.50), Vector3(0, 0.06, -0.20), Vector3(0, 0.05, 0.10), Vector3(0, 0.03, 0.22)], [0.07, 0.17, 0.18, 0.15, 0.10], 18), dunkel).scale = Vector3(1.2, 0.85, 1)
-	_dunkel = dunkel
+	_stoff = ShaderMaterial.new(); _stoff.shader = load("res://shaders/anzug.gdshader"); _stoff.set_shader_parameter("fels", load("res://assets/fels.png"))
+	_anzug = Formen.instanz(_koerper, _flaeche(), _stoff); _anzug.extra_cull_margin = 0.5
+	_akzent = _m(Color(1.0, 0.35, 0.05), 0.02, 0.3); _akzent.set_shader_parameter("leuchten", 0.22)
+	var schwarz := Color(0.05, 0.055, 0.065); var grau := Color(0.20, 0.21, 0.24); var alu := Color(0.72, 0.73, 0.75); var weiss := Color(0.94, 0.94, 0.90)
+	# Fallschirmsack: Hauptfach, Reservefach, Klappen, Gurte, Griffe
+	var t := [
+		[Formen.kasten(Vector3(0.285, 0.13, 0.30), 0.05), _tr(Vector3(0, 0.215, -0.045), Vector3(0.10, 0, 0)), schwarz], [Formen.kasten(Vector3(0.265, 0.12, 0.23), 0.05), _tr(Vector3(0, 0.235, -0.295), Vector3(-0.05, 0, 0)), Color(0.09, 0.095, 0.11)],
+		[Formen.kasten(Vector3(0.20, 0.022, 0.15), 0.010), _tr(Vector3(0, 0.285, -0.03), Vector3(0.10, 0, 0)), grau], [Formen.kasten(Vector3(0.13, 0.022, 0.05), 0.009), _tr(Vector3(0, 0.273, 0.075), Vector3(0.10, 0, 0)), grau],
+		[Formen.kasten(Vector3(0.19, 0.020, 0.13), 0.009), _tr(Vector3(0, 0.300, -0.30), Vector3(-0.05, 0, 0)), grau], [Formen.kasten(Vector3(0.10, 0.012, 0.014), 0.004), _tr(Vector3(0, 0.314, -0.335), Vector3(-0.05, 0, 0)), weiss], [Formen.kasten(Vector3(0.07, 0.012, 0.014), 0.004), _tr(Vector3(-0.015, 0.312, -0.31), Vector3(-0.05, 0, 0)), weiss],
+		[_stab(Vector3(0.10, 0.165, 0.15), Vector3(0.10, 0.165, 0.19), 0.022, 0.030, 10), _tr(), Color(0.95, 0.72, 0.05)]]
 	for x in [-1.0, 1.0]:
-		_kapsel(_koerper, Vector3(x * 0.20, 0.06, -0.50), Vector3(x * 0.60, 0.06, -0.36), 0.058, dunkel); _kapsel(_koerper, Vector3(x * 0.60, 0.06, -0.36), Vector3(x * 0.98, 0.07, -0.16), 0.045, dunkel)
-		_kapsel(_koerper, Vector3(x * 1.02, 0.07, -0.14), Vector3(x * 1.10, 0.07, -0.13), 0.042, schwarz)
-		_kapsel(_koerper, Vector3(x * 0.11, 0.03, 0.18), Vector3(x * 0.26, 0.02, 0.62), 0.085, dunkel); _kapsel(_koerper, Vector3(x * 0.26, 0.02, 0.62), Vector3(x * 0.37, 0.01, 1.02), 0.062, dunkel)
-		_kapsel(_koerper, Vector3(x * 0.385, 0.0, 1.06), Vector3(x * 0.41, -0.03, 1.20), 0.055, schwarz)
-	# Fallschirmsack
-	Formen.instanz(_koerper, Formen.kasten(Vector3(0.30, 0.15, 0.46), 0.05), schwarz, Vector3(0, 0.23, -0.20), Vector3(0.05, 0, 0))
-	Formen.instanz(_koerper, Formen.kasten(Vector3(0.22, 0.03, 0.10), 0.012), _m(Color(0.95, 0.20, 0.02), 0.05, 0.5), Vector3(0, 0.31, -0.28), Vector3(0.05, 0, 0))
-	Formen.instanz(_koerper, Formen.kasten(Vector3(0.22, 0.02, 0.05), 0.008), _m(Color(0.93, 0.93, 0.88), 0.05, 0.5), Vector3(0, 0.31, -0.12), Vector3(0.05, 0, 0))
-	# Kopf mit Helm und Brille
-	var kopf := Node3D.new(); kopf.position = Vector3(0, 0.10, -0.76); kopf.rotation.x = 0.35; _koerper.add_child(kopf)
-	_kapsel(kopf, Vector3(0, -0.02, 0.02), Vector3(0, -0.02, 0.10), 0.06, haut)
-	var hel := SphereMesh.new(); hel.radius = 0.135; hel.height = 0.27
-	Formen.instanz(kopf, hel, _m(Color(0.95, 0.95, 0.90), 0.05, 0.12)).scale = Vector3(0.95, 1.0, 1.18)
-	var str := []
-	for i in 15: var w := 0.1 + (PI - 0.2) * i / 14; str.append(Vector3(0, sin(w) * 0.138, cos(w) * 0.162))
-	Formen.instanz(kopf, Formen.ring(str, 0.024, 8), _m(Color(0.95, 0.20, 0.02), 0.03, 0.25))
-	Formen.instanz(kopf, Formen.kasten(Vector3(0.20, 0.07, 0.06), 0.02), _m(Color(0.05, 0.10, 0.16), 0.0, 0.05, 0.6), Vector3(0, 0.0, -0.135))
+		t.append([Formen.ring([Vector3(x * 0.115, 0.24, -0.36), Vector3(x * 0.155, 0.215, -0.47), Vector3(x * 0.165, 0.13, -0.555), Vector3(x * 0.155, 0.02, -0.53)], 0.021, 8), _tr(Vector3.ZERO, Vector3.ZERO, Vector3(1.15, 1, 1)), grau])   # Schultergurt
+		t.append([Formen.ring([Vector3(x * 0.13, 0.17, 0.10), Vector3(x * 0.20, 0.12, 0.17), Vector3(x * 0.235, 0.02, 0.20)], 0.017, 8), _tr(), grau])      # Beckengurt
+		t.append([Formen.kasten(Vector3(0.030, 0.022, 0.045), 0.006), _tr(Vector3(x * 0.170, 0.205, -0.49), Vector3(0.7, 0, 0)), alu])                                             # Schnalle
+	Formen.instanz(_koerper, Formen.mische(t), _bunt(0.55))
+	Formen.instanz(_koerper, Formen.mische([[Formen.kasten(Vector3(0.200, 0.014, 0.022), 0.005), _tr(Vector3(0, 0.300, 0.018), Vector3(0.10, 0, 0)), Color.WHITE], [Formen.kasten(Vector3(0.030, 0.050, 0.085), 0.010), _tr(Vector3(0.146, 0.215, -0.20)), Color.WHITE], [Formen.kasten(Vector3(0.030, 0.050, 0.085), 0.010), _tr(Vector3(-0.146, 0.215, -0.20)), Color.WHITE]]), _akzent)
+	# Blinklicht auf dem Rucksack
+	_licht = Formen.instanz(_koerper, Formen.kasten(Vector3(0.040, 0.018, 0.026), 0.007), _m(Color(1.0, 0.08, 0.05), 0.0, 0.2), Vector3(0, 0.302, 0.118))
+	# Kopf: Vollvisierhelm mit Kamera
+	_kopf = Node3D.new(); _kopf.position = Vector3(0, 0.115, -0.735); _koerper.add_child(_kopf)
+	var kugel := SphereMesh.new(); kugel.radius = 0.135; kugel.height = 0.27; kugel.radial_segments = 28; kugel.rings = 16; var form := _tr(Vector3.ZERO, Vector3.ZERO, Vector3(0.93, 1.0, 1.14)); var h := [
+		[kugel, form, weiss], [_schale(0.1385, -1.45, 1.45, -1.05, -0.34), form, schwarz], [Formen.kasten(Vector3(0.105, 0.050, 0.050), 0.020), _tr(Vector3(0, -0.075, -0.135)), grau],
+		[_schale(0.1375, 2.35, 3.93, -0.55, -0.10), form, grau], [_stab(Vector3(0, -0.05, 0.05), Vector3(0, -0.055, 0.15), 0.075, 0.085), _tr(), schwarz],
+		[Formen.kasten(Vector3(0.046, 0.040, 0.060), 0.010), _tr(Vector3(0, 0.152, -0.030)), schwarz], [_stab(Vector3(0, 0.153, -0.058), Vector3(0, 0.153, -0.074), 0.015, 0.015, 10), _tr(), alu], [Formen.kasten(Vector3(0.060, 0.014, 0.075), 0.005), _tr(Vector3(0, 0.133, -0.025)), grau]]
+	for x in [-1.0, 1.0]: h.append([_stab(Vector3(x * 0.118, -0.005, -0.01), Vector3(x * 0.134, -0.005, -0.01), 0.030, 0.026, 12), _tr(), grau])
+	Formen.instanz(_kopf, Formen.mische(h), _bunt(0.16, 0.03))
+	Formen.instanz(_kopf, Formen.mische([[_schale(0.1392, 0.72, 3.45, 0.18, 0.42, true), form, Color.WHITE], [_schale(0.1392, 0.72, 3.45, -0.42, -0.18, true), form, Color.WHITE]]), _akzent)   # zwei Streifen über den Scheitel
+	var glas := _m(Color(0.03, 0.05, 0.09), 0.0, 0.03, 0.85); glas.set_shader_parameter("relief", 0.0); Formen.instanz(_kopf, _schale(0.1405, -1.25, 1.25, -0.34, 0.46), glas).transform = form
+	# Hände in Handschuhen, Füße in Stiefeln mit Rauchpatronen
+	for x in [-1.0, 1.0]:
+		var hd := []; hd.append([_stab(Vector3(-x * 0.055, 0, 0), Vector3(x * 0.020, 0, 0.004), 0.044, 0.040), _tr(), grau]); hd.append([Formen.kasten(Vector3(0.085, 0.036, 0.078), 0.016), _tr(Vector3(x * 0.055, 0, 0.006)), schwarz])
+		for i in 4: hd.append([_stab(Vector3(x * 0.088, 0, -0.024 + i * 0.020), Vector3(x * (0.150 - 0.012 * absf(i - 1.4)), -0.012, -0.030 + i * 0.024), 0.0115, 0.0095, 8), _tr(), schwarz])
+		hd.append([_stab(Vector3(x * 0.040, -0.004, -0.030), Vector3(x * 0.088, -0.014, -0.074), 0.013, 0.010, 8), _tr(), schwarz])
+		var ha := Formen.instanz(_koerper, Formen.mische(hd), _bunt(0.6)); ha.position = Vector3(x * (SPANNE + 0.005), 0.085, _vorn(SPANNE) + 0.055); _glieder.append([ha, ha.position])
+		var st := [[_stab(Vector3(0, 0, -0.10), Vector3(0, 0.004, 0.07), 0.066, 0.056), _tr(), schwarz], [Formen.ring([Vector3(0, 0, 0.02), Vector3(0, -0.004, 0.06), Vector3(0, -0.012, 0.14), Vector3(0, -0.020, 0.22), Vector3(0, -0.024, 0.262)], [0.045, 0.058, 0.054, 0.046, 0.018], 14), _tr(Vector3.ZERO, Vector3.ZERO, Vector3(0.95, 1, 1)), schwarz],
+			[Formen.kasten(Vector3(0.078, 0.018, 0.200), 0.008), _tr(Vector3(0, -0.058, 0.125), Vector3(0.05, 0, 0)), grau], [Formen.kasten(Vector3(0.070, 0.030, 0.050), 0.010), _tr(Vector3(0, -0.072, 0.045)), grau], [_stab(Vector3(0, 0.002, -0.052), Vector3(0, 0.002, -0.022), 0.069, 0.069), _tr(), grau],
+			[_stab(Vector3(x * 0.078, 0.0, -0.04), Vector3(x * 0.078, 0.0, 0.15), 0.030, 0.030), _tr(), alu], [_stab(Vector3(x * 0.078, 0.0, 0.14), Vector3(x * 0.078, 0.0, 0.18), 0.018, 0.027), _tr(), schwarz]]
+		var fu := Node3D.new(); fu.position = Vector3(x * 0.385, 0.012, 1.085); fu.rotation.y = x * 0.26; _koerper.add_child(fu); Formen.instanz(fu, Formen.mische(st), _bunt(0.5)); _glieder.append([fu, fu.position]); _fuesse.append(fu)
+		Formen.instanz(fu, Formen.mische([[_stab(Vector3(x * 0.078, 0, 0.03), Vector3(x * 0.078, 0, 0.075), 0.0318, 0.0318), _tr(), Color.WHITE], [Formen.kasten(Vector3(0.018, 0.012, 0.12), 0.004), _tr(Vector3(0, 0.050, 0.10), Vector3(0.10, 0, 0)), Color.WHITE]]), _akzent)
 	# Rauchfackeln an den Füßen
 	var glut := StandardMaterial3D.new(); glut.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; glut.albedo_color = Color(4.0, 1.5, 0.45)
-	for x in [-0.42, 0.42]:
-		var fl := Formen.instanz(_koerper, Formen.ring([Vector3.ZERO, Vector3(0, 0, 0.12), Vector3(0, 0, 0.4), Vector3(0, 0, 1.0)], [0.03, 0.075, 0.055, 0.004], 12), glut, Vector3(x, 0.0, 1.24)); fl.visible = false; fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _flammen.append(fl)
+	for x in [-1.0, 1.0]:
+		var fl := Formen.instanz(_fuesse[0 if x < 0 else 1], Formen.ring([Vector3.ZERO, Vector3(0, 0, 0.12), Vector3(0, 0, 0.4), Vector3(0, 0, 1.0)], [0.03, 0.075, 0.055, 0.004], 12), glut, Vector3(x * 0.078, 0.0, 0.18)); fl.visible = false; fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _flammen.append(fl)
 	_funken = CPUParticles3D.new(); _funken.amount = 40; _funken.lifetime = 0.5; _funken.emitting = false; _funken.gravity = Vector3(0, -3, 0); _funken.layers = 2
 	var b := SphereMesh.new(); b.radius = 0.014; b.height = 0.028; b.radial_segments = 6; b.rings = 3; b.material = glut; _funken.mesh = b; _funken.position = Vector3(0, 0, 1.4); _funken.direction = Vector3(0, 0, 1); _funken.spread = 14; _funken.initial_velocity_min = 4; _funken.initial_velocity_max = 10
 	_funken.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _funken.emission_box_extents = Vector3(0.42, 0.03, 0.03); _koerper.add_child(_funken)
@@ -104,8 +155,9 @@ func _baue_schirm() -> void:
 		var w: float = (i - 4) * 0.17
 		for z in [-0.8, 0.7]: _kapsel(_schirm, Vector3(signf(w) * 0.2, 0.4, -0.1), Vector3(sin(w) * 4.1, cos(w) * 4.1 - 0.4, z), 0.008, seil)
 
-func faerbe(f: Color) -> void:
-	_anzug.material_override.set_shader_parameter("farbe", f); _dunkel.set_shader_parameter("farbe", f.darkened(0.25))
+## design: 0 Klassik, 1 Flammen, 2 Pfeile, 3 Wespe, 4 Strahlen, 5 Carbon
+func faerbe(f: Color, akzent := Color(1.0, 0.33, 0.04), design := 0) -> void:
+	_stoff.set_shader_parameter("farbe", f); _stoff.set_shader_parameter("akzent", akzent); _stoff.set_shader_parameter("design", design); _akzent.set_shader_parameter("farbe", akzent)
 
 func oeffne_schirm(an: bool) -> void:
 	_schirm.visible = an; _koerper.rotation.x = 1.25 if an else 0.0; _spur.visible = not an
@@ -118,23 +170,33 @@ func animiere(dt: float, tempo: float, roll: float, nick: float) -> void:
 		_funken.emitting = false
 	if _schirm.visible: _schirm.scale = _schirm.scale.lerp(Vector3.ONE, 1.0 - exp(-dt * 5.0)); return
 	_schirm.scale = Vector3.ONE * 0.05
-	# Flattern und Anstellen: beim Steigen spannt sich der Anzug, im Sturz wird er schmaler
-	var z := 0.012 * sin(_t * 41.0) * tempo / 50.0
-	_anzug.scale = Vector3(1.0 - 0.10 * maxf(0.0, -nick), 1.0 + z * 6.0 + 0.35 * maxf(0.0, nick), 1.0)
-	_koerper.position.y = z
+	# Stoff flattert, die Flügel verwinden sich, Hände, Füße und Kopf gehen mit
+	var g := 1.0 - exp(-dt * 7.0); _kurve = lerpf(_kurve, roll, g); _zug = lerpf(_zug, nick, g)
+	_stoff.set_shader_parameter("kurve", _kurve); _stoff.set_shader_parameter("zug", _zug); _stoff.set_shader_parameter("flattern", clampf(tempo / 42.0, 0.3, 1.8))
+	_koerper.position.y = 0.007 * sin(_t * 37.0) * tempo / 50.0
+	for i in _glieder.size():
+		var q: Array = _glieder[i]; q[0].position = _biege(q[1]) + Vector3(0, 0.004 * sin(_t * 43.0 + i * 2.0), 0)
+		if i % 2 == 0: q[0].rotation = Vector3(-_zug * 0.35 + _kurve * signf(q[1].x) * 0.30, maxf(-_zug, 0.0) * -signf(q[1].x) * 0.5, _kurve * 0.25)
+		else: q[0].rotation.x = _zug * 0.30 + _kurve * signf(q[1].x) * 0.16
+	_kopf.rotation = _kopf.rotation.lerp(Vector3(0.30 + _zug * 0.22, -_kurve * 0.62, -_kurve * 0.30), g)   # schaut in die Kurve
+	_licht.material_override.set_shader_parameter("leuchten", 4.0 if fmod(_t, 1.1) < 0.12 else 0.15)
 	var an := schub > 0.02
 	for f in _flammen: f.visible = an; f.scale = Vector3.ONE * (0.5 + schub * (0.8 + randf() * 0.45))
 	_funken.emitting = an
 
+## Rauchspur: heller Kern, weiche Ränder, wird nach hinten breiter und wirbelt leicht
 func spur(dt: float, farbe: Color) -> void:
 	for p in _punkte: p[2] += dt
-	var t := global_transform; _punkte.push_front([t * Vector3(-1.10, 0.07, -0.10), t * Vector3(1.10, 0.07, -0.10), 0.0])
+	var t := global_transform; var l: Vector3 = _biege(Vector3(-1.16, 0.08, -0.06)); var r: Vector3 = _biege(Vector3(1.16, 0.08, -0.06)); _punkte.push_front([t * l, t * r, 0.0])
 	while _punkte.size() > 46 or (_punkte.size() > 2 and _punkte[-1][2] > 0.8): _punkte.pop_back()
 	_spur_netz.clear_surfaces()
 	if _punkte.size() < 3: return
+	var kern := farbe.lightened(0.35)
 	for k in 2:
-		_spur_netz.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for p in _punkte:
-			var a: float = clampf(1.0 - p[2] / 0.8, 0.0, 1.0); var b: float = 0.03 + p[2] * 0.17; var c := farbe; c.a *= a * a
-			for v in [Vector3(-b, b * 0.5, 0), Vector3(b, -b * 0.5, 0)]: _spur_netz.surface_set_color(c); _spur_netz.surface_add_vertex(p[k] + v)
-		_spur_netz.surface_end()
+		for se in [-1.0, 1.0]:
+			_spur_netz.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+			for p in _punkte:
+				var a: float = clampf(1.0 - p[2] / 0.8, 0.0, 1.0); var b: float = 0.05 + p[2] * 0.34; var c := kern.lerp(farbe, minf(p[2] * 4.0, 1.0)); c.a = minf(1.0, farbe.a * a * a * 1.7); var w: Vector3 = p[k] + Vector3(0, sin(p[2] * 21.0 + _t * 9.0 + k * 2.0) * 0.10 * p[2], 0)
+				_spur_netz.surface_set_color(c); _spur_netz.surface_add_vertex(w); c.a = 0.0
+				_spur_netz.surface_set_color(c); _spur_netz.surface_add_vertex(w + Vector3(b, -b * 0.5, 0) * se)
+			_spur_netz.surface_end()

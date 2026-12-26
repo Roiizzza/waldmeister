@@ -72,7 +72,7 @@ func _ready() -> void:
 	canyon = Canyon.new(); canyon.mat_fels = mf; canyon.mat_stein = st; canyon.mat_wasser = _mat_wasser; canyon.mat_blatt = _shader("blatt")
 	for i in 5: canyon.bloecke.append(Formen.felsblock(31 + i * 7, 10, 7))
 	_baue_kartenteile(); _baue_netze(); add_child(canyon)
-	flieger = Flieger.new(); add_child(flieger); flieger.baue(_mat_objekt, self); flieger.faerbe(Laden.ANZUEGE[laden.anzug].farbe)
+	flieger = Flieger.new(); add_child(flieger); flieger.baue(_mat_objekt, self); _kleide()
 	_baue_klang()
 	hud = Hud.new(); hud.spiel = self; add_child(hud)
 	hud.start_gewuenscht.connect(func(): modus = ENDLOS; starte()); hud.level_gewuenscht.connect(starte_level); hud.levelwahl_gewuenscht.connect(func(): zustand = LEVELWAHL; hud.neu())
@@ -82,9 +82,11 @@ func _ready() -> void:
 	hud.landen_gewuenscht.connect(func(): zustand = FLUG; _sichere(); gelandet = true; _ende())
 	hud.start_bild_gewuenscht.connect(func(): zustand = START; modus = ENDLOS; flieger.oeffne_schirm(false); _zurueck(); hud.neu())
 	hud.kauf_gewuenscht.connect(func(k): _spiele("leben" if laden.kaufe(k) else "stoss", 1.2))
-	hud.anzug_gewuenscht.connect(func(i): laden.anzug = i; flieger.faerbe(Laden.ANZUEGE[i].farbe); laden.speichere(); _spiele("fund"))
+	hud.anzug_gewuenscht.connect(func(i): laden.anzug = i; _kleide(); laden.speichere(); _spiele("fund"))
 	hud.ton_gewuenscht.connect(func(): ton_an = not ton_an; _ton(); _speichere())
 	_grafik(); _zurueck(); _ton(); _warmlauf()
+
+func _kleide() -> void: var a: Dictionary = Laden.ANZUEGE[laden.anzug]; flieger.faerbe(a.farbe, a.akzent, a.design)
 
 func _zurueck() -> void:
 	for d in _dinge: d.knoten.queue_free()

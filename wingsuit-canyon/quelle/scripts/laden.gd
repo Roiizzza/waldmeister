@@ -16,8 +16,8 @@ const WAREN := {
 }
 ## Anzüge werden durch die beste Strecke freigeschaltet
 const ANZUEGE := [
-	{farbe = Color(0.02, 0.50, 0.62), ab = 0}, {farbe = Color(0.80, 0.08, 0.05), ab = 1200}, {farbe = Color(0.42, 0.72, 0.04), ab = 2400},
-	{farbe = Color(0.95, 0.62, 0.03), ab = 3600}, {farbe = Color(0.42, 0.10, 0.62), ab = 5000}, {farbe = Color(0.05, 0.055, 0.07), ab = 7500},
+	{farbe = Color(0.02, 0.56, 0.70), akzent = Color(1.0, 0.33, 0.04), design = 0, ab = 0}, {farbe = Color(0.80, 0.06, 0.05), akzent = Color(1.0, 0.55, 0.05), design = 1, ab = 1200}, {farbe = Color(0.38, 0.72, 0.06), akzent = Color(0.95, 0.95, 0.88), design = 2, ab = 2400},
+	{farbe = Color(1.0, 0.70, 0.03), akzent = Color(0.95, 0.20, 0.05), design = 3, ab = 3600}, {farbe = Color(0.45, 0.12, 0.72), akzent = Color(1.0, 0.45, 0.85), design = 4, ab = 5000}, {farbe = Color(0.075, 0.08, 0.10), akzent = Color(0.10, 0.95, 1.0), design = 5, ab = 7500},
 ]
 var geld := 0
 var stufen := {}
