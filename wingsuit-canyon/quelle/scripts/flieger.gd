@@ -135,6 +135,6 @@ func spur(dt: float, farbe: Color) -> void:
 	for k in 2:
 		_spur_netz.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for p in _punkte:
-			var a: float = clampf(1.0 - p[2] / 0.8, 0.0, 1.0); var b: float = 0.03 + p[2] * 0.30; var c := farbe; c.a *= a * a
+			var a: float = clampf(1.0 - p[2] / 0.8, 0.0, 1.0); var b: float = 0.03 + p[2] * 0.17; var c := farbe; c.a *= a * a
 			for v in [Vector3(-b, b * 0.5, 0), Vector3(b, -b * 0.5, 0)]: _spur_netz.surface_set_color(c); _spur_netz.surface_add_vertex(p[k] + v)
 		_spur_netz.surface_end()

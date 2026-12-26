@@ -2609,6 +2609,14 @@
    "art": "neu",
    "text": "Wimpelkette an der eigenen Bestweite und sechs Anzugfarben zum Freischalten.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "03:17",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Einstellungen mit kleinem Analogstick als Daumensteuerung; Seite, Größe, Richtung und Empfindlichkeit wählbar.",
+   "von": "Claude"
   }
  ]
 }

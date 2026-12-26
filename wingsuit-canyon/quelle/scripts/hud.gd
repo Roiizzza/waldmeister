@@ -6,14 +6,13 @@ signal start_gewuenscht
 signal schub_gewuenscht
 signal pause_gewuenscht
 signal ton_gewuenscht
-signal neigung_gewuenscht
+signal einstellung_gewuenscht(nr: int)
 signal rolle_gewuenscht
 signal werkstatt_gewuenscht
 signal start_bild_gewuenscht
 signal landen_gewuenscht
 signal kauf_gewuenscht(ware: String)
 signal anzug_gewuenscht(nr: int)
-signal stufe_gewuenscht
 
 const KNOCHEN := Color(0.98, 0.94, 0.86)
 const GLUT := Color(1.0, 0.45, 0.16)
@@ -28,6 +27,7 @@ var _texte := []       # [Text, Farbe, Alter]
 var _titel := ""; var _unter := ""; var _titel_zeit := 99.0
 var _blitz := 0.0
 var _seit := 0.0
+var einstellungen := false
 var _gekauft := ""; var _gekauft_zeit := 9.0
 
 func _ready() -> void:
@@ -53,8 +53,39 @@ func _rand() -> Vector2:  # oben, unten
 	var s := DisplayServer.get_display_safe_area(); var k := g.y / f.y
 	return Vector2(maxf(24.0, s.position.y * k + 10.0), maxf(24.0, (f.y - s.end.y) * k + 10.0))
 
-func schub_mitte() -> Vector2: return Vector2(_feld.size.x - 78, _feld.size.y - 100 - _rand().y)
-func rolle_mitte() -> Vector2: return Vector2(78, _feld.size.y - 100 - _rand().y)
+# Mit Analogstick liegen Schub und Rolle übereinander auf der freien Seite
+func _seite() -> float: return 1.0 if spiel.stick_da() and spiel.laden.stick_rechts else -1.0
+func schub_mitte() -> Vector2: return Vector2(_feld.size.x * 0.5 - _seite() * (_feld.size.x * 0.5 - 78), _feld.size.y - 100 - _rand().y)
+func rolle_mitte() -> Vector2:
+	if spiel.stick_da(): return schub_mitte() - Vector2(0, 122)
+	return Vector2(78, _feld.size.y - 100 - _rand().y)
+func stick_radius() -> float: return [50.0, 64.0, 80.0][spiel.laden.stick_groesse]
+func stick_mitte() -> Vector2:
+	var a: float = stick_radius() + 30.0; var x := _feld.size.x - a if spiel.laden.stick_rechts else a
+	return Vector2(x, _feld.size.y - _rand().y - maxf(100.0, a + 8.0))
+func _zeichne_stick(alpha := 1.0) -> void:
+	var c := stick_mitte(); var rr := stick_radius(); var an: bool = spiel._finger >= 0
+	_feld.draw_circle(c, rr, Color(NACHT, 0.42 * alpha), true, -1, true); _feld.draw_arc(c, rr, 0, TAU, 60, Color(KNOCHEN, (0.85 if an else 0.55) * alpha), 3.5, true)
+	for i in 4:
+		var d := Vector2.UP.rotated(i * PI / 2); var q := d.orthogonal() * rr * 0.11
+		_feld.draw_colored_polygon(PackedVector2Array([c + d * rr * 0.88, c + d * rr * 0.72 + q, c + d * rr * 0.72 - q]), Color(KNOCHEN, 0.6 * alpha))
+	var k: Vector2 = c + spiel.knueppel * rr * 0.62
+	_feld.draw_circle(k, rr * 0.46, Color(GLUT if an else KNOCHEN, 0.92 * alpha), true, -1, true); _feld.draw_arc(k, rr * 0.46, 0, TAU, 40, Color(NACHT, 0.35 * alpha), 2, true)
+
+# ---------------------------------------------------------------- Einstellungen
+func _zeile(i: int) -> Rect2: return Rect2(_feld.size.x * 0.5 - 235, _rand().x + 124 + i * 76, 470, 64)
+func _fertig() -> Rect2: return Rect2(_feld.size.x * 0.5 - 150, _rand().x + 124 + 6 * 76 + 16, 300, 74)
+func _zeichne_einstellungen() -> void:
+	var l: Laden = spiel.laden; var stick: bool = not spiel.lenkung.an; var m := _feld.size.x * 0.5
+	_feld.draw_rect(Rect2(Vector2.ZERO, _feld.size), Color(NACHT, 0.84)); _t("EINSTELLUNGEN", Vector2(m, _rand().x + 84), 60, KNOCHEN, true)
+	var z := [["Steuerung", "Analogstick" if stick else "Handy neigen"], ["Empfindlichkeit", Lenkung.NAMEN[spiel.lenkung.stufe]], ["Stick-Seite", "rechts" if l.stick_rechts else "links"], ["Stick-Größe", ["klein", "mittel", "groß"][l.stick_groesse]], ["Stick nach oben", "Sturzflug" if l.stick_umgekehrt else "steigen"], ["Ton", "an" if l.ton else "aus"]]
+	for i in z.size():
+		var q := _zeile(i); var an := stick or not (i in [2, 3, 4]); var a := 1.0 if an else 0.38
+		_kasten(q, Color(0.17, 0.09, 0.07, 0.95), Color(KNOCHEN, 0.22 * a), 2, 16); _t(z[i][0], q.position + Vector2(22, 42), 31, Color(KNOCHEN, a), false, false, false)
+		var b := _fett.get_string_size(z[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 31).x; _t(z[i][1], q.position + Vector2(q.size.x - 22 - b, 42), 31, Color(GOLD, a), false, true, false)
+	_taste(_fertig(), "FERTIG", true)
+	if stick: _zeichne_stick()
+
 func _pause_mitte() -> Vector2: return Vector2(_feld.size.x - 46, _rand().x + 26)
 func _schalter(i: int) -> Rect2:   # Knöpfe für die Lenkung auf Start- und Pausenbild
 	var y = _feld.size.y * 0.60 if spiel.zustand == spiel.PAUSE else _feld.size.y - _rand().y - 262.0
@@ -66,12 +97,17 @@ func _zeige_schalter(i: int, text: String) -> void:
 
 func _hinweis() -> String:
 	if spiel.lenkung.an and (spiel.lenkung.sensor or (spiel.mobil() and spiel.zustand == spiel.START)): return "Neigen lenkt. Nach vorn kippen: Sturzflug"
-	return "Daumen ziehen zum Fliegen" if spiel.mobil() else "Pfeiltasten oder Maus ziehen"
+	return "Mit dem Stick fliegen" if spiel.mobil() or not spiel.lenkung.an else "Mit den Pfeiltasten fliegen"
 
 func _ton_mitte() -> Vector2: return Vector2(_feld.size.x - 46, _rand().x + 26)
 
 ## Liefert true, wenn die Berührung einem Knopf galt.
 func beruehrt(p: Vector2) -> bool:
+	if einstellungen:
+		if _fertig().has_point(p): einstellungen = false; return true
+		for i in 6:
+			if _zeile(i).has_point(p) and (not spiel.lenkung.an or not (i in [2, 3, 4])): einstellung_gewuenscht.emit(i)
+		return not (spiel.stick_da() and p.distance_to(stick_mitte()) < stick_radius() * 2.0)   # Stick darf hier ausprobiert werden
 	match spiel.zustand:
 		spiel.FLUG:
 			if p.distance_to(schub_mitte()) < 66: schub_gewuenscht.emit(); return true
@@ -80,13 +116,12 @@ func beruehrt(p: Vector2) -> bool:
 			return false
 		spiel.PAUSE:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
-			elif spiel.mobil() and _schalter(0).has_point(p): neigung_gewuenscht.emit()
-			elif spiel.mobil() and _schalter(1).has_point(p): stufe_gewuenscht.emit()
-			elif _schalter(2).has_point(p): landen_gewuenscht.emit()
+			elif _schalter(0).has_point(p): einstellungen = true
+			elif _schalter(1).has_point(p): landen_gewuenscht.emit()
 			else: pause_gewuenscht.emit()
 		spiel.START:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
-			elif spiel.mobil() and _schalter(0).has_point(p): neigung_gewuenscht.emit()
+			elif _schalter(0).has_point(p): einstellungen = true
 			elif _werkstatt_knopf().has_point(p): werkstatt_gewuenscht.emit()
 			else: start_gewuenscht.emit()
 		spiel.ENDE:
@@ -97,7 +132,7 @@ func beruehrt(p: Vector2) -> bool:
 	return true
 
 func _werkstatt_knopf() -> Rect2:
-	return Rect2(_feld.size.x * 0.5 - 170, _feld.size.y - _rand().y - (348.0 if spiel.mobil() else 262.0), 340, 72)
+	return Rect2(_feld.size.x * 0.5 - 170, _feld.size.y - _rand().y - 348.0, 340, 72)
 func _end_knopf(i: int) -> Rect2:
 	return Rect2(_feld.size.x * 0.5 - 200, _feld.size.y - _rand().y - 208.0 + i * 96, 400, 82)
 
@@ -243,7 +278,7 @@ func _zeichne() -> void:
 			_taste(_werkstatt_knopf(), "WERKSTATT", spiel.laden.anzahl_kaufbar() > 0, spiel.laden.anzahl_kaufbar()); _betrag(spiel.laden.geld, Vector2(24, r.x + 40), 38, GOLD)
 			_t("Tippen zum Abspringen", Vector2(m, g.y - r.y - 118), 40, Color(KNOCHEN, a), true)
 			_t(_hinweis(), Vector2(m, g.y - r.y - 76), 26, KNOCHEN, true, false)
-			if spiel.mobil(): _zeige_schalter(0, "Steuerung: Neigen" if spiel.lenkung.an else "Steuerung: Daumen")
+			_zeige_schalter(0, "Einstellungen")
 			if spiel.rekord > 0: _t("Bestweite " + zahl(spiel.rekord) + " m", Vector2(m, g.y - r.y - 24), 26, GOLD, true)
 			_knopf_ton(_ton_mitte())
 		spiel.FLUG, spiel.PAUSE:
@@ -272,19 +307,18 @@ func _zeichne() -> void:
 				_feld.draw_arc(c, 52 * puls, -PI / 2, -PI / 2 + TAU * clampf(spiel.ladung, 0.0, 1.0), 60, KNOCHEN, 6, true)
 				_t("SCHUB", c + Vector2(0, 11), 30, NACHT if voll else Color(KNOCHEN, 0.8), true, true, false)
 				# Kraftbalken
-				var kb := minf(g.x - 300.0, 300.0); var kx := m - kb * 0.5; var ky := g.y - r.y - 96.0; var anteil: float = clampf(spiel.kraft / spiel.kraft_max, 0.0, 1.0); var knapp: bool = spiel.kraft < 5.0
+				var platz: float = stick_radius() * 2.0 + 48.0 if spiel.stick_da() else 146.0; var kb := minf(g.x - platz - 150.0, 300.0); var kmi := m + _seite() * -(platz - 146.0) * 0.5; var kx := kmi - kb * 0.5; var ky := g.y - r.y - 96.0; var anteil: float = clampf(spiel.kraft / spiel.kraft_max, 0.0, 1.0); var knapp: bool = spiel.kraft < 5.0
 				var kf := GLUT.lerp(Color(0.95, 0.1, 0.05), 0.5 + 0.5 * sin(_seit * 12.0)) if knapp else GOLD
 				_kasten(Rect2(kx - 5, ky - 5, kb + 10, 26), Color(NACHT, 0.6), Color(KNOCHEN, 0.5), 2, 13)
 				if anteil > 0.03: _kasten(Rect2(kx, ky, maxf(kb * anteil, 14.0), 16), kf, kf, 0, 8)
-				_t("KRAFT %d s" % ceili(spiel.kraft) if spiel.katapult <= 0 else "KATAPULT", Vector2(m, ky - 14), 27, kf if knapp else KNOCHEN, true)
-				_t("%d km/h" % int(spiel.tempo * 3.6), Vector2(m, g.y - r.y - 30), 36, KNOCHEN, true)
+				_t("KRAFT %d s" % ceili(spiel.kraft) if spiel.katapult <= 0 else "KATAPULT", Vector2(kmi, ky - 14), 27, kf if knapp else KNOCHEN, true)
+				_t("%d km/h" % int(spiel.tempo * 3.6), Vector2(kmi, g.y - r.y - 30), 36, KNOCHEN, true)
 				# Weg zum Rekord oder zur nächsten Etappe
 				if spiel.rekord > 300 and not spiel._rekord_da and spiel._rekord_alt - spiel.strecke < 400: _t("Rekord in %d m" % int(spiel._rekord_alt - spiel.strecke), Vector2(m, r.x + 40), 32, GOLD, true)
 				c = rolle_mitte(); var frei: bool = spiel._rolle_pause <= 0
 				_feld.draw_circle(c, 44, Color(NACHT, 0.45), true, -1, true); _feld.draw_arc(c, 45, 0, TAU, 50, Color(KNOCHEN, 0.85 if frei else 0.25), 4, true)
 				_t("ROLLE", c + Vector2(0, 9), 25, Color(KNOCHEN, 0.95 if frei else 0.4), true, true, false)
-				if spiel.finger_start != Vector2.INF and not spiel.lenkung.aktiv():
-					_feld.draw_arc(spiel.finger_start, 60, 0, TAU, 50, Color(KNOCHEN, 0.35), 3, true); _feld.draw_circle(spiel.finger_start + spiel.knueppel * 60, 26, Color(KNOCHEN, 0.45), true, -1, true)
+				if spiel.stick_da(): _zeichne_stick()
 				if _titel_zeit > 3.2 and spiel.strecke < 700:
 					_t(_hinweis() if spiel.strecke < 330 else "Edelsteine liegen dicht am Fels", Vector2(m, g.y * 0.44), 31, KNOCHEN, true)
 			if _titel_zeit < 3.0:
@@ -295,8 +329,8 @@ func _zeichne() -> void:
 				_t(t[0], Vector2(m, g.y * 0.42 - t[2] * 46 - (_texte.size() - 1 - i) * 44), 42, Color(t[1], a), true)
 			if spiel.zustand == spiel.PAUSE:
 				_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.55)); _t("PAUSE", Vector2(m, g.y * 0.44), 96, KNOCHEN, true); _t("Tippen zum Weiterfliegen", Vector2(m, g.y * 0.44 + 50), 32, KNOCHEN, true, false)
-				if spiel.mobil(): _zeige_schalter(0, "Steuerung: Neigen" if spiel.lenkung.an else "Steuerung: Daumen"); _zeige_schalter(1, "Empfindlichkeit: " + Lenkung.NAMEN[spiel.lenkung.stufe])
-				_zeige_schalter(2, "Jetzt landen")
+				_zeige_schalter(0, "Einstellungen")
+				_zeige_schalter(1, "Jetzt landen")
 				_knopf_ton(_ton_mitte())
 		spiel.WERKSTATT: _zeichne_werkstatt()
 		spiel.ENDE:
@@ -314,3 +348,4 @@ func _zeichne() -> void:
 			var ys := y + 196 + z.size() * 42 + 48; var zaehl := smoothstep(0.0, 1.0, (_seit - 0.7) / 0.9)
 			_betrag(int(e.gesamt * zaehl), Vector2(m, ys), 74, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, ys + 38), 28, KNOCHEN, true, false)
 			if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0)
+	if einstellungen: _zeichne_einstellungen()

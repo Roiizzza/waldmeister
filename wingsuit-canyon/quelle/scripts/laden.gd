@@ -30,6 +30,9 @@ var erledigt := 0
 var ton := true
 var neigen := true
 var empfindlich := 1
+var stick_rechts := false
+var stick_groesse := 0     ## 0 klein, 1 mittel, 2 groß
+var stick_umgekehrt := false   ## true: Stick nach oben = Sturzflug
 
 func _init() -> void:
 	for k in WAREN: stufen[k] = 0
@@ -94,6 +97,7 @@ func speichere() -> void:
 	var c := ConfigFile.new()
 	for k in ["geld", "stufen", "fluege", "etappe", "anzug", "auftraege", "erledigt"]: c.set_value("fortschritt", k, get(k))
 	c.set_value("fortschritt", "bestweite", rekord); c.set_value("spiel", "ton", ton); c.set_value("spiel", "neigen", neigen); c.set_value("spiel", "stufe", empfindlich)
+	for k in ["stick_rechts", "stick_groesse", "stick_umgekehrt"]: c.set_value("spiel", k, get(k))
 	c.save(DATEI)
 func lade() -> void:
 	var c := ConfigFile.new()
@@ -104,5 +108,6 @@ func lade() -> void:
 		for k in WAREN: stufen[k] = clampi(s.get(k, 0), 0, WAREN[k].max)
 		for a in c.get_value("fortschritt", "auftraege", []):
 			if a is Dictionary and ARTEN.has(a.get("art", "")): auftraege.append(a)
+		stick_rechts = c.get_value("spiel", "stick_rechts", false); stick_groesse = clampi(c.get_value("spiel", "stick_groesse", 0), 0, 2); stick_umgekehrt = c.get_value("spiel", "stick_umgekehrt", false)
 		ton = c.get_value("spiel", "ton", true); neigen = c.get_value("spiel", "neigen", true); empfindlich = clampi(c.get_value("spiel", "stufe", 1), 0, 2)
 	fuelle_auftraege()

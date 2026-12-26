@@ -31,11 +31,11 @@ var ton_an: bool:
 	get: return laden.ton
 	set(w): laden.ton = w
 var schub_zeit := 0.0; var tempo := 40.0; var autopilot := false
-var lenkung := Lenkung.new(); var knueppel := Vector2.ZERO; var finger_start := Vector2.INF
+var lenkung := Lenkung.new(); var knueppel := Vector2.ZERO;
 
 var _s := 60.0; var _s_start := 60.0; var _x := 0.0; var _vx := 0.0; var _h := 40.0; var _vh := 0.0
 var _ein := Vector2.ZERO; var _schutz := 0.0; var _wackeln := 0.0; var _rolle := 0.0; var _rolle_r := 1.0; var _rolle_pause := 0.0; var _salto := 0.0
-var _finger := -1; var _wisch := Vector2.ZERO
+var _finger := -1; var _wisch_finger := -1; var _wisch := Vector2.ZERO
 var _dinge := []; var _spuren := []; var _naechstes := 0.0; var _bahn := Vector2(0, 32); var _abschnitt := 0
 var _kam_gier := 0.0; var _kam_roll := 0.0; var _kam_nick := 0.0; var _kam := Vector3.ZERO; var _fov := 78.0
 var _rng := RandomNumberGenerator.new(); var _bildzeit := 0.0; var _bilder := 0; var _stufe := 0; var _spurfarbe := Color(0.9, 0.1, 0.03, 0.5)
@@ -67,8 +67,7 @@ func _ready() -> void:
 	_baue_klang()
 	hud = Hud.new(); hud.spiel = self; add_child(hud)
 	hud.start_gewuenscht.connect(starte); hud.schub_gewuenscht.connect(schub); hud.pause_gewuenscht.connect(pause); hud.rolle_gewuenscht.connect(func(): rolle(0.0))
-	hud.neigung_gewuenscht.connect(func(): lenkung.an = not lenkung.an; _speichere())
-	hud.stufe_gewuenscht.connect(func(): lenkung.stufe = (lenkung.stufe + 1) % 3; _speichere())
+	hud.einstellung_gewuenscht.connect(_stelle_ein)
 	hud.werkstatt_gewuenscht.connect(func(): zustand = WERKSTATT; hud.neu())
 	hud.landen_gewuenscht.connect(func(): zustand = FLUG; _sichere(); gelandet = true; _ende())
 	hud.start_bild_gewuenscht.connect(func(): zustand = START; flieger.oeffne_schirm(false); _zurueck(); hud.neu())
@@ -81,7 +80,7 @@ func _zurueck() -> void:
 	for d in _dinge: d.knoten.queue_free()
 	if _rekord_tor != null: _rekord_tor.queue_free(); _rekord_tor = null
 	_dinge.clear(); _spuren.clear(); _s = 60.0; _s_start = _s; _x = 0; _vx = 0; _h = 40.0; _vh = 0; tempo = 34.0; _bahn = Vector2(0, 34); _naechstes = _s + 150.0
-	_ein = Vector2.ZERO; knueppel = Vector2.ZERO; _finger = -1; finger_start = Vector2.INF
+	_ein = Vector2.ZERO; _loslassen()
 	canyon.aktualisiere(_s, true); _setze(0.016); _kamera(1.0); _licht()
 
 func _baue_licht() -> void:
@@ -154,23 +153,47 @@ func _ton() -> void: AudioServer.set_bus_mute(0, not ton_an)
 func _spiele(n: String, hoehe := 1.0) -> void: _klang[n].pitch_scale = hoehe; _klang[n].play()
 
 # ---------------------------------------------------------------- Eingabe
+func _stelle_ein(nr: int) -> void:
+	match nr:
+		0: lenkung.an = not lenkung.an
+		1: lenkung.stufe = (lenkung.stufe + 1) % 3
+		2: laden.stick_rechts = not laden.stick_rechts
+		3: laden.stick_groesse = (laden.stick_groesse + 1) % 3
+		4: laden.stick_umgekehrt = not laden.stick_umgekehrt
+		5: ton_an = not ton_an; _ton()
+	_loslassen(); _spiele("fund", 1.3); _speichere()
+
+func _loslassen() -> void: _finger = -1; _wisch_finger = -1; knueppel = Vector2.ZERO
+
+## Der Analogstick ist zu sehen, wenn er gewählt ist oder das Handy keinen Neigungssensor liefert.
+func stick_da() -> bool: return not lenkung.aktiv() and (mobil() or not lenkung.an)
+
+func _stick(p: Vector2) -> void: knueppel = ((p - hud.stick_mitte()) / hud.stick_radius()).limit_length(1.0)
+
+## Stick mit kleiner Totzone; die Empfindlichkeit bestimmt, wie früh er voll ausschlägt.
+func _stick_wert() -> Vector2:
+	var l := knueppel.length()
+	if l < 0.08: return Vector2.ZERO
+	var v := knueppel / l * pow((l - 0.08) / 0.92, [1.9, 1.35, 0.95][lenkung.stufe])
+	return Vector2(v.x, v.y if laden.stick_umgekehrt else -v.y)
+
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if hud.beruehrt(e.position): return
-			_finger = e.index; finger_start = e.position; _wisch = Vector2.ZERO
-		elif e.index == _finger: _finger = -1; finger_start = Vector2.INF; knueppel = Vector2.ZERO
-	elif e is InputEventScreenDrag and e.index == _finger and zustand == FLUG:
-		if lenkung.aktiv():   # Daumen sind frei für Kunststücke
+			if stick_da() and _finger < 0 and e.position.distance_to(hud.stick_mitte()) < hud.stick_radius() * 2.0: _finger = e.index; _stick(e.position)
+			elif _wisch_finger < 0: _wisch_finger = e.index; _wisch = Vector2.ZERO
+		elif e.index == _finger: _finger = -1; knueppel = Vector2.ZERO
+		elif e.index == _wisch_finger: _wisch_finger = -1
+	elif e is InputEventScreenDrag and (zustand == FLUG or hud.einstellungen):
+		if e.index == _finger: _stick(e.position)
+		elif e.index == _wisch_finger:   # der freie Daumen wischt Kunststücke
 			_wisch += e.relative
 			var g := get_viewport().get_visible_rect().size
 			if absf(_wisch.x) > g.x * 0.17 and absf(_wisch.x) > absf(_wisch.y): rolle(signf(_wisch.x)); _wisch = Vector2.ZERO
 			elif _wisch.y < -g.y * 0.08: salto(); _wisch = Vector2.ZERO
-		else:
-			var r := minf(get_viewport().get_visible_rect().size.x * 0.24, 150.0)
-			knueppel = ((e.position - finger_start) / r).limit_length(1.0)
-			if e.position.distance_to(finger_start) > r * 1.3: finger_start = e.position - knueppel * r * 1.3
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if hud.einstellungen: hud.einstellungen = not (e.keycode in [KEY_ESCAPE, KEY_ENTER]); return
 		if e.keycode in [KEY_SPACE, KEY_ENTER]:
 			if zustand == FLUG: schub()
 			elif zustand == PAUSE: pause()
@@ -183,7 +206,8 @@ func _notification(was: int) -> void:
 	if was == NOTIFICATION_APPLICATION_PAUSED or was == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if zustand == FLUG and mobil(): pause()
 	elif was == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if zustand == FLUG: pause()
+		if hud.einstellungen: hud.einstellungen = false
+		elif zustand == FLUG: pause()
 		elif zustand in [WERKSTATT, ENDE]: hud.start_bild_gewuenscht.emit()
 		else: laden.speichere(); get_tree().quit()
 
@@ -194,7 +218,7 @@ func starte() -> void:
 	if katapult > 0: hud.melde("Katapult: %d m" % int(katapult), Hud.GOLD); tempo = 70.0
 
 func pause() -> void:
-	if zustand == FLUG: zustand = PAUSE; _finger = -1; knueppel = Vector2.ZERO; finger_start = Vector2.INF
+	if zustand == FLUG: zustand = PAUSE; _loslassen()
 	elif zustand == PAUSE: zustand = FLUG; lenkung.eiche()
 
 func schub() -> void:
@@ -224,7 +248,7 @@ func _fliege(dt: float) -> void:
 		_h = maxf(canyon.boden(_s, _x) + 3.5, _h - 2.2 * dt); _ein = Vector2.ZERO; return
 	var z := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_down", "ui_up"))
 	if z == Vector2.ZERO:
-		z = Vector2(lenkung.wert(), lenkung.nick()) if lenkung.aktiv() else Vector2(knueppel.x, -knueppel.y)
+		z = Vector2(lenkung.wert(), lenkung.nick()) if lenkung.aktiv() else _stick_wert()
 	var seit := laden.wirkung("wendig") if zustand == FLUG and katapult <= 0 else 24.0
 	var flieh := clampf(-Fluss.kurve(_s) * tempo * tempo * FLIEHKRAFT, -9.0, 9.0) if zustand == FLUG else 0.0
 	var auto := autopilot or katapult > 0 or zustand != FLUG
