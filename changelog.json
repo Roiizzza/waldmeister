@@ -52,7 +52,8 @@
   "hortmeister": "Hortmeister",
   "drachenschieber": "Drachenschieber",
   "sunshy": "Sunshy",
-  "grand-canyon": "Grand Canyon Survival"
+  "grand-canyon": "Grand Canyon Survival",
+  "colorado-rafting": "Colorado Rafting"
  },
  "eintraege": [
   {
@@ -2535,6 +2536,14 @@
    "art": "besser",
    "text": "Realistischere Optik: Felsstruktur, weiche Verschattung, Wasser mit Spiegelung und Lichtmustern, Staubdunst, Randlicht, Felsbrocken und eine wehende Flagge.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "01:24",
+   "spiel": "colorado-rafting",
+   "art": "neu",
+   "text": "Neues Spiel: Wildwasser im Sportkajak durch den Grand Canyon, mit Wasserfällen, Fassrollen, Slalomtoren, Steinschlag, Schub, Kombos und fünf Tageszeiten.",
+   "von": "Claude"
   }
  ]
-}
+}

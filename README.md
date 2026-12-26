@@ -31,3 +31,7 @@ Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und de
 ## Grand Canyon Survival
 
 `grand-canyon/` ist ein Godot-4.4.1-Web-Export (ohne Threads), Quelle in `grand-canyon/quelle/`. Spielstand: `grand-canyon-save.cfg`. Adminbereich zum Testen: `grand-canyon/?admin=1`.
+
+## Colorado Rafting
+
+`colorado-rafting/` ist ein Godot-4.5.1-Web-Export (ohne Threads), Quelle in `colorado-rafting/quelle/`. Spielstand: `colorado-rafting-stand.cfg`.
