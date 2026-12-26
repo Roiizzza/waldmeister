@@ -66,7 +66,7 @@ func abstand(s: float, h: float, seite: float) -> float:
 	d += 7.5 * _n1.get_noise_2d(s * 0.017, o + 90.0 + k * 0.010)
 	d += 1.9 * _zell.get_noise_2d(s * 0.085 + _n1.get_noise_1d(k * 0.06) * 0.5, k * 0.065 + o) + 0.7 * _zell.get_noise_2d(s * 0.23, k * 0.19 + o + 77.0)
 	d += 3.4 * smoothstep(0.06, 0.0, absf(_n2.get_noise_2d(s * 0.045, o + k * 0.008)))
-	return maxf(d, 0.8)
+	return maxf(d * Fluss.enge(s), 0.8)
 
 func rand_hoehe(s: float, seite: float) -> float:
 	var o := seite * 500.0
@@ -191,6 +191,36 @@ func nadel_netz(saat: float) -> ArrayMesh:
 	for i in 31:
 		var t := i / 30.0; pkt.append(Vector3(0.25 * _n1.get_noise_1d(t * 3.0 + saat), lerpf(-90.0, 0.0, t), 0)); rad.append((1.7 - 0.7 * smoothstep(0.0, 0.6, t)) * (1.0 + 0.18 * _zell.get_noise_1d(t * 11.0 + saat)) * (1.0 if i < 29 else 0.74 if i == 29 else 0.35))
 	return _rauer(Formen.ring(pkt, rad, 16), saat, 0.35)
+
+## Felswand quer durch die Schlucht mit rundem Loch (Radius r) um den Nullpunkt, 5 m dick
+const TOR_DICKE := 2.5
+func tor_netz(r: float, saat: float) -> ArrayMesh:
+	var v := PackedVector3Array(); var ix := PackedInt32Array(); var f := PackedColorArray(); var nw := 72; var nr := 20
+	for seite in 2:
+		var vz := 1.0 if seite == 0 else -1.0
+		for i in nw + 1:
+			var w := TAU * (i % nw) / nw; var d := Vector2(cos(w), sin(w))
+			var innen := r * (1.03 + 0.10 * (_zell.get_noise_2d(d.x * 1.6 + saat, d.y * 1.6) + 1.0))   # Fels ragt nie ins freie Rund
+			var rand := minf(60.0 / maxf(absf(d.x), 0.001), (46.0 if d.y > 0 else 80.0) / maxf(absf(d.y), 0.001))
+			for j in nr + 1:
+				var t := j / float(nr); var p := d * (innen + (rand - innen) * pow(t, 1.9))
+				var b := _zell.get_noise_3d(p.x * 0.16 + saat, p.y * 0.13, vz * 3.0) * 1.0 + _zell.get_noise_3d(p.x * 0.5, p.y * 0.45 + saat, vz * 5.0) * 0.35 + _n1.get_noise_3d(p.x * 0.09, p.y * 0.09, vz + saat) * 1.6
+				var z := vz * (0.0 if j == 0 else TOR_DICKE * minf(1.0, 0.72 + 0.28 * j) + maxf(b, -0.8) * smoothstep(0.0, 5.0, float(j)))
+				if d.y > 0 and j == nr: p.y += 3.0 * _zell.get_noise_1d(p.x * 0.12 + saat)
+				v.append(Vector3(p.x, p.y, z)); f.append(Color(clampf(0.72 + b * 0.28, 0.4, 1.0) * (0.6 if j < 2 else 1.0), 0, 0))
+				if i < nw and j < nr:
+					var q := seite * (nw + 1) * (nr + 1) + i * (nr + 1) + j; var o := q + nr + 1
+					if seite == 0: ix.append_array([q, o, q + 1, q + 1, o, o + 1])
+					else: ix.append_array([q, q + 1, o, q + 1, o + 1, o])
+	var n := PackedVector3Array(); n.resize(v.size())
+	for k in range(0, ix.size(), 3):
+		var c := (v[ix[k + 2]] - v[ix[k]]).cross(v[ix[k + 1]] - v[ix[k]])
+		for o in 3: n[ix[k + o]] += c
+	for seite in 2:
+		for j in nr + 1:
+			var a := seite * (nw + 1) * (nr + 1) + j; var b := a + nw * (nr + 1); var c := n[a] + n[b]; n[a] = c; n[b] = c
+	for k in n.size(): n[k] = n[k].normalized()
+	return Formen.netz(v, n, ix, f)
 
 func _rauer(m: ArrayMesh, saat: float, kraft := 1.0) -> ArrayMesh:
 	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var f := PackedColorArray()

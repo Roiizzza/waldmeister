@@ -313,6 +313,9 @@ func _zeichne() -> void:
 				if anteil > 0.03: _kasten(Rect2(kx, ky, maxf(kb * anteil, 14.0), 16), kf, kf, 0, 8)
 				_t("KRAFT %d s" % ceili(spiel.kraft) if spiel.katapult <= 0 else "KATAPULT", Vector2(kmi, ky - 14), 27, kf if knapp else KNOCHEN, true)
 				_t("%d km/h" % int(spiel.tempo * 3.6), Vector2(kmi, g.y - r.y - 30), 36, KNOCHEN, true)
+				if spiel.bodenhoehe < 6.0 and spiel.katapult <= 0:   # Bodenwarnung
+					var bw := clampf((6.0 - spiel.bodenhoehe) / 4.0, 0.0, 1.0); _feld.draw_polygon(PackedVector2Array([Vector2(0, g.y * 0.80), Vector2(g.x, g.y * 0.80), Vector2(g.x, g.y), Vector2(0, g.y)]), PackedColorArray([Color(0.9, 0.08, 0.02, 0), Color(0.9, 0.08, 0.02, 0), Color(0.9, 0.08, 0.02, 0.6 * bw), Color(0.9, 0.08, 0.02, 0.6 * bw)]))
+					_t("BODEN %d m" % maxi(0, int(spiel.bodenhoehe)), Vector2(m, g.y * 0.80), 40, Color(1, 0.35, 0.2, 0.6 + 0.4 * sin(_seit * 18.0)), true)
 				# Weg zum Rekord oder zur nächsten Etappe
 				if spiel.rekord > 300 and not spiel._rekord_da and spiel._rekord_alt - spiel.strecke < 400: _t("Rekord in %d m" % int(spiel._rekord_alt - spiel.strecke), Vector2(m, r.x + 40), 32, GOLD, true)
 				c = rolle_mitte(); var frei: bool = spiel._rolle_pause <= 0
@@ -320,7 +323,7 @@ func _zeichne() -> void:
 				_t("ROLLE", c + Vector2(0, 9), 25, Color(KNOCHEN, 0.95 if frei else 0.4), true, true, false)
 				if spiel.stick_da(): _zeichne_stick()
 				if _titel_zeit > 3.2 and spiel.strecke < 700:
-					_t(_hinweis() if spiel.strecke < 330 else "Edelsteine liegen dicht am Fels", Vector2(m, g.y * 0.44), 31, KNOCHEN, true)
+					_t(_hinweis() if spiel.strecke < 330 else "Bodenkontakt kostet das halbe Geld!", Vector2(m, g.y * 0.44), 31, KNOCHEN, true)
 			if _titel_zeit < 3.0:
 				var a := smoothstep(0.0, 0.3, _titel_zeit) * smoothstep(3.0, 2.4, _titel_zeit)
 				_t(_titel, Vector2(m, g.y * 0.27), 66, Color(KNOCHEN, a), true); _t(_unter, Vector2(m, g.y * 0.27 + 38), 30, Color(KNOCHEN, a), true, false)
@@ -336,15 +339,16 @@ func _zeichne() -> void:
 		spiel.ENDE:
 			_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.66 * smoothstep(0.0, 0.6, _seit)))
 			var y := maxf(r.x + 90, g.y * 0.12); var e: Dictionary = spiel.ergebnis
-			_t("GELANDET" if spiel.gelandet else "NOTSCHIRM!", Vector2(m, y), 84, KNOCHEN, true)
+			_t("GELANDET" if spiel.gelandet else "BODENKONTAKT" if spiel.am_boden else "NOTSCHIRM!", Vector2(m, y), 84, KNOCHEN, true)
 			_t(zahl(int(spiel.strecke)) + " m", Vector2(m, y + 98), 100, GLUT, true)
 			_t("Neue Bestweite!" if spiel.neuer_rekord else "Bestweite " + zahl(spiel.rekord) + " m", Vector2(m, y + 138), 31, GOLD if spiel.neuer_rekord else KNOCHEN, true, false)
 			var z := [["Gesammelt", e.gesammelt], ["Strecke", e.strecke]]
 			if e.praemie > 0: z.append(["Neue Etappe erreicht", e.praemie])
 			for a in e.auftraege: z.append([spiel.laden.auftragstext(a), a.lohn])
+			if e.abzug > 0: z.append(["Fehlversuch: halbes Geld", -e.abzug])
 			for i in z.size():
 				var ein := smoothstep(0.0, 0.25, _seit - 0.3 - i * 0.18); var yy := y + 196 + i * 42
-				_t(z[i][0], Vector2(m - 190, yy), 29, Color(KNOCHEN, ein), false, false); var tx: String = "+" + zahl(z[i][1]); _t(tx, Vector2(m + 190 - _fett.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, yy), 30, Color(GOLD, ein))
+				_t(z[i][0], Vector2(m - 190, yy), 29, Color(KNOCHEN, ein), false, false); var tx: String = ("+" if z[i][1] >= 0 else "−") + zahl(absi(z[i][1])); var tf := GOLD if z[i][1] >= 0 else GLUT; _t(tx, Vector2(m + 190 - _fett.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, yy), 30, Color(tf, ein))
 			var ys := y + 196 + z.size() * 42 + 48; var zaehl := smoothstep(0.0, 1.0, (_seit - 0.7) / 0.9)
 			_betrag(int(e.gesamt * zaehl), Vector2(m, ys), 74, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, ys + 38), 28, KNOCHEN, true, false)
 			if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0)

@@ -6,6 +6,8 @@ Wingsuit-Flug durch den Grand Canyon, Hochformat, für Godot 4.5 oder neuer (Com
 
 **Steuerung:** Handy seitlich neigen lenkt, nach vorn kippen ist Sturzflug, zum Körper ziehen steigt. Seitlich wischen: Fassrolle, hochwischen: Salto, SCHUB zündet die Fackeln. In den Einstellungen umschaltbar auf einen Analogstick (Seite, Größe, Richtung und Empfindlichkeit wählbar).
 
+**Regeln:** Bodenkontakt beendet den Flug und halbiert das Geld (`BODEN_ANTEIL`). Ein Aufprall auf eine Felswand mit Loch kostet zwei Schutz. Wie schnell die Schlucht enger wird, steht in `Fluss.enge()`, die Lochgrößen in `TOR_RADIUS`.
+
 **Fortschritt:** Jeder Flug endet, wenn die Kraft leer ist oder der Schutz verbraucht wurde. Münzen, Strecke, Etappen und Aufträge bringen Geld, das in der Werkstatt in acht Upgrades fließt.
 
 Am PC: Pfeiltasten, Leertaste Schub, R Rolle, F Salto, P Pause.

@@ -77,11 +77,11 @@ func text(k: String, plus := 0) -> String:
 	return ""
 
 # ---------------------------------------------------------------- Aufträge, zählen jeweils in einem einzigen Flug
-const ARTEN := {ringe = "%d Ringe durchfliegen", muenzen = "%d Münzen einsammeln", bruecken = "%d Brücken unterfliegen", rollen = "%d Rollen oder Saltos", nah = "%d s Nahflug am Stück", strecke = "%d m weit fliegen"}
+const ARTEN := {ringe = "%d Ringe durchfliegen", muenzen = "%d Münzen einsammeln", bruecken = "%d Brücken unterfliegen", rollen = "%d Rollen oder Saltos", nah = "%d s Nahflug am Stück", strecke = "%d m weit fliegen", tore = "%d Felslöcher durchfliegen"}
 func _neuer_auftrag() -> Dictionary:
 	var frei := ARTEN.keys().filter(func(a): return not auftraege.any(func(x): return x.art == a))
 	var a: String = frei[randi() % frei.size()]; var t := erledigt / 3
-	var ziel: int = {ringe = 4 + 2 * t, muenzen = 25 + 20 * t, bruecken = 3 + 2 * t, rollen = 3 + t, nah = 3 + t, strecke = int(maxf(1000.0, rekord * 1.05) / 100.0) * 100}[a]
+	var ziel: int = {ringe = 4 + 2 * t, muenzen = 25 + 20 * t, bruecken = 3 + 2 * t, rollen = 3 + t, nah = 3 + t, tore = 2 + t, strecke = int(maxf(1000.0, rekord * 1.05) / 100.0) * 100}[a]
 	return {art = a, ziel = ziel, lohn = int(60.0 * pow(1.0 + t, 1.6) / 5.0) * 5}
 func fuelle_auftraege() -> void:
 	while auftraege.size() < 3: auftraege.append(_neuer_auftrag())

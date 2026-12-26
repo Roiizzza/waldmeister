@@ -2617,6 +2617,30 @@
    "art": "neu",
    "text": "Einstellungen mit kleinem Analogstick als Daumensteuerung; Seite, Größe, Richtung und Empfindlichkeit wählbar.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "17:28",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Felswände mit einem Loch, durch das man hindurchfliegen muss; die Löcher werden mit der Strecke kleiner.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "17:28",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Bodenkontakt gilt als Fehlversuch: Der Flug endet und bringt nur das halbe Geld.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "17:28",
+   "spiel": "wingsuit-canyon",
+   "art": "besser",
+   "text": "Schwieriger: Die Schlucht wird mit der Strecke enger, Ringe hängen dicht über dem Boden und Hindernisse stehen dichter.",
+   "von": "Claude"
   }
  ]
 }
