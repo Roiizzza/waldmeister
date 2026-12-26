@@ -126,6 +126,9 @@ func beruehrt(p: Vector2) -> bool:
 				if spiel.modus == spiel.PARKOUR: neustart_gewuenscht.emit()
 				else: landen_gewuenscht.emit()
 			elif spiel.modus == spiel.PARKOUR and _schalter(2).has_point(p): levelwahl_gewuenscht.emit()
+			elif _schalter(3 if spiel.modus == spiel.PARKOUR else 2).has_point(p):
+				if spiel.modus == spiel.ENDLOS: landen_gewuenscht.emit()   # Geld und Rekord des Flugs gutschreiben
+				start_bild_gewuenscht.emit()
 			else: pause_gewuenscht.emit()
 		spiel.START:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
@@ -357,6 +360,7 @@ func _zeichne_meldungen(g: Vector2, r: Vector2, m: float) -> void:
 		_zeige_schalter(0, "Einstellungen")
 		_zeige_schalter(1, "Jetzt landen" if spiel.modus == spiel.ENDLOS else "Level neu starten")
 		if spiel.modus == spiel.PARKOUR: _zeige_schalter(2, "Zur Levelauswahl")
+		_zeige_schalter(3 if spiel.modus == spiel.PARKOUR else 2, "Hauptmenü")
 		_knopf_ton(_ton_mitte())
 
 func _zeichne_endlos_ende(g: Vector2, r: Vector2, m: float) -> void:

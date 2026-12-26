@@ -2746,6 +2746,14 @@
    "art": "neu",
    "text": "Neue Hintergrundmusik für Menü und Flug, beim Start wechselt sie genau im Takt.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "23:50",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Im Pausenmenü gibt es jetzt einen Knopf zurück zum Hauptmenü, Geld und Rekord aus dem Endlosflug bleiben dabei erhalten.",
+   "von": "Claude"
   }
  ]
 }
