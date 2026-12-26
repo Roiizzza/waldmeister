@@ -8,6 +8,11 @@ signal pause_gewuenscht
 signal ton_gewuenscht
 signal neigung_gewuenscht
 signal rolle_gewuenscht
+signal werkstatt_gewuenscht
+signal start_bild_gewuenscht
+signal landen_gewuenscht
+signal kauf_gewuenscht(ware: String)
+signal anzug_gewuenscht(nr: int)
 signal stufe_gewuenscht
 
 const KNOCHEN := Color(0.98, 0.94, 0.86)
@@ -23,13 +28,14 @@ var _texte := []       # [Text, Farbe, Alter]
 var _titel := ""; var _unter := ""; var _titel_zeit := 99.0
 var _blitz := 0.0
 var _seit := 0.0
+var _gekauft := ""; var _gekauft_zeit := 9.0
 
 func _ready() -> void:
 	_feld = Control.new(); _feld.set_anchors_preset(Control.PRESET_FULL_RECT); _feld.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_feld); _feld.draw.connect(_zeichne)
 
 func _process(dt: float) -> void:
-	_titel_zeit += dt; _blitz = maxf(0.0, _blitz - dt * 2.5); _seit += dt
+	_titel_zeit += dt; _gekauft_zeit += dt; _blitz = maxf(0.0, _blitz - dt * 2.5); _seit += dt
 	for t in _texte: t[2] += dt
 	_texte = _texte.filter(func(t): return t[2] < 1.2)
 	_feld.queue_redraw()
@@ -76,14 +82,111 @@ func beruehrt(p: Vector2) -> bool:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
 			elif spiel.mobil() and _schalter(0).has_point(p): neigung_gewuenscht.emit()
 			elif spiel.mobil() and _schalter(1).has_point(p): stufe_gewuenscht.emit()
+			elif _schalter(2).has_point(p): landen_gewuenscht.emit()
 			else: pause_gewuenscht.emit()
 		spiel.START:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
 			elif spiel.mobil() and _schalter(0).has_point(p): neigung_gewuenscht.emit()
+			elif _werkstatt_knopf().has_point(p): werkstatt_gewuenscht.emit()
 			else: start_gewuenscht.emit()
 		spiel.ENDE:
-			if _seit > 0.9: start_gewuenscht.emit()
+			if _seit > 0.8:
+				if _end_knopf(0).has_point(p): werkstatt_gewuenscht.emit()
+				elif _end_knopf(1).has_point(p): start_gewuenscht.emit()
+		spiel.WERKSTATT: _tippe_werkstatt(p)
 	return true
+
+func _werkstatt_knopf() -> Rect2:
+	return Rect2(_feld.size.x * 0.5 - 170, _feld.size.y - _rand().y - (348.0 if spiel.mobil() else 262.0), 340, 72)
+func _end_knopf(i: int) -> Rect2:
+	return Rect2(_feld.size.x * 0.5 - 200, _feld.size.y - _rand().y - 208.0 + i * 96, 400, 82)
+
+func _taste(q: Rect2, text: String, stark: bool, marke := 0) -> void:
+	var st := StyleBoxFlat.new(); st.bg_color = GLUT if stark else Color(NACHT, 0.72); st.set_corner_radius_all(int(q.size.y * 0.5))
+	if not stark: st.set_border_width_all(2); st.border_color = Color(KNOCHEN, 0.6)
+	_feld.draw_style_box(st, q); _t(text, q.get_center() + Vector2(0, 13), 38, NACHT if stark else KNOCHEN, true, true, false)
+	if marke > 0:
+		var c := q.position + Vector2(q.size.x - 34, q.size.y * 0.5); _feld.draw_circle(c, 19, NACHT if stark else GOLD, true, -1, true); _t(str(marke), c + Vector2(0, 9), 26, GOLD if stark else NACHT, true, true, false)
+
+func _muenze(c: Vector2, gr: float) -> void:
+	_feld.draw_circle(c, gr, Color(0.72, 0.42, 0.05), true, -1, true); _feld.draw_circle(c, gr * 0.84, GOLD, true, -1, true); _feld.draw_arc(c, gr * 0.52, 0, TAU, 24, Color(0.72, 0.42, 0.05), gr * 0.14, true)
+
+## Betrag mit Münze, mittig um p oder ab p nach rechts
+func _betrag(n: int, p: Vector2, gr: int, farbe := KNOCHEN, mitte := false) -> void:
+	var b := _fett.get_string_size(zahl(n), HORIZONTAL_ALIGNMENT_LEFT, -1, gr).x; var m := gr * 0.36
+	if mitte: p.x -= (b + m * 2.6) * 0.5
+	_muenze(p + Vector2(m, -gr * 0.33), m); _t(zahl(n), p + Vector2(m * 2.6, 0), gr, farbe)
+
+# ---------------------------------------------------------------- Werkstatt, entworfen für 540 x 1120 und auf den Bildschirm skaliert
+const KARTE := Vector2(248, 146)
+func _wt() -> Transform2D:
+	var g := _feld.size; var r := _rand(); var k := minf(g.x / 540.0, (g.y - r.x - r.y + 24.0) / 1120.0)
+	return Transform2D(0.0, Vector2(k, k), 0.0, Vector2((g.x - 540.0 * k) * 0.5, r.x - 14.0))
+func _karte(i: int) -> Rect2: return Rect2(Vector2(17 + (i % 2) * 258, 92 + (i / 2) * 156), KARTE)
+func _tippe_werkstatt(p0: Vector2) -> void:
+	var p := _wt().affine_inverse() * p0; var namen := Laden.WAREN.keys()
+	for i in namen.size():
+		if _karte(i).has_point(p):
+			if spiel.laden.kaufbar(namen[i]): _gekauft = namen[i]; _gekauft_zeit = 0.0
+			kauf_gewuenscht.emit(namen[i]); return
+	for i in Laden.ANZUEGE.size():
+		if p.distance_to(Vector2(62 + i * 83, 768)) < 38:
+			if spiel.laden.rekord >= Laden.ANZUEGE[i].ab: anzug_gewuenscht.emit(i)
+			return
+	if Rect2(17, 1022, 506, 88).has_point(p): start_gewuenscht.emit()
+	elif p.distance_to(Vector2(42, 48)) < 44: start_bild_gewuenscht.emit()
+
+func _symbol(k: String, c: Vector2, f: Color) -> void:
+	match k:
+		"kraft": _feld.draw_colored_polygon(PackedVector2Array([c + Vector2(4, -17), c + Vector2(-11, 3), c + Vector2(-1, 3), c + Vector2(-4, 17), c + Vector2(11, -4), c + Vector2(1, -4)]), f)
+		"tempo": _feld.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -12), c + Vector2(19, 2), c + Vector2(6, 5), c + Vector2(4, 13), c + Vector2(-4, 13), c + Vector2(-6, 5), c + Vector2(-19, 2)]), f)
+		"wendig":
+			_feld.draw_arc(c, 13, PI * 1.05, PI * 1.95, 20, f, 4, true)
+			for x in [-1.0, 1.0]: _feld.draw_colored_polygon(PackedVector2Array([c + Vector2(x * 19, -4), c + Vector2(x * 6, -4), c + Vector2(x * 13, 9)]), f)
+		"schutz": _feld.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -17), c + Vector2(14, -11), c + Vector2(12, 5), c + Vector2(0, 17), c + Vector2(-12, 5), c + Vector2(-14, -11)]), f)
+		"magnet":
+			_feld.draw_arc(c + Vector2(0, 2), 12, 0, PI, 20, f, 8, true)
+			for x in [-12.0, 12.0]: _feld.draw_line(c + Vector2(x, 2), c + Vector2(x, -7), f, 8); _feld.draw_line(c + Vector2(x, -9), c + Vector2(x, -15), GLUT, 8)
+		"schub": _feld.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -18), c + Vector2(9, -4), c + Vector2(12, 6), c + Vector2(6, 16), c + Vector2(-6, 16), c + Vector2(-12, 6), c + Vector2(-7, -3), c + Vector2(-3, 2)]), f)
+		"wert": _muenze(c, 16)
+		"start":
+			for i in 3: var y := -12.0 + i * 11.0; _feld.draw_polyline(PackedVector2Array([c + Vector2(-13, y + 8), c + Vector2(0, y), c + Vector2(13, y + 8)]), f, 5, true)
+
+func _kasten(q: Rect2, farbe: Color, rand: Color, dicke := 2, rund := 16) -> void:
+	var st := StyleBoxFlat.new(); st.bg_color = farbe; st.set_corner_radius_all(rund); st.set_border_width_all(dicke); st.border_color = rand; _feld.draw_style_box(st, q)
+
+func _zeichne_werkstatt() -> void:
+	var g := _feld.size; var l: Laden = spiel.laden
+	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.80)); var w := _wt(); _feld.draw_set_transform_matrix(w)
+	_feld.draw_polyline(PackedVector2Array([Vector2(48, 32), Vector2(30, 48), Vector2(48, 64)]), KNOCHEN, 5, true)
+	_t("WERKSTATT", Vector2(76, 65), 52); var gb := _fett.get_string_size(zahl(l.geld), HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+	_betrag(l.geld, Vector2(523 - gb - 41, 63), 44, GOLD)
+	var i := 0
+	for k in Laden.WAREN:
+		var q := _karte(i); i += 1; var an := l.kaufbar(k); var voll := l.voll(k); var neu: bool = k == _gekauft and _gekauft_zeit < 0.5
+		_kasten(q, Color(0.30, 0.13, 0.07, 0.95) if an else Color(0.17, 0.09, 0.07, 0.95), GOLD if neu else GLUT if an else Color(KNOCHEN, 0.16), 4 if neu else 2)
+		_symbol(k, q.position + Vector2(32, 32), KNOCHEN if an or voll else Color(KNOCHEN, 0.6)); _t(Laden.WAREN[k].name, q.position + Vector2(60, 42), 30, KNOCHEN, false, true, false)
+		if voll: _t(l.text(k), q.position + Vector2(16, 80), 28, GOLD, false, true, false)
+		else:
+			var b := _t(l.text(k), q.position + Vector2(16, 80), 26, Color(KNOCHEN, 0.75), false, false, false); var x := q.position + Vector2(16 + b + 10, 71)
+			_feld.draw_polyline(PackedVector2Array([x + Vector2(0, -6), x + Vector2(7, 0), x + Vector2(0, 6)]), GOLD, 3, true); _t(l.text(k, 1), q.position + Vector2(16 + b + 28, 80), 28, GOLD, false, true, false)
+		# Stufenbalken
+		var mx: int = Laden.WAREN[k].max; var br := q.size.x - 32; _feld.draw_rect(Rect2(q.position + Vector2(16, 92), Vector2(br, 6)), Color(KNOCHEN, 0.16)); _feld.draw_rect(Rect2(q.position + Vector2(16, 92), Vector2(br * l.stufen[k] / mx, 6)), GOLD if voll else GLUT)
+		if voll: _t("Voll ausgebaut", q.position + Vector2(16, 130), 26, Color(KNOCHEN, 0.7), false, false, false)
+		else: _betrag(l.preis(k), q.position + Vector2(16, 132), 30, KNOCHEN if an else Color(KNOCHEN, 0.5)); var sx := "Stufe %d" % l.stufen[k]; _t(sx, q.position + Vector2(q.size.x - 16 - _leicht.get_string_size(sx, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, 130), 23, Color(KNOCHEN, 0.6), false, false, false)
+	# Anzüge
+	for j in Laden.ANZUEGE.size():
+		var c := Vector2(62 + j * 83, 768); var frei: bool = l.rekord >= Laden.ANZUEGE[j].ab
+		if l.anzug == j: _feld.draw_circle(c, 33, GOLD, true, -1, true)
+		_feld.draw_circle(c, 28, Laden.ANZUEGE[j].farbe if frei else Color(0.22, 0.15, 0.13), true, -1, true)
+		if frei: _symbol("tempo", c, Color(1, 1, 1, 0.9))
+		else: _t("%s km" % String.num(Laden.ANZUEGE[j].ab / 1000.0, 1).replace(".", ","), c + Vector2(0, 8), 22, Color(KNOCHEN, 0.7), true, false, false)
+	# Aufträge
+	_t("AUFTRÄGE", Vector2(20, 846), 26, GOLD, false, true, false); var hz := "in einem Flug"; _t(hz, Vector2(520 - _leicht.get_string_size(hz, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, 845), 23, Color(KNOCHEN, 0.6), false, false, false)
+	for j in l.auftraege.size():
+		var y := 858.0 + j * 50.0; _kasten(Rect2(17, y, 506, 44), Color(0.17, 0.09, 0.07, 0.95), Color(KNOCHEN, 0.12), 1, 10); _t(l.auftragstext(l.auftraege[j]), Vector2(32, y + 31), 27, KNOCHEN, false, false, false)
+		var lb := _fett.get_string_size(zahl(l.auftraege[j].lohn), HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x; _betrag(l.auftraege[j].lohn, Vector2(508 - lb - 25, y + 31), 27, GOLD)
+	_taste(Rect2(17, 1022, 506, 84), "ABSPRINGEN", true); _feld.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _t(text: String, p: Vector2, gr: int, farbe := KNOCHEN, mitte := false, fett := true, schatten := true) -> float:
 	var f := _fett if fett else _leicht
@@ -101,7 +204,7 @@ static func zahl(n: int) -> String:
 	return o
 
 func _schirme(p: Vector2, n: int) -> void:   # Leben als kleine Fallschirme
-	for i in 3:
+	for i in int(spiel.laden.wirkung("schutz")):
 		var c := p + Vector2(i * 40, 0); var f := KNOCHEN if i < n else Color(NACHT, 0.45)
 		var k := PackedVector2Array()
 		for j in 13: var w := PI + PI * j / 12.0; k.append(c + Vector2(cos(w) * 15, sin(w) * 12))
@@ -137,16 +240,17 @@ func _zeichne() -> void:
 			var y := maxf(r.x + 110, g.y * 0.15)
 			_t("WINGSUIT", Vector2(m, y), 118, KNOCHEN, true); _t("CANYON", Vector2(m, y + 108), 134, GLUT, true)
 			var a := 0.72 + 0.28 * sin(_seit * 3.2)
+			_taste(_werkstatt_knopf(), "WERKSTATT", spiel.laden.anzahl_kaufbar() > 0, spiel.laden.anzahl_kaufbar()); _betrag(spiel.laden.geld, Vector2(24, r.x + 40), 38, GOLD)
 			_t("Tippen zum Abspringen", Vector2(m, g.y - r.y - 118), 40, Color(KNOCHEN, a), true)
 			_t(_hinweis(), Vector2(m, g.y - r.y - 76), 26, KNOCHEN, true, false)
 			if spiel.mobil(): _zeige_schalter(0, "Steuerung: Neigen" if spiel.lenkung.an else "Steuerung: Daumen")
-			if spiel.rekord > 0: _t("Rekord " + zahl(spiel.rekord), Vector2(m, g.y - r.y - 24), 26, GLUT, true)
+			if spiel.rekord > 0: _t("Bestweite " + zahl(spiel.rekord) + " m", Vector2(m, g.y - r.y - 24), 26, GOLD, true)
 			_knopf_ton(_ton_mitte())
 		spiel.FLUG, spiel.PAUSE:
 			_verlauf(0, r.x + 130, 0.36, 0.0)
 			var b = _t(zahl(int(spiel.strecke)), Vector2(24, r.x + 50), 62)
 			_t("m", Vector2(30 + b, r.x + 50), 32, KNOCHEN, false, false)
-			_t(zahl(int(spiel.punkte)) + " Punkte", Vector2(25, r.x + 82), 27, KNOCHEN, false, false)
+			_betrag(int(spiel.fang * spiel.laden.wirkung("wert")), Vector2(25, r.x + 84), 32, GOLD)
 			_schirme(Vector2(41, r.x + 112), spiel.leben)
 			_tempolinien(g)
 			if spiel.topf > 0 and spiel.zustand == spiel.FLUG:   # Nahflug-Topf
@@ -167,14 +271,22 @@ func _zeichne() -> void:
 				_feld.draw_arc(c, 52 * puls, 0, TAU, 60, Color(KNOCHEN, 0.28), 6, true)
 				_feld.draw_arc(c, 52 * puls, -PI / 2, -PI / 2 + TAU * clampf(spiel.ladung, 0.0, 1.0), 60, KNOCHEN, 6, true)
 				_t("SCHUB", c + Vector2(0, 11), 30, NACHT if voll else Color(KNOCHEN, 0.8), true, true, false)
-				_t("%d km/h" % int(spiel.tempo * 3.6), Vector2(m, g.y - r.y - 34), 40, KNOCHEN, true)
+				# Kraftbalken
+				var kb := minf(g.x - 300.0, 300.0); var kx := m - kb * 0.5; var ky := g.y - r.y - 96.0; var anteil: float = clampf(spiel.kraft / spiel.kraft_max, 0.0, 1.0); var knapp: bool = spiel.kraft < 5.0
+				var kf := GLUT.lerp(Color(0.95, 0.1, 0.05), 0.5 + 0.5 * sin(_seit * 12.0)) if knapp else GOLD
+				_kasten(Rect2(kx - 5, ky - 5, kb + 10, 26), Color(NACHT, 0.6), Color(KNOCHEN, 0.5), 2, 13)
+				if anteil > 0.03: _kasten(Rect2(kx, ky, maxf(kb * anteil, 14.0), 16), kf, kf, 0, 8)
+				_t("KRAFT %d s" % ceili(spiel.kraft) if spiel.katapult <= 0 else "KATAPULT", Vector2(m, ky - 14), 27, kf if knapp else KNOCHEN, true)
+				_t("%d km/h" % int(spiel.tempo * 3.6), Vector2(m, g.y - r.y - 30), 36, KNOCHEN, true)
+				# Weg zum Rekord oder zur nächsten Etappe
+				if spiel.rekord > 300 and not spiel._rekord_da and spiel._rekord_alt - spiel.strecke < 400: _t("Rekord in %d m" % int(spiel._rekord_alt - spiel.strecke), Vector2(m, r.x + 40), 32, GOLD, true)
 				c = rolle_mitte(); var frei: bool = spiel._rolle_pause <= 0
 				_feld.draw_circle(c, 44, Color(NACHT, 0.45), true, -1, true); _feld.draw_arc(c, 45, 0, TAU, 50, Color(KNOCHEN, 0.85 if frei else 0.25), 4, true)
 				_t("ROLLE", c + Vector2(0, 9), 25, Color(KNOCHEN, 0.95 if frei else 0.4), true, true, false)
 				if spiel.finger_start != Vector2.INF and not spiel.lenkung.aktiv():
 					_feld.draw_arc(spiel.finger_start, 60, 0, TAU, 50, Color(KNOCHEN, 0.35), 3, true); _feld.draw_circle(spiel.finger_start + spiel.knueppel * 60, 26, Color(KNOCHEN, 0.45), true, -1, true)
 				if _titel_zeit > 3.2 and spiel.strecke < 700:
-					_t(_hinweis() if spiel.strecke < 330 else "Dicht an die Felsen: Punkte!", Vector2(m, g.y * 0.44), 31, KNOCHEN, true)
+					_t(_hinweis() if spiel.strecke < 330 else "Edelsteine liegen dicht am Fels", Vector2(m, g.y * 0.44), 31, KNOCHEN, true)
 			if _titel_zeit < 3.0:
 				var a := smoothstep(0.0, 0.3, _titel_zeit) * smoothstep(3.0, 2.4, _titel_zeit)
 				_t(_titel, Vector2(m, g.y * 0.27), 66, Color(KNOCHEN, a), true); _t(_unter, Vector2(m, g.y * 0.27 + 38), 30, Color(KNOCHEN, a), true, false)
@@ -184,17 +296,21 @@ func _zeichne() -> void:
 			if spiel.zustand == spiel.PAUSE:
 				_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.55)); _t("PAUSE", Vector2(m, g.y * 0.44), 96, KNOCHEN, true); _t("Tippen zum Weiterfliegen", Vector2(m, g.y * 0.44 + 50), 32, KNOCHEN, true, false)
 				if spiel.mobil(): _zeige_schalter(0, "Steuerung: Neigen" if spiel.lenkung.an else "Steuerung: Daumen"); _zeige_schalter(1, "Empfindlichkeit: " + Lenkung.NAMEN[spiel.lenkung.stufe])
+				_zeige_schalter(2, "Jetzt landen")
 				_knopf_ton(_ton_mitte())
+		spiel.WERKSTATT: _zeichne_werkstatt()
 		spiel.ENDE:
-			_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.62 * smoothstep(0.0, 0.6, _seit)))
-			var y := g.y * 0.27
-			_t("NOTSCHIRM!", Vector2(m, y), 96, KNOCHEN, true)
-			_t(zahl(spiel.ergebnis), Vector2(m, y + 150), 132, GLUT, true)
-			_t("Neuer Rekord!" if spiel.neuer_rekord else "Rekord " + zahl(spiel.rekord), Vector2(m, y + 194), 32, KNOCHEN, true, false)
-			_t("Punkte", Vector2(m, y + 46), 28, KNOCHEN, true, false)
-			var z = [["Strecke", zahl(int(spiel.strecke)) + " m"], ["Ringe", str(spiel.ringe)], ["Unterflogene Brücken", str(spiel.bruecken)], ["Rollen und Saltos", str(spiel.rollen)], ["Längster Nahflug", String.num(spiel.laengster, 1).replace(".", ",") + " s"]]
+			_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.66 * smoothstep(0.0, 0.6, _seit)))
+			var y := maxf(r.x + 90, g.y * 0.12); var e: Dictionary = spiel.ergebnis
+			_t("GELANDET" if spiel.gelandet else "NOTSCHIRM!", Vector2(m, y), 84, KNOCHEN, true)
+			_t(zahl(int(spiel.strecke)) + " m", Vector2(m, y + 98), 100, GLUT, true)
+			_t("Neue Bestweite!" if spiel.neuer_rekord else "Bestweite " + zahl(spiel.rekord) + " m", Vector2(m, y + 138), 31, GOLD if spiel.neuer_rekord else KNOCHEN, true, false)
+			var z := [["Gesammelt", e.gesammelt], ["Strecke", e.strecke]]
+			if e.praemie > 0: z.append(["Neue Etappe erreicht", e.praemie])
+			for a in e.auftraege: z.append([spiel.laden.auftragstext(a), a.lohn])
 			for i in z.size():
-				var yy := y + 266 + i * 44
-				_t(z[i][0], Vector2(m - 140, yy), 30, KNOCHEN, false, false)
-				var w := _fett.get_string_size(z[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x; _t(z[i][1], Vector2(m + 140 - w, yy), 30)
-			if _seit > 0.9: _t("Tippen für neuen Sprung", Vector2(m, g.y - r.y - 110), 40, Color(KNOCHEN, 0.72 + 0.28 * sin(_seit * 3.2)), true)
+				var ein := smoothstep(0.0, 0.25, _seit - 0.3 - i * 0.18); var yy := y + 196 + i * 42
+				_t(z[i][0], Vector2(m - 190, yy), 29, Color(KNOCHEN, ein), false, false); var tx: String = "+" + zahl(z[i][1]); _t(tx, Vector2(m + 190 - _fett.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, yy), 30, Color(GOLD, ein))
+			var ys := y + 196 + z.size() * 42 + 48; var zaehl := smoothstep(0.0, 1.0, (_seit - 0.7) / 0.9)
+			_betrag(int(e.gesamt * zaehl), Vector2(m, ys), 74, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, ys + 38), 28, KNOCHEN, true, false)
+			if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0)

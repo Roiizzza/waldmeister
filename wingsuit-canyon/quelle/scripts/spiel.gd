@@ -1,16 +1,16 @@
 extends Node3D
 ## Wingsuit Canyon: Flugphysik, Hindernisse, Punkte für Wandnähe, Kamera und Tageszeiten.
 
-enum { START, FLUG, PAUSE, ENDE }
+enum { START, FLUG, PAUSE, ENDE, WERKSTATT }
 
 # --- Hier lässt sich das Fluggefühl einstellen ---
-const TEMPO := 45.0            ## m/s im ruhigen Gleitflug
-const TEMPO_ZUWACHS := 0.0026  ## m/s pro geflogenem Meter, höchstens +15
-const STURZ := 26.0            ## zusätzliche m/s im vollen Sturzflug
-const SEITE_MAX := 24.0        ## m/s zur Seite bei voller Neigung
+## Grundwerte wie Tempo, Kraft und Magnet stehen mit ihren Upgrades in laden.gd
+const TEMPO_ZUWACHS := 0.0010  ## m/s pro geflogenem Meter, höchstens +8
+const STURZ := 24.0            ## zusätzliche m/s im vollen Sturzflug
 const FLIEHKRAFT := 0.24
 const NAH := 8.0               ## ab diesem Wandabstand gibt es Punkte
-const SCHUB_DAUER := 2.6
+const MUENZE := 1.0             ## Grundwert einer Münze, Edelstein = 6
+const METER_JE_MUENZE := 25.0   ## Streckengeld
 
 const ZEITEN := [
 	{name="Morgen am Rim", az=48.0, el=38.0, sonne=Color(1.0, 0.93, 0.80), kraft=1.75, oben=Color(0.17, 0.42, 0.78), unten=Color(0.70, 0.82, 0.90), schein=Color(1.0, 0.92, 0.72), berg=Color(0.55, 0.33, 0.27), umg=Color(0.62, 0.70, 0.86), umk=0.62, nebel=Color(0.72, 0.76, 0.80), dichte=0.0022, staub=0.0},
@@ -21,9 +21,15 @@ const ZEITEN := [
 ]
 
 var zustand := START
-var strecke := 0.0; var punkte := 0.0; var leben := 3; var ladung := 0.3
+var strecke := 0.0; var fang := 0.0; var muenzen := 0; var kraft := 18.0; var kraft_max := 18.0; var leben := 3; var ladung := 0.3
 var kombo := 0; var topf := 0.0; var nah_zeit := 0.0; var weg_zeit := 0.0; var naehe := 99.0
-var ringe := 0; var bruecken := 0; var rollen := 0; var laengster := 0.0; var rekord := 0; var ergebnis := 0; var neuer_rekord := false; var ton_an := true
+var ringe := 0; var bruecken := 0; var rollen := 0; var laengster := 0.0; var ergebnis := {}; var neuer_rekord := false; var gelandet := false
+var laden := Laden.new(); var katapult := 0.0; var _rekord_da := false; var _rekord_tor: Node3D; var _rekord_alt := 0
+var rekord: int:
+	get: return laden.rekord
+var ton_an: bool:
+	get: return laden.ton
+	set(w): laden.ton = w
 var schub_zeit := 0.0; var tempo := 40.0; var autopilot := false
 var lenkung := Lenkung.new(); var knueppel := Vector2.ZERO; var finger_start := Vector2.INF
 
@@ -57,17 +63,23 @@ func _ready() -> void:
 	canyon = Canyon.new(); canyon.mat_fels = mf; canyon.mat_stein = st; canyon.mat_wasser = _mat_wasser; canyon.mat_blatt = _shader("blatt")
 	for i in 5: canyon.bloecke.append(Formen.felsblock(31 + i * 7))
 	canyon.busch = Formen.busch(); _baue_netze(); add_child(canyon)
-	flieger = Flieger.new(); add_child(flieger); flieger.baue(_mat_objekt, self)
+	flieger = Flieger.new(); add_child(flieger); flieger.baue(_mat_objekt, self); flieger.faerbe(Laden.ANZUEGE[laden.anzug].farbe)
 	_baue_klang()
 	hud = Hud.new(); hud.spiel = self; add_child(hud)
 	hud.start_gewuenscht.connect(starte); hud.schub_gewuenscht.connect(schub); hud.pause_gewuenscht.connect(pause); hud.rolle_gewuenscht.connect(func(): rolle(0.0))
 	hud.neigung_gewuenscht.connect(func(): lenkung.an = not lenkung.an; _speichere())
 	hud.stufe_gewuenscht.connect(func(): lenkung.stufe = (lenkung.stufe + 1) % 3; _speichere())
+	hud.werkstatt_gewuenscht.connect(func(): zustand = WERKSTATT; hud.neu())
+	hud.landen_gewuenscht.connect(func(): zustand = FLUG; _sichere(); gelandet = true; _ende())
+	hud.start_bild_gewuenscht.connect(func(): zustand = START; flieger.oeffne_schirm(false); _zurueck(); hud.neu())
+	hud.kauf_gewuenscht.connect(func(k): _spiele("leben" if laden.kaufe(k) else "stoss", 1.2))
+	hud.anzug_gewuenscht.connect(func(i): laden.anzug = i; flieger.faerbe(Laden.ANZUEGE[i].farbe); laden.speichere(); _spiele("fund"))
 	hud.ton_gewuenscht.connect(func(): ton_an = not ton_an; _ton(); _speichere())
 	_zurueck(); _ton()
 
 func _zurueck() -> void:
 	for d in _dinge: d.knoten.queue_free()
+	if _rekord_tor != null: _rekord_tor.queue_free(); _rekord_tor = null
 	_dinge.clear(); _spuren.clear(); _s = 60.0; _s_start = _s; _x = 0; _vx = 0; _h = 40.0; _vh = 0; tempo = 34.0; _bahn = Vector2(0, 34); _naechstes = _s + 150.0
 	_ein = Vector2.ZERO; knueppel = Vector2.ZERO; _finger = -1; finger_start = Vector2.INF
 	canyon.aktualisiere(_s, true); _setze(0.016); _kamera(1.0); _licht()
@@ -108,6 +120,8 @@ func _baue_netze() -> void:
 	_netze.ring = Formen.ring(q, 0.20, 10, true); _netze.ring_mat = _o(Color(1.0, 0.72, 0.12), 0.0, 0.3); _netze.ring_mat.set_shader_parameter("leuchten", 0.8)
 	_netze.weiss = _o(Color(0.95, 0.94, 0.9), 0.05, 0.4); _netze.rot = _o(Color(0.92, 0.12, 0.04), 0.05, 0.4)
 	for k in ["weiss", "rot"]: _netze[k].set_shader_parameter("leuchten", 0.3)
+	_netze.muenze = Formen.ring([Vector3(0, 0, -0.07), Vector3(0, 0, -0.05), Vector3(0, 0, 0.05), Vector3(0, 0, 0.07)], [0.42, 0.52, 0.52, 0.42], 20); _netze.muenze_mat = _o(Color(1.0, 0.70, 0.10), 0.0, 0.2, 0.3); _netze.muenze_mat.set_shader_parameter("leuchten", 0.55)
+	_netze.stein = Formen.ring([Vector3(0, -0.75, 0), Vector3(0, 0.12, 0), Vector3(0, 0.42, 0)], [0.02, 0.55, 0.32], 6); _netze.stein_mat = _o(Color(0.10, 0.95, 0.80), 0.0, 0.1); _netze.stein_mat.set_shader_parameter("leuchten", 0.8)
 	_netze.kasten = Formen.kasten(Vector3(1.3, 1.0, 0.5), 0.12); _netze.quer = Formen.kasten(Vector3(0.7, 0.22, 0.56), 0.03); _netze.hoch = Formen.kasten(Vector3(0.22, 0.7, 0.56), 0.03)
 	# Kondor
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var n := PackedVector3Array()
@@ -121,6 +135,7 @@ func _baue_netze() -> void:
 	var p := []; var r := []
 	for i in 19: var w := i / 18.0; p.append(Vector3(0, lerpf(-4.6, 4.2, w), 0)); r.append(maxf(0.02, 4.3 * pow(sin(PI * pow(w, 0.80) * 0.985 + 0.02), 0.75)) if i > 0 else 0.9)
 	_netze.huelle = Formen.ring(p, r, 32); _netze.korb = Formen.kasten(Vector3(1.4, 1.0, 1.4), 0.1); _netze.korb_mat = _o(Color(0.45, 0.28, 0.13), 0.3, 0.9)
+	_netze.wimpel = Formen.ring([Vector3(0, 0.75, 0), Vector3(0, -0.75, 0)], [0.5, 0.02], 3); _netze.wimpel_mat = _o(Color(1.0, 0.25, 0.04), 0.0, 0.6); _netze.wimpel_mat.set_shader_parameter("leuchten", 0.7)
 	_netze.leine = Formen.ring([Vector3.ZERO, Vector3(0, 1, 0)], 0.03, 5); _netze.kopf = Formen.kasten(Vector3(0.12, 0.11, 0.2), 0.04)
 	_netze.bruecken = []; _netze.nadeln = []; _netze.bretter = []; var hl := []
 	for i in 3: _netze.bruecken.append(canyon.bruecke_netz(i * 17.3))
@@ -169,12 +184,14 @@ func _notification(was: int) -> void:
 		if zustand == FLUG and mobil(): pause()
 	elif was == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if zustand == FLUG: pause()
-		else: get_tree().quit()
+		elif zustand in [WERKSTATT, ENDE]: hud.start_bild_gewuenscht.emit()
+		else: laden.speichere(); get_tree().quit()
 
 func starte() -> void:
-	zustand = FLUG; strecke = 0; punkte = 0; leben = 3; ladung = 0.3; kombo = 0; topf = 0; nah_zeit = 0; weg_zeit = 0; ringe = 0; bruecken = 0; rollen = 0; laengster = 0; schub_zeit = 0; _schutz = 1.5; _abschnitt = 0; _rolle = 0; _salto = 0
+	zustand = FLUG; strecke = 0; fang = 0; muenzen = 0; kraft_max = laden.wirkung("kraft"); kraft = kraft_max; leben = int(laden.wirkung("schutz")); gelandet = false; _rekord_da = false; _rekord_alt = laden.rekord; katapult = laden.wirkung("start"); ladung = 0.3; kombo = 0; topf = 0; nah_zeit = 0; weg_zeit = 0; ringe = 0; bruecken = 0; rollen = 0; laengster = 0; schub_zeit = 0; _schutz = 1.5; _abschnitt = 0; _rolle = 0; _salto = 0
 	flieger.oeffne_schirm(false); lenkung.eiche(); _zurueck(); _h = 56.0; _vh = -8.0
 	hud.neu(); hud.ansage(ZEITEN[0].name, "Etappe 1"); _spiele("schub", 0.8)
+	if katapult > 0: hud.melde("Katapult: %d m" % int(katapult), Hud.GOLD); tempo = 70.0
 
 func pause() -> void:
 	if zustand == FLUG: zustand = PAUSE; _finger = -1; knueppel = Vector2.ZERO; finger_start = Vector2.INF
@@ -182,7 +199,7 @@ func pause() -> void:
 
 func schub() -> void:
 	if zustand != FLUG or ladung < 1.0 or schub_zeit > 0: return
-	schub_zeit = SCHUB_DAUER; _spiele("schub"); hud.melde("Nachbrenner!", Hud.GOLD)
+	schub_zeit = laden.wirkung("schub"); _spiele("schub"); hud.melde("Nachbrenner!", Hud.GOLD)
 
 func rolle(r: float) -> void:
 	if zustand != FLUG or _rolle > 0 or _salto > 0 or _rolle_pause > 0: return
@@ -197,43 +214,53 @@ func _process(dt: float) -> void:
 	if zustand == PAUSE: return
 	Fluss.zeit = fmod(Fluss.zeit + dt, 3600.0); RenderingServer.global_shader_parameter_set("fluss_zeit", Fluss.zeit)
 	_fliege(dt)
-	if zustand == FLUG: _erzeuge(); _pruefe(dt)
+	if zustand == FLUG: _erzeuge(); _pruefe(dt); _rekordmarke()
 	elif zustand == START and _s > 1500.0: _zurueck()
 	canyon.aktualisiere(_s); _setze(dt); _kamera(dt); _licht(); _leistung(dt)
 
 func _fliege(dt: float) -> void:
-	if zustand == ENDE:   # am Notschirm
+	if zustand == ENDE or zustand == WERKSTATT:   # am Schirm
 		tempo = lerpf(tempo, 5.0, 1.0 - exp(-dt * 1.8)); _s += tempo * dt; _vx = lerpf(_vx, 0.0, dt * 2.0); _x += _vx * dt
 		_h = maxf(canyon.boden(_s, _x) + 3.5, _h - 2.2 * dt); _ein = Vector2.ZERO; return
 	var z := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_down", "ui_up"))
 	if z == Vector2.ZERO:
 		z = Vector2(lenkung.wert(), lenkung.nick()) if lenkung.aktiv() else Vector2(knueppel.x, -knueppel.y)
+	var seit := laden.wirkung("wendig") if zustand == FLUG and katapult <= 0 else 24.0
 	var flieh := clampf(-Fluss.kurve(_s) * tempo * tempo * FLIEHKRAFT, -9.0, 9.0) if zustand == FLUG else 0.0
-	if autopilot or zustand == START:
+	var auto := autopilot or katapult > 0 or zustand != FLUG
+	if auto:
 		var b := _bahn_bei(_s + tempo * 0.30) if zustand == FLUG else Vector2(sin(_s * 0.012) * 7.0, 30.0 + 7.0 * sin(_s * 0.017))
-		z = Vector2(clampf(((b.x - _x) * 2.6 - flieh) / SEITE_MAX, -1, 1), clampf((b.y - _h) * 0.22, -1, 1))
+		z = Vector2(clampf(((b.x - _x) * 2.6 - flieh) / seit, -1, 1), clampf((b.y - _h) * 0.22, -1, 1))
 	_ein = _ein.lerp(z, 1.0 - exp(-dt * 7.0))
-	var grund := TEMPO + minf(strecke * TEMPO_ZUWACHS, 15.0)
-	var soll := grund - (_ein.y * 20.0 if _ein.y > 0 else _ein.y * STURZ) + (26.0 if schub_zeit > 0 else 0.0)
-	tempo = lerpf(tempo, maxf(soll, 35.0), 1.0 - exp(-dt * 0.9))
+	var grund := laden.wirkung("tempo") + minf(strecke * TEMPO_ZUWACHS, 8.0) if zustand == FLUG else 45.0
+	var soll: float = grund - (_ein.y * 20.0 if _ein.y > 0 else _ein.y * STURZ) + (18.0 + 1.6 * laden.stufen.schub if schub_zeit > 0 else 0.0) + (48.0 if katapult > 0 else 0.0)
+	tempo = lerpf(tempo, maxf(soll, 33.0), 1.0 - exp(-dt * (0.9 if katapult <= 0 else 2.5)))
 	# Steigen kostet Fahrt, ohne Fahrt sackt der Pilot durch
-	var kraft := clampf((tempo - 30.0) / 14.0, 0.75 if _schutz > 0 else -0.2, 1.0)
-	var svh := _ein.y * 17.0 * kraft if _ein.y > 0 else _ein.y * 25.0
+	var auftrieb := clampf((tempo - 27.0) / 11.0, 0.75 if _schutz > 0 else -0.2, 1.0)
+	var svh := _ein.y * 17.0 * auftrieb if _ein.y > 0 else _ein.y * 25.0
 	if tempo < 33.0: svh -= (33.0 - tempo) * 0.9
 	if _h > 47.0: svh = minf(svh, (47.0 - _h) * 1.8)
 	_vh = lerpf(_vh, svh, 1.0 - exp(-dt * 3.6)); _h += _vh * dt
-	_vx = lerpf(_vx, _ein.x * SEITE_MAX * clampf(tempo / 45.0, 0.6, 1.25), 1.0 - exp(-dt * 4.6)); _x += (_vx + flieh) * dt
+	_vx = lerpf(_vx, _ein.x * seit * clampf(tempo / 45.0, 0.6, 1.25), 1.0 - exp(-dt * (3.4 + seit * 0.055))); _x += (_vx + flieh) * dt
 	var ds := tempo * dt / Fluss.laenge(_s); _s += ds
 	_rolle_pause = maxf(0.0, _rolle_pause - dt); _schutz = maxf(0.0, _schutz - dt)
 	if zustand != FLUG: return
-	strecke += ds; punkte += ds * 0.5
-	if schub_zeit > 0: schub_zeit -= dt; ladung = maxf(0.0, schub_zeit / SCHUB_DAUER)
+	strecke += ds
+	if katapult > 0:
+		katapult -= ds; _schutz = maxf(_schutz, 0.05)
+		if katapult <= 0: katapult = 0; _schutz = 1.2; lenkung.eiche(); hud.melde("Du fliegst!", Hud.KNOCHEN)
+	elif schub_zeit <= 0:   # Kraft: Steigen kostet mehr, Nahflug und Sturzflug schonen
+		var v := 1.0 + strecke / 13000.0 + 0.5 * maxf(0.0, _ein.y) - 0.35 * maxf(0.0, -_ein.y)
+		if naehe < NAH: v *= 0.80
+		kraft -= dt * v
+		if kraft <= 0: kraft = 0; _sichere(); gelandet = true; _ende(); return
+	if schub_zeit > 0: schub_zeit -= dt; ladung = maxf(0.0, schub_zeit / laden.wirkung("schub"))
 	if _rolle > 0:
 		_rolle -= dt / 0.55
-		if _rolle <= 0: _rolle = 0; rollen += 1; _trick("Fassrolle", 60)
+		if _rolle <= 0: _rolle = 0; rollen += 1; _trick("Fassrolle", 2)
 	if _salto > 0:
 		_salto -= dt / 0.85
-		if _salto <= 0: _salto = 0; rollen += 1; _trick("Salto", 120)
+		if _salto <= 0: _salto = 0; rollen += 1; _trick("Salto", 4)
 
 func _setze(dt: float) -> void:
 	var st := Fluss.steigung(_s); var gier := -atan(st) - _vx * 0.012; var nick := atan2(_vh, tempo) - 0.255 + 0.10 * maxf(0.0, _ein.y)
@@ -241,11 +268,11 @@ func _setze(dt: float) -> void:
 	if _rolle > 0: roll -= _rolle_r * TAU * smoothstep(0.0, 1.0, 1.0 - _rolle)
 	if _salto > 0: nick += TAU * smoothstep(0.0, 1.0, 1.0 - _salto)
 	flieger.position = Vector3(Fluss.mitte(_s) + _x, Fluss.glatt(_s) + _h, -_s)
-	flieger.rotation = Vector3(nick, gier, roll) if zustand != ENDE else Vector3(0, gier, 0.12 * sin(Fluss.zeit * 1.3))
-	flieger.visible = _schutz <= 0 or fmod(_schutz, 0.2) > 0.07 or zustand != FLUG
-	flieger.schub = move_toward(flieger.schub, 1.0 if schub_zeit > 0 else 0.0, dt * 5.0); flieger.animiere(dt, tempo, _ein.x, _ein.y)
+	flieger.rotation = Vector3(nick, gier, roll) if not (zustand in [ENDE, WERKSTATT]) else Vector3(0, gier, 0.12 * sin(Fluss.zeit * 1.3))
+	flieger.visible = _schutz <= 0 or katapult > 0 or fmod(_schutz, 0.2) > 0.07 or zustand != FLUG
+	flieger.schub = move_toward(flieger.schub, 1.0 if schub_zeit > 0 or (katapult > 0 and zustand == FLUG) else 0.0, dt * 5.0); flieger.animiere(dt, tempo, _ein.x, _ein.y)
 	flieger.force_update_transform()
-	if zustand != ENDE: flieger.spur(dt, _spurfarbe)
+	if not (zustand in [ENDE, WERKSTATT]): flieger.spur(dt, _spurfarbe)
 	_klang.wind.volume_db = lerpf(-20.0, -4.0, clampf((tempo - 25.0) / 55.0, 0.0, 1.0)) if _klang.has("wind") else 0.0
 	if _klang.has("wind"): _klang.wind.pitch_scale = clampf(0.6 + tempo / 90.0, 0.6, 1.7)
 
@@ -293,7 +320,12 @@ func _erzeuge() -> void:
 		# Ringe auf der sicheren Bahn
 		var m := s - 26.0
 		var rb := _bahn_bei(m)
-		if _rng.randf() < 0.045 + 0.05 * float(leben < 3): _ding("kasten", m, rb.x, rb.y)
+		if _rng.randf() < 0.80:   # Münzreihe entlang der Bahn
+			for i in 5: var sm := s - 52.0 + i * 5.0; var bm := _bahn_bei(sm); _ding("muenze", sm, bm.x, bm.y - 0.3)
+		if _rng.randf() < 0.30:   # Edelsteine dicht an der Wand
+			var sw := -1.0 if _rng.randf() < 0.5 else 1.0; var hw := clampf(_bahn_bei(s - 30.0).y + _rng.randf_range(-6.0, 6.0), 8.0, 44.0)
+			for i in 3: var sm := s - 34.0 + i * 6.0; _ding("stein", sm, sw * (minf(_grenze(sm, hw, sw), minf(_grenze(sm - 3.0, hw, sw), _grenze(sm + 3.0, hw, sw))) - 2.6), hw)
+		if _rng.randf() < 0.045 + 0.05 * float(leben < int(laden.wirkung("schutz"))): _ding("kasten", m, rb.x, rb.y)
 		elif _rng.randf() < 0.62: _ding("ring", m, rb.x, rb.y)
 		_naechstes += lerpf(66.0, 56.0, hart) + _rng.randf_range(-4.0, 6.0)
 
@@ -304,6 +336,8 @@ func _ding(art: String, s: float, x: float, h: float, r := 1.0) -> void:
 	else:
 		k = Node3D.new(); add_child(k); k.position = Vector3(Fluss.mitte(s) + x, Fluss.glatt(s) + h, -s); k.rotation.y = -atan(Fluss.steigung(s))
 	match art:
+		"muenze", "stein":
+			var mi := Formen.instanz(k, _netze[art], _netze[art + "_mat"]); mi.layers = 2; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"ring": Formen.instanz(k, _netze.ring, _netze.ring_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"kasten": Formen.instanz(k, _netze.kasten, _netze.weiss); Formen.instanz(k, _netze.quer, _netze.rot); Formen.instanz(k, _netze.hoch, _netze.rot)
 		"kondor":
@@ -351,21 +385,32 @@ func _pruefe(dt: float) -> void:
 	for d in _dinge:
 		var k: Node3D = d.knoten; var ds: float = d.s - _s; var dx: float = d.x - _x
 		match d.art:
+			"muenze", "stein":
+				if d.weg: continue
+				k.rotation.y = Fluss.zeit * 3.0 + d.s * 0.3
+				var weite := laden.wirkung("magnet"); var ab := Vector3(dx, d.h - _h, ds).length()
+				if ab < weite + 4.0 and weite > 3.0 and ds < 30.0:   # Magnet zieht an
+					var zug := dt * 46.0 / maxf(ab, 0.5); d.x -= dx * minf(zug, 1.0); d.h -= (d.h - _h) * minf(zug, 1.0)
+					k.position = Vector3(Fluss.mitte(d.s) + d.x, Fluss.glatt(d.s) + d.h, -d.s)
+				if absf(ds) < 2.0 and Vector2(d.x - _x, d.h - _h).length() < 2.4:
+					d.weg = true; k.visible = false; muenzen += 1; fang += MUENZE if d.art == "muenze" else MUENZE * 6.0
+					_spiele("fund", 1.25 + 0.05 * (muenzen % 6) if d.art == "muenze" else 1.9)
+				continue
 			"ring", "kasten":
 				k.rotation.z = Fluss.zeit * 0.8 if d.art == "ring" else 0.0
 				if d.art == "kasten": k.rotation.y = Fluss.zeit * 1.5
 				if not d.weg and absf(ds) < 1.6 and Vector2(dx, d.h - _h).length() < (3.9 if d.art == "ring" else 3.0):
 					d.weg = true; k.visible = false
-					if d.art == "ring": ringe += 1; _punkte(40, ""); tempo += 3.0; _spiele("fund", 1.0 + 0.07 * (ringe % 4)); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.09)
+					if d.art == "ring": ringe += 1; _verdiene(2, ""); tempo += 3.0; kraft = minf(kraft_max, kraft + 0.35); _spiele("tor", 1.7); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.09)
 					else:
 						_spiele("leben")
-						if leben < 3: leben += 1; hud.melde("Ersatzschirm: +1 Leben", Hud.GOLD)
-						else: _punkte(150, "Ersatzschirm")
+						if leben < int(laden.wirkung("schutz")): leben += 1; hud.melde("Erste Hilfe: +1 Schutz", Hud.GOLD)
+						else: kraft = minf(kraft_max, kraft + 3.0); hud.melde("Energieriegel: +3 s Kraft", Hud.GOLD)
 				continue
 			"thermik":
 				if absf(ds) < 9.0 and absf(dx) < 7.0:
 					_vh += dt * 75.0
-					if not d.weg: d.weg = true; hud.melde("Aufwind!", Hud.KNOCHEN); _spiele("schub", 1.4); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.15)
+					if not d.weg: d.weg = true; kraft = minf(kraft_max, kraft + 2.0); hud.melde("Aufwind: +2 s Kraft", Hud.KNOCHEN); _spiele("schub", 1.4); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.15)
 				continue
 			"kondor":
 				d.takt += dt * 5.0; d.x += cos(d.takt * 0.35) * 2.2 * dt; d.h += sin(d.takt * 0.5) * 1.2 * dt; k.position = Vector3(Fluss.mitte(d.s) + d.x, Fluss.glatt(d.s) + d.h, -d.s); k.rotation.z = -cos(d.takt * 0.35) * 0.4
@@ -381,62 +426,79 @@ func _pruefe(dt: float) -> void:
 			d.weg = true
 			if d.art in ["bruecke", "seil"]:
 				var unter: bool = _h < d.h + 2.5
-				if unter: bruecken += 1; _punkte(120, "Unterflogen"); _spiele("tor", 1.4)
-			elif d.art in ["kondor", "ballon"] and absf(dx) < 9.0 and absf(d.h - _h) < 8.0: _punkte(30, "Knapp!")
+				if unter: bruecken += 1; _verdiene(6, "Unterflogen"); _spiele("tor", 1.4)
+			elif d.art in ["kondor", "ballon"] and absf(dx) < 9.0 and absf(d.h - _h) < 8.0: _verdiene(2, "Knapp!")
 		if zustand != FLUG: return
 	while not _dinge.is_empty() and _dinge[0].s < _s - 40.0: _dinge.pop_front().knoten.queue_free()
 	# Nahflug: Punkte sammeln sich im Topf und zählen erst, wenn du heil wegkommst
 	if naehe < NAH and not treffer and _schutz <= 0:
 		var f := 1.0 - naehe / NAH; nah_zeit += dt * (0.5 + f); weg_zeit = 0.0; kombo = mini(1 + int(nah_zeit / 1.1), 10)
-		topf += dt * 130.0 * (0.25 + f) * kombo; laengster = maxf(laengster, nah_zeit)
+		topf += dt * 4.0 * (0.25 + f) * kombo; laengster = maxf(laengster, nah_zeit)
 		if schub_zeit <= 0: ladung = minf(1.0, ladung + dt * f * 0.22)
 		_wackeln = maxf(_wackeln, f * f * 0.42)
 	elif topf > 0:
 		weg_zeit += dt
 		if weg_zeit > 1.3: _sichere()
 	var a := int(strecke / Fluss.ABSCHNITT)
-	if a > _abschnitt: _abschnitt = a; _spiele("tor"); _punkte(300, "Etappe geschafft"); hud.ansage(ZEITEN[a % ZEITEN.size()].name, "Etappe %d" % (a + 1))
+	if a > _abschnitt: _abschnitt = a; _spiele("tor"); hud.ansage(ZEITEN[a % ZEITEN.size()].name, "Etappe %d" % (a + 1))
 
 func _sichere() -> void:
-	if topf >= 60: hud.melde("Nahflug +" + Hud.zahl(int(topf)), Hud.GOLD); _spiele("fund", 0.8)
-	punkte += topf; topf = 0; kombo = 0; nah_zeit = 0; weg_zeit = 0
+	if topf >= 3: hud.melde("Nahflug +" + Hud.zahl(int(topf)), Hud.GOLD); _spiele("fund", 0.8)
+	fang += topf; topf = 0; kombo = 0; nah_zeit = 0; weg_zeit = 0
 
 func _trick(name_: String, n: int) -> void:
 	if topf > 0: topf += n * maxi(kombo, 1); weg_zeit = 0.0; hud.melde("%s +%d" % [name_, n * maxi(kombo, 1)], Hud.GOLD)
-	else: _punkte(n, name_)
+	else: _verdiene(n, name_)
 	if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.10)
 
-func _punkte(n: int, text: String) -> void:
-	punkte += n
-	if text != "": hud.melde(text + " +" + str(n), Hud.GOLD if n >= 100 else Hud.KNOCHEN)
+func _verdiene(n: float, text: String) -> void:
+	fang += n
+	if text != "": hud.melde(text + " +" + str(int(n)), Hud.KNOCHEN)
 
 func _treffer() -> void:
 	if _schutz > 0: return
-	leben -= 1; _schutz = 1.8; tempo = maxf(tempo * 0.8, 38.0); _wackeln = 1.0; _spiele("stoss"); hud.treffer()
-	if topf >= 60: hud.melde("Nahflug verloren", Hud.KNOCHEN)
+	leben -= 1; _schutz = 1.8; kraft = maxf(1.0, kraft - 2.0); tempo = maxf(tempo * 0.8, 38.0); _wackeln = 1.0; _spiele("stoss"); hud.treffer()
+	if topf >= 3: hud.melde("Nahflug verloren", Hud.KNOCHEN)
 	topf = 0; kombo = 0; nah_zeit = 0
 	if mobil(): Input.vibrate_handheld(90)
 	if leben <= 0: _ende()
 
+## Flug zu Ende: abrechnen, Prämien und Aufträge gutschreiben
 func _ende() -> void:
-	zustand = ENDE; schub_zeit = 0; ergebnis = int(punkte); neuer_rekord = ergebnis > rekord; rekord = maxi(rekord, ergebnis); _speichere(); flieger.oeffne_schirm(true); hud.neu(); _spiele("ende")
+	zustand = ENDE; schub_zeit = 0; katapult = 0
+	var f := laden.wirkung("wert"); var weit := int(strecke); neuer_rekord = weit > laden.rekord
+	ergebnis = {gesammelt = int(fang * f), strecke = int(strecke / METER_JE_MUENZE * f), praemie = 0, auftraege = []}
+	var e := int(strecke / Fluss.ABSCHNITT)
+	while laden.etappe < e: laden.etappe += 1; ergebnis.praemie += int(70.0 * pow(laden.etappe, 1.6) / 5.0) * 5
+	laden.rekord = maxi(laden.rekord, weit); laden.fluege += 1
+	ergebnis.auftraege = laden.rechne_ab({ringe = ringe, muenzen = muenzen, bruecken = bruecken, rollen = rollen, nah = int(laengster), strecke = weit})
+	ergebnis.gesamt = ergebnis.gesammelt + ergebnis.strecke + ergebnis.praemie
+	for a in ergebnis.auftraege: ergebnis.gesamt += a.lohn
+	laden.geld += ergebnis.gesamt; laden.speichere(); flieger.oeffne_schirm(true); hud.neu(); _spiele("leben" if gelandet else "ende")
 
-func _speichere() -> void:
-	var c := ConfigFile.new()
-	for k in {rekord=0, ton=0, neigen=0, stufe=0}: c.set_value("spiel", k, {rekord=rekord, ton=ton_an, neigen=lenkung.an, stufe=lenkung.stufe}[k])
-	c.save("user://wingsuit-canyon-stand.cfg")
-func _lade() -> void:
-	var c := ConfigFile.new()
-	if c.load("user://wingsuit-canyon-stand.cfg") == OK: rekord = c.get_value("spiel", "rekord", 0); ton_an = c.get_value("spiel", "ton", true); lenkung.an = c.get_value("spiel", "neigen", true); lenkung.stufe = clampi(c.get_value("spiel", "stufe", 1), 0, 2)
+func _speichere() -> void: laden.neigen = lenkung.an; laden.empfindlich = lenkung.stufe; laden.speichere()
+func _lade() -> void: laden.lade(); lenkung.an = laden.neigen; lenkung.stufe = laden.empfindlich
+
+## Wimpelkette quer durch die Schlucht an der bisherigen Bestweite
+func _rekordmarke() -> void:
+	if laden.rekord < 300 or _rekord_da: return
+	var s := _s_start + _rekord_alt
+	if _rekord_tor == null and s - _s < 360.0 and s > _s:
+		_rekord_tor = Node3D.new(); add_child(_rekord_tor); _rekord_tor.position = Vector3(Fluss.mitte(s), Fluss.glatt(s) + 44.0, -s)
+		Formen.instanz(_rekord_tor, _netze.handlauf, _netze.holz)
+		var w := []
+		for i in 61: var bx := (i - 30) * 1.1; w.append(Transform3D(Basis(), Vector3(bx, 5.0 * pow(bx / Canyon.BOGEN, 2.0) - 0.75, 0)))
+		canyon._viele(_rekord_tor, _netze.wimpel, _netze.wimpel_mat, w)
+	if strecke > _rekord_alt: _rekord_da = true; hud.ansage("NEUER REKORD", "Jeder Meter zählt"); _spiele("leben")
 
 # ---------------------------------------------------------------- Bild
 func _kamera(dt: float) -> void:
 	var sofort := dt >= 1.0; _wackeln = maxf(0.0, _wackeln - dt * 2.4)
 	var g := func(k: float) -> float: return 1.0 if sofort else 1.0 - exp(-dt * k)
 	_kam_gier = lerpf(_kam_gier, -atan((Fluss.mitte(_s + 34.0) - Fluss.mitte(_s)) / 34.0), g.call(4.0))
-	_kam_nick = lerpf(_kam_nick, clampf(_vh / maxf(tempo, 20.0) * 0.55, -0.32, 0.2) if zustand != ENDE else -0.10, g.call(3.5))
+	_kam_nick = lerpf(_kam_nick, clampf(_vh / maxf(tempo, 20.0) * 0.55, -0.32, 0.2) if not (zustand in [ENDE, WERKSTATT]) else -0.10, g.call(3.5))
 	_kam_roll = lerpf(_kam_roll, -_ein.x * 0.30, g.call(4.5))
-	var fern := 5.4 if zustand != ENDE else 11.0; var hoch := 3.0 if zustand != ENDE else 3.0
+	var fern := 5.4 if not (zustand in [ENDE, WERKSTATT]) else 11.0; var hoch := 3.0
 	var off := Vector3(sin(_kam_gier) * fern, hoch, cos(_kam_gier) * fern) + Vector3(-_vx * 0.045, -_vh * 0.055, 0)
 	_kam = _kam.lerp(off, g.call(7.0)); var auge := flieger.position + _kam
 	var cs := -auge.z; var ch := auge.y - Fluss.glatt(cs); var m := Fluss.mitte(cs)

@@ -1,0 +1,108 @@
+class_name Laden
+extends RefCounted
+## Fortschritt: Geld, Upgrades, Aufträge, Anzüge und Spielstand.
+
+const DATEI := "user://wingsuit-canyon-stand.cfg"
+## max = höchste Stufe, preis = erste Stufe, faktor = Preisanstieg je Stufe
+const WAREN := {
+	kraft = {name = "Kraft", max = 60, preis = 50, faktor = 1.215},
+	tempo = {name = "Anzug", max = 15, preis = 70, faktor = 1.55},
+	wendig = {name = "Wendigkeit", max = 8, preis = 60, faktor = 1.70},
+	schutz = {name = "Schutz", max = 3, preis = 220, faktor = 3.6},
+	magnet = {name = "Magnet", max = 8, preis = 60, faktor = 1.80},
+	schub = {name = "Nachbrenner", max = 8, preis = 80, faktor = 1.75},
+	wert = {name = "Münzwert", max = 60, preis = 110, faktor = 1.27},
+	start = {name = "Katapult", max = 10, preis = 140, faktor = 1.75},
+}
+## Anzüge werden durch die beste Strecke freigeschaltet
+const ANZUEGE := [
+	{farbe = Color(0.02, 0.50, 0.62), ab = 0}, {farbe = Color(0.80, 0.08, 0.05), ab = 1200}, {farbe = Color(0.42, 0.72, 0.04), ab = 2400},
+	{farbe = Color(0.95, 0.62, 0.03), ab = 3600}, {farbe = Color(0.42, 0.10, 0.62), ab = 5000}, {farbe = Color(0.05, 0.055, 0.07), ab = 7500},
+]
+var geld := 0
+var stufen := {}
+var rekord := 0            ## beste Strecke in Metern
+var fluege := 0
+var etappe := 0            ## höchste schon bezahlte Etappe
+var anzug := 0
+var auftraege := []        ## je {art, ziel, lohn}
+var erledigt := 0
+var ton := true
+var neigen := true
+var empfindlich := 1
+
+func _init() -> void:
+	for k in WAREN: stufen[k] = 0
+
+func preis(k: String) -> int:
+	var w: Dictionary = WAREN[k]
+	return int(round(w.preis * pow(w.faktor, stufen[k]) / 5.0)) * 5
+func voll(k: String) -> bool: return stufen[k] >= WAREN[k].max
+func kaufbar(k: String) -> bool: return not voll(k) and geld >= preis(k)
+func anzahl_kaufbar() -> int:
+	var n := 0
+	for k in WAREN: n += int(kaufbar(k))
+	return n
+func kaufe(k: String) -> bool:
+	if not kaufbar(k): return false
+	geld -= preis(k); stufen[k] += 1; speichere(); return true
+
+## Wirkung einer Stufe im Spiel
+func wirkung(k: String, plus := 0) -> float:
+	var l: float = stufen[k] + plus
+	match k:
+		"kraft": return 18.0 + 3.0 * l        # Sekunden
+		"tempo": return 38.0 + 1.5 * l        # m/s
+		"wendig": return 18.0 + 1.3 * l       # m/s zur Seite
+		"schutz": return 2.0 + l              # Treffer
+		"magnet": return 2.6 + 1.7 * l        # Meter
+		"schub": return 1.4 + 0.30 * l        # Sekunden
+		"wert": return 1.0 + 0.20 * l         # Faktor
+		"start": return 200.0 * l             # Meter
+	return 0.0
+func text(k: String, plus := 0) -> String:
+	var w := wirkung(k, plus)
+	match k:
+		"kraft": return "%d s" % roundi(w)
+		"tempo": return "%d km/h" % roundi(w * 3.6)
+		"wendig": return "%d %%" % roundi(w / 18.0 * 100.0)
+		"schutz": return "%d Treffer" % roundi(w)
+		"magnet": return "%d m" % roundi(w)
+		"schub": return ("%.1f s" % w).replace(".", ",")
+		"wert": return ("×%.1f" % w).replace(".", ",")
+		"start": return "%d m" % roundi(w)
+	return ""
+
+# ---------------------------------------------------------------- Aufträge, zählen jeweils in einem einzigen Flug
+const ARTEN := {ringe = "%d Ringe durchfliegen", muenzen = "%d Münzen einsammeln", bruecken = "%d Brücken unterfliegen", rollen = "%d Rollen oder Saltos", nah = "%d s Nahflug am Stück", strecke = "%d m weit fliegen"}
+func _neuer_auftrag() -> Dictionary:
+	var frei := ARTEN.keys().filter(func(a): return not auftraege.any(func(x): return x.art == a))
+	var a: String = frei[randi() % frei.size()]; var t := erledigt / 3
+	var ziel: int = {ringe = 4 + 2 * t, muenzen = 25 + 20 * t, bruecken = 3 + 2 * t, rollen = 3 + t, nah = 3 + t, strecke = int(maxf(1000.0, rekord * 1.05) / 100.0) * 100}[a]
+	return {art = a, ziel = ziel, lohn = int(60.0 * pow(1.0 + t, 1.6) / 5.0) * 5}
+func fuelle_auftraege() -> void:
+	while auftraege.size() < 3: auftraege.append(_neuer_auftrag())
+func auftragstext(a: Dictionary) -> String: return ARTEN[a.art] % a.ziel
+## Prüft die Aufträge gegen die Werte des Flugs und liefert die erfüllten
+func rechne_ab(werte: Dictionary) -> Array:
+	var fertig := []
+	for i in range(auftraege.size() - 1, -1, -1):
+		if werte[auftraege[i].art] >= auftraege[i].ziel: fertig.append(auftraege[i]); auftraege.remove_at(i); erledigt += 1
+	fuelle_auftraege(); return fertig
+
+func speichere() -> void:
+	var c := ConfigFile.new()
+	for k in ["geld", "stufen", "fluege", "etappe", "anzug", "auftraege", "erledigt"]: c.set_value("fortschritt", k, get(k))
+	c.set_value("fortschritt", "bestweite", rekord); c.set_value("spiel", "ton", ton); c.set_value("spiel", "neigen", neigen); c.set_value("spiel", "stufe", empfindlich)
+	c.save(DATEI)
+func lade() -> void:
+	var c := ConfigFile.new()
+	if c.load(DATEI) == OK:
+		geld = c.get_value("fortschritt", "geld", 0); rekord = c.get_value("fortschritt", "bestweite", 0); fluege = c.get_value("fortschritt", "fluege", 0)
+		etappe = c.get_value("fortschritt", "etappe", 0); anzug = clampi(c.get_value("fortschritt", "anzug", 0), 0, ANZUEGE.size() - 1); erledigt = c.get_value("fortschritt", "erledigt", 0)
+		var s: Dictionary = c.get_value("fortschritt", "stufen", {})
+		for k in WAREN: stufen[k] = clampi(s.get(k, 0), 0, WAREN[k].max)
+		for a in c.get_value("fortschritt", "auftraege", []):
+			if a is Dictionary and ARTEN.has(a.get("art", "")): auftraege.append(a)
+		ton = c.get_value("spiel", "ton", true); neigen = c.get_value("spiel", "neigen", true); empfindlich = clampi(c.get_value("spiel", "stufe", 1), 0, 2)
+	fuelle_auftraege()

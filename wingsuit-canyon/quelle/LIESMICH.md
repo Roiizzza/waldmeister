@@ -4,11 +4,16 @@ Wingsuit-Flug durch den Grand Canyon, Hochformat, für Godot 4.5 oder neuer (Com
 
 **Öffnen:** Godot starten, „Importieren“, `project.godot` wählen, dann F5.
 
-**Steuerung:** Handy seitlich neigen lenkt, nach vorn kippen ist Sturzflug, zum Körper ziehen steigt. Seitlich wischen: Fassrolle, hochwischen: Salto, SCHUB zündet die Fackeln. Umschaltbar auf Daumensteuerung. Am PC: Pfeiltasten, Leertaste Schub, R Rolle, F Salto, P Pause.
+**Steuerung:** Handy seitlich neigen lenkt, nach vorn kippen ist Sturzflug, zum Körper ziehen steigt. Seitlich wischen: Fassrolle, hochwischen: Salto, SCHUB zündet die Fackeln. Umschaltbar auf Daumensteuerung.
+
+**Fortschritt:** Jeder Flug endet, wenn die Kraft leer ist oder der Schutz verbraucht wurde. Münzen, Strecke, Etappen und Aufträge bringen Geld, das in der Werkstatt in acht Upgrades fließt.
+
+Am PC: Pfeiltasten, Leertaste Schub, R Rolle, F Salto, P Pause.
 
 | Datei | Inhalt |
 |---|---|
-| `scripts/spiel.gd` | Flugphysik, Hindernisse, Punkte, Kamera. Oben stehen Tempo, Sturzflug und Nähe-Abstand |
+| `scripts/spiel.gd` | Flugphysik, Hindernisse, Punkte, Kamera. Oben stehen Sturzflug, Nähe-Abstand und Münzwerte |
+| `scripts/laden.gd` | Upgrades mit Preisen und Wirkung, Aufträge, Anzüge, Spielstand |
 | `scripts/fluss.gd` | Verlauf, Gefälle und Wasserfälle |
 | `scripts/canyon.gd` | Felswände, Brücken, Felsnadeln; `abstand()` gilt für Bild und Kollision |
 | `scripts/flieger.gd` | Pilot, Rauchspuren, Notschirm |

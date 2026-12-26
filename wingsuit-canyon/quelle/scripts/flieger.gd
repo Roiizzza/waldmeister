@@ -14,6 +14,7 @@ var _spur_netz := ImmediateMesh.new()
 var _punkte := []            # [links, rechts, Alter]
 var spur_mat: StandardMaterial3D
 var _t := 0.0
+var _dunkel: ShaderMaterial
 
 func _m(farbe: Color, abrieb := 0.08, rau := 0.5, metall := 0.0, relief := 0.12, muster := 0.0) -> ShaderMaterial:
 	var m: ShaderMaterial = _mat_basis.duplicate()
@@ -61,6 +62,7 @@ func baue(mat_basis: ShaderMaterial, welt: Node) -> void:
 	# Körper im Anzug
 	var dunkel := _m(Color(0.02, 0.38, 0.48), 0.05, 0.6)
 	Formen.instanz(_koerper, Formen.ring([Vector3(0, 0.03, -0.62), Vector3(0, 0.05, -0.50), Vector3(0, 0.06, -0.20), Vector3(0, 0.05, 0.10), Vector3(0, 0.03, 0.22)], [0.07, 0.17, 0.18, 0.15, 0.10], 18), dunkel).scale = Vector3(1.2, 0.85, 1)
+	_dunkel = dunkel
 	for x in [-1.0, 1.0]:
 		_kapsel(_koerper, Vector3(x * 0.20, 0.06, -0.50), Vector3(x * 0.60, 0.06, -0.36), 0.058, dunkel); _kapsel(_koerper, Vector3(x * 0.60, 0.06, -0.36), Vector3(x * 0.98, 0.07, -0.16), 0.045, dunkel)
 		_kapsel(_koerper, Vector3(x * 1.02, 0.07, -0.14), Vector3(x * 1.10, 0.07, -0.13), 0.042, schwarz)
@@ -101,6 +103,9 @@ func _baue_schirm() -> void:
 	for i in [0, 2, 4, 6, 8]:
 		var w: float = (i - 4) * 0.17
 		for z in [-0.8, 0.7]: _kapsel(_schirm, Vector3(signf(w) * 0.2, 0.4, -0.1), Vector3(sin(w) * 4.1, cos(w) * 4.1 - 0.4, z), 0.008, seil)
+
+func faerbe(f: Color) -> void:
+	_anzug.material_override.set_shader_parameter("farbe", f); _dunkel.set_shader_parameter("farbe", f.darkened(0.25))
 
 func oeffne_schirm(an: bool) -> void:
 	_schirm.visible = an; _koerper.rotation.x = 1.25 if an else 0.0; _spur.visible = not an

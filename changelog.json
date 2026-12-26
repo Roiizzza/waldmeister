@@ -2585,6 +2585,30 @@
    "art": "neu",
    "text": "Neues Spiel: Wingsuit-Flug durch den Grand Canyon mit Neigungssteuerung, Nahflug-Punkten, Brücken, Felsnadeln, Kondoren, Rollen und fünf Tageszeiten.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "03:06",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Werkstatt mit acht Upgrades: Kraft, Anzug, Wendigkeit, Schutz, Magnet, Nachbrenner, Münzwert und Katapult.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "03:06",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Münzen, Edelsteine an den Felswänden, Etappenprämien und Aufträge bringen Geld; ein Kraftbalken begrenzt jeden Flug.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "03:06",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Wimpelkette an der eigenen Bestweite und sechs Anzugfarben zum Freischalten.",
+   "von": "Claude"
   }
  ]
 }
