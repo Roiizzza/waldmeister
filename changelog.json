@@ -53,7 +53,8 @@
   "drachenschieber": "Drachenschieber",
   "sunshy": "Sunshy",
   "grand-canyon": "Grand Canyon Survival",
-  "colorado-rafting": "Colorado Rafting"
+  "colorado-rafting": "Colorado Rafting",
+  "wingsuit-canyon": "Wingsuit Canyon"
  },
  "eintraege": [
   {
@@ -2575,6 +2576,14 @@
    "spiel": "colorado-rafting",
    "art": "besser",
    "text": "Scharfe Kurven mit Fliehkraft und Schräglage, dazu mehr Tempo.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "02:15",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Neues Spiel: Wingsuit-Flug durch den Grand Canyon mit Neigungssteuerung, Nahflug-Punkten, Brücken, Felsnadeln, Kondoren, Rollen und fünf Tageszeiten.",
    "von": "Claude"
   }
  ]

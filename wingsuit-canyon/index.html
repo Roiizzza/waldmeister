@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1f0f0b">
+<title>Wingsuit Canyon</title>
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{background:#1f0f0b;color:#faf0db;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#canvas{display:block}#canvas:focus{outline:none}
+#laden{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:14px;padding:0 28px calc(56px + env(safe-area-inset-bottom));box-sizing:border-box;background:linear-gradient(#1f0f0b55,#1f0f0b00 40%,#1f0f0bee),url(start.jpg) center/cover #1f0f0b;font:600 18px/1.4 system-ui,sans-serif;text-align:center}
+#bahn{width:min(320px,80%);height:8px;border-radius:4px;background:#faf0db3d;overflow:hidden}
+#balken{height:100%;width:0;background:#ff7329;border-radius:4px}
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas">Dein Browser unterstützt dieses Spiel leider nicht.</canvas>
+<div id="laden" role="status"><div id="text">Wingsuit Canyon wird geladen …</div><div id="bahn"><div id="balken"></div></div></div>
+<noscript>Bitte JavaScript einschalten, um zu spielen.</noscript>
+<script src="index.js"></script>
+<script>
+// Neigungssensor: seitliche Kippung (rechte Kante nach unten ist positiv) und Nicken in Grad (aufrecht 90, flach 0)
+window.canyonNeigung=null;window.canyonNick=null;
+(function(){
+const lies=function(e){if(e.beta===null||e.gamma===null)return;
+ const r=Math.PI/180,b=e.beta*r,g=e.gamma*r,w=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
+ const x=Math.cos(b)*Math.sin(g),y=-Math.sin(b),q=w===90?-y:(w===270||w===-90)?y:w===180?-x:x;
+ window.canyonNick=Math.atan2(-y,Math.cos(b)*Math.cos(g))/r;
+ window.canyonNeigung=Math.asin(Math.max(-1,Math.min(1,q)))/r};
+const D=window.DeviceOrientationEvent;let gefragt=false;
+addEventListener('deviceorientation',lies);
+addEventListener('touchend',function(){
+ if(D&&D.requestPermission&&!gefragt){gefragt=true;D.requestPermission().then(function(a){if(a!=='granted')gefragt=false}).catch(function(){gefragt=false})}
+ // Vollbild mit festem Hochformat, damit sich die Anzeige beim Neigen nicht mitdreht
+ if(/Android/.test(navigator.userAgent)&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(function(){return screen.orientation.lock('portrait')}).catch(function(){});
+},true);
+})();
+(function(){
+const engine=new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9184752,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}),l=document.getElementById('laden'),t=document.getElementById('text'),b=document.getElementById('balken');
+function fehler(m){t.textContent=m;document.getElementById('bahn').style.display='none'}
+const fehlt=Engine.getMissingFeatures({threads:false});
+if(fehlt.length){fehler('Dein Browser kann das Spiel nicht starten: '+fehlt.join(', '));return}
+engine.startGame({onProgress:function(a,g){if(g>0){b.style.width=Math.min(100,100*a/g)+'%';if(a>=g)t.textContent='Schlucht wird gebaut …'}}})
+ .then(function(){l.remove()},function(e){console.error(e);fehler('Das Spiel konnte nicht starten. Bitte lade die Seite neu.')});
+})();
+</script>
+</body>
+</html>
+

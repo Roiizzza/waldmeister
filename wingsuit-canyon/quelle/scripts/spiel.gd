@@ -1,0 +1,481 @@
+extends Node3D
+## Wingsuit Canyon: Flugphysik, Hindernisse, Punkte für Wandnähe, Kamera und Tageszeiten.
+
+enum { START, FLUG, PAUSE, ENDE }
+
+# --- Hier lässt sich das Fluggefühl einstellen ---
+const TEMPO := 45.0            ## m/s im ruhigen Gleitflug
+const TEMPO_ZUWACHS := 0.0026  ## m/s pro geflogenem Meter, höchstens +15
+const STURZ := 26.0            ## zusätzliche m/s im vollen Sturzflug
+const SEITE_MAX := 24.0        ## m/s zur Seite bei voller Neigung
+const FLIEHKRAFT := 0.24
+const NAH := 8.0               ## ab diesem Wandabstand gibt es Punkte
+const SCHUB_DAUER := 2.6
+
+const ZEITEN := [
+	{name="Morgen am Rim", az=48.0, el=38.0, sonne=Color(1.0, 0.93, 0.80), kraft=1.75, oben=Color(0.17, 0.42, 0.78), unten=Color(0.70, 0.82, 0.90), schein=Color(1.0, 0.92, 0.72), berg=Color(0.55, 0.33, 0.27), umg=Color(0.62, 0.70, 0.86), umk=0.62, nebel=Color(0.72, 0.76, 0.80), dichte=0.0022, staub=0.0},
+	{name="Goldene Stunde", az=16.0, el=16.0, sonne=Color(1.0, 0.77, 0.50), kraft=2.1, oben=Color(0.33, 0.44, 0.60), unten=Color(0.97, 0.74, 0.52), schein=Color(1.0, 0.70, 0.36), berg=Color(0.50, 0.25, 0.18), umg=Color(0.80, 0.66, 0.60), umk=0.66, nebel=Color(0.93, 0.68, 0.48), dichte=0.0031, staub=0.15},
+	{name="Staubsturm", az=-8.0, el=17.0, sonne=Color(1.0, 0.70, 0.38), kraft=1.5, oben=Color(0.80, 0.56, 0.34), unten=Color(0.96, 0.66, 0.36), schein=Color(1.0, 0.74, 0.36), berg=Color(0.72, 0.42, 0.24), umg=Color(0.92, 0.68, 0.48), umk=0.72, nebel=Color(0.93, 0.61, 0.33), dichte=0.0125, staub=0.9},
+	{name="Abendrot", az=9.0, el=9.0, sonne=Color(1.0, 0.45, 0.22), kraft=2.1, oben=Color(0.16, 0.15, 0.36), unten=Color(0.98, 0.45, 0.24), schein=Color(1.0, 0.42, 0.16), berg=Color(0.26, 0.11, 0.15), umg=Color(0.62, 0.48, 0.66), umk=0.58, nebel=Color(0.78, 0.36, 0.26), dichte=0.0045, staub=0.1},
+	{name="Mondnacht", az=-14.0, el=24.0, sonne=Color(0.62, 0.76, 1.0), kraft=1.25, oben=Color(0.015, 0.03, 0.09), unten=Color(0.10, 0.17, 0.30), schein=Color(0.55, 0.68, 0.95), berg=Color(0.03, 0.04, 0.08), umg=Color(0.32, 0.42, 0.72), umk=0.55, nebel=Color(0.09, 0.14, 0.25), dichte=0.0045, staub=0.0},
+]
+
+var zustand := START
+var strecke := 0.0; var punkte := 0.0; var leben := 3; var ladung := 0.3
+var kombo := 0; var topf := 0.0; var nah_zeit := 0.0; var weg_zeit := 0.0; var naehe := 99.0
+var ringe := 0; var bruecken := 0; var rollen := 0; var laengster := 0.0; var rekord := 0; var ergebnis := 0; var neuer_rekord := false; var ton_an := true
+var schub_zeit := 0.0; var tempo := 40.0; var autopilot := false
+var lenkung := Lenkung.new(); var knueppel := Vector2.ZERO; var finger_start := Vector2.INF
+
+var _s := 60.0; var _s_start := 60.0; var _x := 0.0; var _vx := 0.0; var _h := 40.0; var _vh := 0.0
+var _ein := Vector2.ZERO; var _schutz := 0.0; var _wackeln := 0.0; var _rolle := 0.0; var _rolle_r := 1.0; var _rolle_pause := 0.0; var _salto := 0.0
+var _finger := -1; var _wisch := Vector2.ZERO
+var _dinge := []; var _spuren := []; var _naechstes := 0.0; var _bahn := Vector2(0, 32); var _abschnitt := 0
+var _kam_gier := 0.0; var _kam_roll := 0.0; var _kam_nick := 0.0; var _kam := Vector3.ZERO; var _fov := 78.0
+var _rng := RandomNumberGenerator.new(); var _bildzeit := 0.0; var _bilder := 0; var _stufe := 0; var _spurfarbe := Color(0.9, 0.1, 0.03, 0.5)
+
+var canyon: Canyon; var flieger: Flieger; var hud: Hud
+var kamera: Camera3D; var spiegelbild: SubViewport; var spiegelkamera: Camera3D
+var sonne: DirectionalLight3D; var umwelt: Environment; var umwelt_spiegel: Environment; var himmel: ShaderMaterial
+var _mat_wasser: ShaderMaterial; var _mat_objekt: ShaderMaterial; var _dunst: StandardMaterial3D; var _netze := {}; var _klang := {}
+
+static func mobil() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+func _shader(name_: String, tex := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % name_)
+	for k in tex: m.set_shader_parameter(k, load("res://assets/%s.png" % tex[k]))
+	return m
+
+func _ready() -> void:
+	_rng.randomize(); _lade()
+	get_viewport().scaling_3d_scale = 0.75 if mobil() else 1.0
+	_dunst = StandardMaterial3D.new(); _baue_licht()
+	var mf := _shader("fels", {fels="fels", sand="sand", schichten="schichten"}); mf.set_shader_parameter("skala", 0.055)
+	var st: ShaderMaterial = mf.duplicate(); st.set_shader_parameter("skala", 0.23); st.set_shader_parameter("sandig", 0.25); st.set_shader_parameter("helligkeit", 1.45)
+	_mat_wasser = _shader("wasser", {karte="wasser", sand="sand"}); _mat_wasser.set_shader_parameter("spiegel", spiegelbild.get_texture())
+	_mat_objekt = _shader("objekt", {fels="fels"})
+	canyon = Canyon.new(); canyon.mat_fels = mf; canyon.mat_stein = st; canyon.mat_wasser = _mat_wasser; canyon.mat_blatt = _shader("blatt")
+	for i in 5: canyon.bloecke.append(Formen.felsblock(31 + i * 7))
+	canyon.busch = Formen.busch(); _baue_netze(); add_child(canyon)
+	flieger = Flieger.new(); add_child(flieger); flieger.baue(_mat_objekt, self)
+	_baue_klang()
+	hud = Hud.new(); hud.spiel = self; add_child(hud)
+	hud.start_gewuenscht.connect(starte); hud.schub_gewuenscht.connect(schub); hud.pause_gewuenscht.connect(pause); hud.rolle_gewuenscht.connect(func(): rolle(0.0))
+	hud.neigung_gewuenscht.connect(func(): lenkung.an = not lenkung.an; _speichere())
+	hud.stufe_gewuenscht.connect(func(): lenkung.stufe = (lenkung.stufe + 1) % 3; _speichere())
+	hud.ton_gewuenscht.connect(func(): ton_an = not ton_an; _ton(); _speichere())
+	_zurueck(); _ton()
+
+func _zurueck() -> void:
+	for d in _dinge: d.knoten.queue_free()
+	_dinge.clear(); _spuren.clear(); _s = 60.0; _s_start = _s; _x = 0; _vx = 0; _h = 40.0; _vh = 0; tempo = 34.0; _bahn = Vector2(0, 34); _naechstes = _s + 150.0
+	_ein = Vector2.ZERO; knueppel = Vector2.ZERO; _finger = -1; finger_start = Vector2.INF
+	canyon.aktualisiere(_s, true); _setze(0.016); _kamera(1.0); _licht()
+
+func _baue_licht() -> void:
+	himmel = _shader("himmel", {karte="wasser"})
+	var sky := Sky.new(); sky.sky_material = himmel; sky.radiance_size = Sky.RADIANCE_SIZE_32; sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	umwelt = Environment.new(); umwelt.background_mode = Environment.BG_SKY; umwelt.sky = sky
+	umwelt.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; umwelt.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	umwelt.fog_enabled = true; umwelt.fog_sky_affect = 0.0; umwelt.fog_sun_scatter = 0.35
+	umwelt_spiegel = umwelt.duplicate(); umwelt_spiegel.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	umwelt.tonemap_mode = Environment.TONE_MAPPER_FILMIC; umwelt.tonemap_white = 2.6; umwelt.tonemap_exposure = 1.12
+	umwelt.glow_enabled = true; umwelt.glow_intensity = 0.55; umwelt.glow_bloom = 0.04; umwelt.glow_hdr_threshold = 1.0
+	umwelt.adjustment_enabled = true; umwelt.adjustment_saturation = 1.08; umwelt.adjustment_contrast = 1.04
+	sonne = DirectionalLight3D.new(); sonne.shadow_enabled = true; sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sonne.directional_shadow_max_distance = 130.0; sonne.directional_shadow_fade_start = 0.7; sonne.shadow_bias = 0.08; sonne.shadow_normal_bias = 2.0; sonne.shadow_opacity = 0.88; add_child(sonne)
+	kamera = Camera3D.new(); kamera.environment = umwelt; kamera.far = 560; kamera.near = 0.3; kamera.keep_aspect = Camera3D.KEEP_HEIGHT; add_child(kamera); kamera.make_current()
+	spiegelbild = SubViewport.new(); spiegelbild.render_target_update_mode = SubViewport.UPDATE_ALWAYS; spiegelbild.positional_shadow_atlas_size = 0; add_child(spiegelbild)
+	spiegelkamera = Camera3D.new(); spiegelkamera.environment = umwelt_spiegel; spiegelkamera.cull_mask = 1; spiegelkamera.far = 560; spiegelkamera.near = 0.3; spiegelbild.add_child(spiegelkamera); spiegelkamera.make_current()
+	_groesse(); get_viewport().size_changed.connect(_groesse)
+
+func _groesse() -> void:
+	var g := Vector2(get_window().size); var h := clampf(g.y * 0.3, 260.0, 560.0)
+	spiegelbild.size = Vector2i(int(h * g.x / maxf(g.y, 1.0)), int(h))
+
+func _o(farbe: Color, abrieb := 0.3, rau := 0.5, metall := 0.0) -> ShaderMaterial:
+	var m: ShaderMaterial = _mat_objekt.duplicate(); m.set_shader_parameter("farbe", farbe); m.set_shader_parameter("abrieb", abrieb); m.set_shader_parameter("rau", rau); m.set_shader_parameter("metall", metall); return m
+
+func _baue_netze() -> void:
+	# Sprühnebel
+	var g := Gradient.new(); g.colors = PackedColorArray([Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)]); g.offsets = PackedFloat32Array([0, 0.4, 1])
+	var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5); gt.width = 64; gt.height = 64
+	_dunst.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _dunst.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _dunst.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _dunst.billboard_keep_scale = true; _dunst.albedo_texture = gt
+	canyon.dunst = QuadMesh.new(); canyon.mat_dunst = _dunst
+	# Ring, Verbandskasten
+	var q := []
+	for i in 48: q.append(Vector3(cos(TAU * i / 48), sin(TAU * i / 48), 0) * 3.4)
+	_netze.ring = Formen.ring(q, 0.20, 10, true); _netze.ring_mat = _o(Color(1.0, 0.72, 0.12), 0.0, 0.3); _netze.ring_mat.set_shader_parameter("leuchten", 0.8)
+	_netze.weiss = _o(Color(0.95, 0.94, 0.9), 0.05, 0.4); _netze.rot = _o(Color(0.92, 0.12, 0.04), 0.05, 0.4)
+	for k in ["weiss", "rot"]: _netze[k].set_shader_parameter("leuchten", 0.3)
+	_netze.kasten = Formen.kasten(Vector3(1.3, 1.0, 0.5), 0.12); _netze.quer = Formen.kasten(Vector3(0.7, 0.22, 0.56), 0.03); _netze.hoch = Formen.kasten(Vector3(0.22, 0.7, 0.56), 0.03)
+	# Kondor
+	var v := PackedVector3Array(); var ix := PackedInt32Array(); var n := PackedVector3Array()
+	for i in 7:
+		var x := i / 6.0 * 1.7; var t := lerpf(0.42, 0.16, i / 6.0)
+		v.append_array([Vector3(x, 0.05 * x, -t * 0.7 - 0.05 + 0.1 * x * x), Vector3(x, 0.05 * x, t * 0.6 + 0.10 * (i % 2) + 0.1 * x * x)]); n.append_array([Vector3.UP, Vector3.UP])
+		if i < 6: ix.append_array([i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3, i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2])
+	_netze.fluegel = Formen.netz(v, n, ix); _netze.vogel = Formen.ring([Vector3(0, 0, -0.75), Vector3(0, 0.02, -0.55), Vector3(0, 0, -0.35), Vector3(0, 0, 0.2), Vector3(0, 0, 0.75)], [0.05, 0.09, 0.17, 0.18, 0.05], 10)
+	_netze.feder = _o(Color(0.06, 0.055, 0.05), 0.1, 0.8)
+	# Heißluftballon
+	var p := []; var r := []
+	for i in 19: var w := i / 18.0; p.append(Vector3(0, lerpf(-4.6, 4.2, w), 0)); r.append(maxf(0.02, 4.3 * pow(sin(PI * pow(w, 0.80) * 0.985 + 0.02), 0.75)) if i > 0 else 0.9)
+	_netze.huelle = Formen.ring(p, r, 32); _netze.korb = Formen.kasten(Vector3(1.4, 1.0, 1.4), 0.1); _netze.korb_mat = _o(Color(0.45, 0.28, 0.13), 0.3, 0.9)
+	_netze.leine = Formen.ring([Vector3.ZERO, Vector3(0, 1, 0)], 0.03, 5); _netze.kopf = Formen.kasten(Vector3(0.12, 0.11, 0.2), 0.04)
+	_netze.bruecken = []; _netze.nadeln = []; _netze.bretter = []; var hl := []
+	for i in 3: _netze.bruecken.append(canyon.bruecke_netz(i * 17.3))
+	for i in 4: _netze.nadeln.append(canyon.nadel_netz(i * 23.1))
+	for i in 173: var bx := (i - 86) * 0.6; _netze.bretter.append(Transform3D(Basis(), Vector3(bx, 5.0 * pow(bx / Canyon.BOGEN, 2.0), 0)))
+	for i in 41: var bx := (i - 20) * 2.6; hl.append(Vector3(bx, 5.0 * pow(bx / Canyon.BOGEN, 2.0), 0))
+	_netze.handlauf = Formen.ring(hl, 0.05, 5)
+	_netze.brett = Formen.kasten(Vector3(0.34, 0.06, 1.5), 0.015); _netze.holz = _o(Color(0.40, 0.25, 0.14), 0.4, 0.9)
+
+func _baue_klang() -> void:
+	for n in ["stoss", "fund", "leben", "tor", "schub", "ende"]:
+		var a := AudioStreamPlayer.new(); a.stream = load("res://assets/%s.wav" % n); a.volume_db = -5; a.max_polyphony = 3; add_child(a); _klang[n] = a
+	for n in ["wind", "musik"]:
+		var a := AudioStreamPlayer.new(); a.stream = load("res://assets/%s.ogg" % n); a.stream.loop = true; a.volume_db = -12 if n == "wind" else -11; add_child(a); a.play(); _klang[n] = a
+func _ton() -> void: AudioServer.set_bus_mute(0, not ton_an)
+func _spiele(n: String, hoehe := 1.0) -> void: _klang[n].pitch_scale = hoehe; _klang[n].play()
+
+# ---------------------------------------------------------------- Eingabe
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			if hud.beruehrt(e.position): return
+			_finger = e.index; finger_start = e.position; _wisch = Vector2.ZERO
+		elif e.index == _finger: _finger = -1; finger_start = Vector2.INF; knueppel = Vector2.ZERO
+	elif e is InputEventScreenDrag and e.index == _finger and zustand == FLUG:
+		if lenkung.aktiv():   # Daumen sind frei für Kunststücke
+			_wisch += e.relative
+			var g := get_viewport().get_visible_rect().size
+			if absf(_wisch.x) > g.x * 0.17 and absf(_wisch.x) > absf(_wisch.y): rolle(signf(_wisch.x)); _wisch = Vector2.ZERO
+			elif _wisch.y < -g.y * 0.08: salto(); _wisch = Vector2.ZERO
+		else:
+			var r := minf(get_viewport().get_visible_rect().size.x * 0.24, 150.0)
+			knueppel = ((e.position - finger_start) / r).limit_length(1.0)
+			if e.position.distance_to(finger_start) > r * 1.3: finger_start = e.position - knueppel * r * 1.3
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode in [KEY_SPACE, KEY_ENTER]:
+			if zustand == FLUG: schub()
+			elif zustand == PAUSE: pause()
+			else: starte()
+		elif e.keycode == KEY_R: rolle(0.0)
+		elif e.keycode == KEY_F: salto()
+		elif e.keycode in [KEY_ESCAPE, KEY_P]: pause()
+
+func _notification(was: int) -> void:
+	if was == NOTIFICATION_APPLICATION_PAUSED or was == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if zustand == FLUG and mobil(): pause()
+	elif was == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if zustand == FLUG: pause()
+		else: get_tree().quit()
+
+func starte() -> void:
+	zustand = FLUG; strecke = 0; punkte = 0; leben = 3; ladung = 0.3; kombo = 0; topf = 0; nah_zeit = 0; weg_zeit = 0; ringe = 0; bruecken = 0; rollen = 0; laengster = 0; schub_zeit = 0; _schutz = 1.5; _abschnitt = 0; _rolle = 0; _salto = 0
+	flieger.oeffne_schirm(false); lenkung.eiche(); _zurueck(); _h = 56.0; _vh = -8.0
+	hud.neu(); hud.ansage(ZEITEN[0].name, "Etappe 1"); _spiele("schub", 0.8)
+
+func pause() -> void:
+	if zustand == FLUG: zustand = PAUSE; _finger = -1; knueppel = Vector2.ZERO; finger_start = Vector2.INF
+	elif zustand == PAUSE: zustand = FLUG; lenkung.eiche()
+
+func schub() -> void:
+	if zustand != FLUG or ladung < 1.0 or schub_zeit > 0: return
+	schub_zeit = SCHUB_DAUER; _spiele("schub"); hud.melde("Nachbrenner!", Hud.GOLD)
+
+func rolle(r: float) -> void:
+	if zustand != FLUG or _rolle > 0 or _salto > 0 or _rolle_pause > 0: return
+	_rolle = 1.0; _rolle_r = r if r != 0.0 else (1.0 if _ein.x >= 0 else -1.0); _rolle_pause = 1.3; _vx += _rolle_r * 9.0; _spiele("schub", 1.8)
+func salto() -> void:
+	if zustand != FLUG or _rolle > 0 or _salto > 0 or _rolle_pause > 0: return
+	_salto = 1.0; _rolle_pause = 1.8; _vh += 7.0; _spiele("schub", 2.0)
+
+# ---------------------------------------------------------------- Flug
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05); lenkung.lies(dt)
+	if zustand == PAUSE: return
+	Fluss.zeit = fmod(Fluss.zeit + dt, 3600.0); RenderingServer.global_shader_parameter_set("fluss_zeit", Fluss.zeit)
+	_fliege(dt)
+	if zustand == FLUG: _erzeuge(); _pruefe(dt)
+	elif zustand == START and _s > 1500.0: _zurueck()
+	canyon.aktualisiere(_s); _setze(dt); _kamera(dt); _licht(); _leistung(dt)
+
+func _fliege(dt: float) -> void:
+	if zustand == ENDE:   # am Notschirm
+		tempo = lerpf(tempo, 5.0, 1.0 - exp(-dt * 1.8)); _s += tempo * dt; _vx = lerpf(_vx, 0.0, dt * 2.0); _x += _vx * dt
+		_h = maxf(canyon.boden(_s, _x) + 3.5, _h - 2.2 * dt); _ein = Vector2.ZERO; return
+	var z := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_down", "ui_up"))
+	if z == Vector2.ZERO:
+		z = Vector2(lenkung.wert(), lenkung.nick()) if lenkung.aktiv() else Vector2(knueppel.x, -knueppel.y)
+	var flieh := clampf(-Fluss.kurve(_s) * tempo * tempo * FLIEHKRAFT, -9.0, 9.0) if zustand == FLUG else 0.0
+	if autopilot or zustand == START:
+		var b := _bahn_bei(_s + tempo * 0.30) if zustand == FLUG else Vector2(sin(_s * 0.012) * 7.0, 30.0 + 7.0 * sin(_s * 0.017))
+		z = Vector2(clampf(((b.x - _x) * 2.6 - flieh) / SEITE_MAX, -1, 1), clampf((b.y - _h) * 0.22, -1, 1))
+	_ein = _ein.lerp(z, 1.0 - exp(-dt * 7.0))
+	var grund := TEMPO + minf(strecke * TEMPO_ZUWACHS, 15.0)
+	var soll := grund - (_ein.y * 20.0 if _ein.y > 0 else _ein.y * STURZ) + (26.0 if schub_zeit > 0 else 0.0)
+	tempo = lerpf(tempo, maxf(soll, 35.0), 1.0 - exp(-dt * 0.9))
+	# Steigen kostet Fahrt, ohne Fahrt sackt der Pilot durch
+	var kraft := clampf((tempo - 30.0) / 14.0, 0.75 if _schutz > 0 else -0.2, 1.0)
+	var svh := _ein.y * 17.0 * kraft if _ein.y > 0 else _ein.y * 25.0
+	if tempo < 33.0: svh -= (33.0 - tempo) * 0.9
+	if _h > 47.0: svh = minf(svh, (47.0 - _h) * 1.8)
+	_vh = lerpf(_vh, svh, 1.0 - exp(-dt * 3.6)); _h += _vh * dt
+	_vx = lerpf(_vx, _ein.x * SEITE_MAX * clampf(tempo / 45.0, 0.6, 1.25), 1.0 - exp(-dt * 4.6)); _x += (_vx + flieh) * dt
+	var ds := tempo * dt / Fluss.laenge(_s); _s += ds
+	_rolle_pause = maxf(0.0, _rolle_pause - dt); _schutz = maxf(0.0, _schutz - dt)
+	if zustand != FLUG: return
+	strecke += ds; punkte += ds * 0.5
+	if schub_zeit > 0: schub_zeit -= dt; ladung = maxf(0.0, schub_zeit / SCHUB_DAUER)
+	if _rolle > 0:
+		_rolle -= dt / 0.55
+		if _rolle <= 0: _rolle = 0; rollen += 1; _trick("Fassrolle", 60)
+	if _salto > 0:
+		_salto -= dt / 0.85
+		if _salto <= 0: _salto = 0; rollen += 1; _trick("Salto", 120)
+
+func _setze(dt: float) -> void:
+	var st := Fluss.steigung(_s); var gier := -atan(st) - _vx * 0.012; var nick := atan2(_vh, tempo) - 0.255 + 0.10 * maxf(0.0, _ein.y)
+	var roll := -_ein.x * 0.85
+	if _rolle > 0: roll -= _rolle_r * TAU * smoothstep(0.0, 1.0, 1.0 - _rolle)
+	if _salto > 0: nick += TAU * smoothstep(0.0, 1.0, 1.0 - _salto)
+	flieger.position = Vector3(Fluss.mitte(_s) + _x, Fluss.glatt(_s) + _h, -_s)
+	flieger.rotation = Vector3(nick, gier, roll) if zustand != ENDE else Vector3(0, gier, 0.12 * sin(Fluss.zeit * 1.3))
+	flieger.visible = _schutz <= 0 or fmod(_schutz, 0.2) > 0.07 or zustand != FLUG
+	flieger.schub = move_toward(flieger.schub, 1.0 if schub_zeit > 0 else 0.0, dt * 5.0); flieger.animiere(dt, tempo, _ein.x, _ein.y)
+	flieger.force_update_transform()
+	if zustand != ENDE: flieger.spur(dt, _spurfarbe)
+	_klang.wind.volume_db = lerpf(-20.0, -4.0, clampf((tempo - 25.0) / 55.0, 0.0, 1.0)) if _klang.has("wind") else 0.0
+	if _klang.has("wind"): _klang.wind.pitch_scale = clampf(0.6 + tempo / 90.0, 0.6, 1.7)
+
+# ---------------------------------------------------------------- Hindernisse
+func _bahn_bei(s: float) -> Vector2:
+	var s0 := _s - 10.0; var v := Vector2(0, 34)
+	for p in _spuren:
+		if p[0] >= s: return v.lerp(p[1], smoothstep(s0, p[0], s))
+		s0 = p[0]; v = p[1]
+	return v
+
+func _grenze(s: float, h: float, seite: float) -> float: return Fluss.breite(s) + canyon.abstand(s, h, seite)
+
+func _erzeuge() -> void:
+	while _naechstes < _s + 370.0:
+		var s := _naechstes; var hart := clampf((s - _s_start) / 4500.0, 0.0, 1.0); var alt := _bahn
+		var spr := lerpf(11.0, 17.0, hart)
+		_bahn.y = clampf(_bahn.y + _rng.randf_range(-1, 1) * lerpf(11.0, 16.0, hart), 13.0, 44.0)
+		_bahn.x = clampf(_bahn.x + _rng.randf_range(-1, 1) * spr, -_grenze(s, _bahn.y, -1.0) + 4.5, _grenze(s, _bahn.y, 1.0) - 4.5)
+		while not _spuren.is_empty() and _spuren[0][0] < _s - 60.0: _spuren.pop_front()
+		if _spuren.is_empty(): _spuren.append([_s, Vector2(_x, _h)])
+		# Zwischenpunkte, damit die Bahn auch zwischen zwei Hindernissen von den Wänden wegbleibt
+		var sa: float = _spuren[-1][0]; var va: Vector2 = _spuren[-1][1]
+		for i in [0.25, 0.5, 0.75]:
+			var si := lerpf(sa, s, i); var b := va.lerp(_bahn, smoothstep(0.0, 1.0, i)); var li := 99.0; var re := 99.0
+			for u in [-5.0, 0.0, 5.0]: li = minf(li, _grenze(si + u, b.y, -1.0)); re = minf(re, _grenze(si + u, b.y, 1.0))
+			b.x = clampf(b.x, 5.2 - li, re - 5.2); b.y = maxf(b.y, canyon.boden(si, b.x) + 7.0); _spuren.append([si, b])
+		_spuren.append([s, _bahn])
+		if _rng.randf() < 0.30 and _bahn.y < 33.0: _ding("seil", s + 6.0, 0.0, _rng.randf_range(42.0, 46.0))
+		var w := _rng.randf(); var se := -1.0 if _bahn.x > 0 else 1.0
+		if fposmod(s - _s_start + 40.0, Fluss.ABSCHNITT) < 80.0 and s > _s_start + 200.0: _ding("bruecke", s, 0.0, _bahn.y + _rng.randf_range(4.0, 6.0) + 2.0)
+		elif w < 0.30:
+			var n := 1 + int(_rng.randf() < 0.3 + 0.5 * hart)
+			for i in n:
+				var r := _rng.randf_range(1.8, 3.0); var x := _bahn.x + se * (r * 1.3 + 3.4 + _rng.randf() * 4.0)
+				_ding("nadel", s + i * 9.0, x, _bahn.y + _rng.randf_range(4.0, 26.0), r); se = -se
+		elif w < 0.42:
+			var hb := _bahn.y + 8.0 if _bahn.y < 30.0 else _bahn.y - 14.0
+			_ding("bruecke", s, 0.0, hb)
+		elif w < 0.53: _ding("seil", s, 0.0, _bahn.y + (6.5 if _bahn.y < 34.0 else -4.5))
+		elif w < 0.65:
+			for i in 3: _ding("kondor", s + i * 6.0, _bahn.x + se * (5.5 + i * 2.5), _bahn.y + _rng.randf_range(-3.0, 4.0))
+		elif w < 0.74: _ding("ballon", s, _bahn.x + se * _rng.randf_range(8.5, 11.0), _bahn.y + _rng.randf_range(-3.0, 5.0))
+		elif w < 0.80: _ding("thermik", s, _bahn.x, 0.0)
+		# Ringe auf der sicheren Bahn
+		var m := s - 26.0
+		var rb := _bahn_bei(m)
+		if _rng.randf() < 0.045 + 0.05 * float(leben < 3): _ding("kasten", m, rb.x, rb.y)
+		elif _rng.randf() < 0.62: _ding("ring", m, rb.x, rb.y)
+		_naechstes += lerpf(66.0, 56.0, hart) + _rng.randf_range(-4.0, 6.0)
+
+func _ding(art: String, s: float, x: float, h: float, r := 1.0) -> void:
+	var k: Node3D; var d := {art=art, s=s, x=x, h=h, r=r, weg=false, takt=_rng.randf() * TAU}
+	if art == "bruecke": k = Formen.instanz(canyon, _netze.bruecken[_rng.randi() % 3], canyon.mat_fels, Vector3(Fluss.mitte(s), Fluss.glatt(s) + h, -s))
+	elif art == "nadel": k = Formen.instanz(canyon, _netze.nadeln[_rng.randi() % 4], canyon.mat_fels, Vector3(Fluss.mitte(s) + x, Fluss.glatt(s) + h, -s), Vector3(0, _rng.randf() * TAU, 0)); k.scale = Vector3(r, 1, r)
+	else:
+		k = Node3D.new(); add_child(k); k.position = Vector3(Fluss.mitte(s) + x, Fluss.glatt(s) + h, -s); k.rotation.y = -atan(Fluss.steigung(s))
+	match art:
+		"ring": Formen.instanz(k, _netze.ring, _netze.ring_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"kasten": Formen.instanz(k, _netze.kasten, _netze.weiss); Formen.instanz(k, _netze.quer, _netze.rot); Formen.instanz(k, _netze.hoch, _netze.rot)
+		"kondor":
+			d.fl = []; Formen.instanz(k, _netze.vogel, _netze.feder); Formen.instanz(k, _netze.kopf, _netze.rot, Vector3(0, 0.03, -0.8))
+			for se in [1.0, -1.0]: var f := Formen.instanz(k, _netze.fluegel, _netze.feder, Vector3(0.1 * se, 0.05, -0.1), Vector3(0, 0, 0)); f.scale = Vector3(se, 1, 1); d.fl.append(f)
+		"ballon":
+			var farben := [Color(0.92, 0.16, 0.05), Color(0.05, 0.42, 0.62), Color(0.95, 0.70, 0.10)]; var ma := _o(farben[_rng.randi() % 3], 0.02, 0.6); ma.set_shader_parameter("streifen", 0.32); ma.set_shader_parameter("leuchten", 0.12)
+			Formen.instanz(k, _netze.huelle, ma, Vector3(0, 1.5, 0)); Formen.instanz(k, _netze.korb, _netze.korb_mat, Vector3(0, -5.4, 0))
+			for i in 4: Formen.instanz(k, _netze.leine, _netze.korb_mat, Vector3(-0.6 if i % 2 else 0.6, -4.9, -0.6 if i < 2 else 0.6)).scale = Vector3(1, 1.9, 1)
+		"seil":
+			k.position = Vector3(Fluss.mitte(s), Fluss.glatt(s) + h, -s); k.rotation = Vector3.ZERO
+			canyon._viele(k, _netze.brett, _netze.holz, _netze.bretter)
+			for z in 2: Formen.instanz(k, _netze.handlauf, _netze.holz, Vector3(0, 1.0, -0.75 if z == 0 else 0.75))
+		"thermik":
+			k.position.y = Fluss.pegel(s); var c := CPUParticles3D.new(); c.amount = 70; c.lifetime = 2.6; c.preprocess = 2.6; c.layers = 2; c.gravity = Vector3.ZERO; c.direction = Vector3.UP; c.spread = 5; c.initial_velocity_min = 18; c.initial_velocity_max = 28
+			c.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; c.emission_ring_axis = Vector3.UP; c.emission_ring_radius = 5.0; c.emission_ring_inner_radius = 1.0; c.emission_ring_height = 4.0; c.orbit_velocity_min = 0.0
+			var qm := QuadMesh.new(); qm.size = Vector2(3.2, 3.2); qm.material = _dunst; c.mesh = qm; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; k.add_child(c)
+	d.knoten = k; _dinge.append(d)
+
+## Abstand des Piloten zu einem festen Hindernis (0 = Berührung)
+func _luftweg(d: Dictionary) -> float:
+	var dx: float = d.x - _x; var ds: float = d.s - _s
+	match d.art:
+		"nadel":
+			var a: float = Vector2(dx, ds).length() - d.r * 1.22; var o: float = _h - d.h
+			return a if o < 0 else Vector2(maxf(a, 0.0), o).length()
+		"bruecke":
+			var t := _x / Canyon.BOGEN
+			return Vector2(ds, _h - d.h - 5.0 * (1.0 - t * t)).length() - (3.0 + 2.0 * t * t)
+		"seil":
+			return Vector2(ds, _h - d.h - 0.5 - 5.0 * pow(_x / Canyon.BOGEN, 2.0)).length() - 0.95
+		"kondor": return Vector3(dx, ds, d.h - _h).length() - 1.1
+		"ballon": return minf(Vector3(dx, ds, d.h + 1.5 - _h).length() - 4.7, Vector3(dx, ds, d.h - 5.2 - _h).length() - 1.2)
+	return 99.0
+
+func _pruefe(dt: float) -> void:
+	# Wände und Boden
+	var li := _x + _grenze(_s, _h, -1.0); var re := _grenze(_s, _h, 1.0) - _x; var bo := _h - canyon.boden(_s, _x)
+	naehe = minf(minf(li, re), bo); var treffer := false
+	if naehe < 0.55:
+		treffer = true; _treffer()
+		if bo <= minf(li, re): _h = canyon.boden(_s, _x) + 0.6; _vh = maxf(_vh, 24.0)
+		elif li < re: _x -= li - 0.6; _vx = 15.0
+		else: _x += re - 0.6; _vx = -15.0
+	for d in _dinge:
+		var k: Node3D = d.knoten; var ds: float = d.s - _s; var dx: float = d.x - _x
+		match d.art:
+			"ring", "kasten":
+				k.rotation.z = Fluss.zeit * 0.8 if d.art == "ring" else 0.0
+				if d.art == "kasten": k.rotation.y = Fluss.zeit * 1.5
+				if not d.weg and absf(ds) < 1.6 and Vector2(dx, d.h - _h).length() < (3.9 if d.art == "ring" else 3.0):
+					d.weg = true; k.visible = false
+					if d.art == "ring": ringe += 1; _punkte(40, ""); tempo += 3.0; _spiele("fund", 1.0 + 0.07 * (ringe % 4)); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.09)
+					else:
+						_spiele("leben")
+						if leben < 3: leben += 1; hud.melde("Ersatzschirm: +1 Leben", Hud.GOLD)
+						else: _punkte(150, "Ersatzschirm")
+				continue
+			"thermik":
+				if absf(ds) < 9.0 and absf(dx) < 7.0:
+					_vh += dt * 75.0
+					if not d.weg: d.weg = true; hud.melde("Aufwind!", Hud.KNOCHEN); _spiele("schub", 1.4); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.15)
+				continue
+			"kondor":
+				d.takt += dt * 5.0; d.x += cos(d.takt * 0.35) * 2.2 * dt; d.h += sin(d.takt * 0.5) * 1.2 * dt; k.position = Vector3(Fluss.mitte(d.s) + d.x, Fluss.glatt(d.s) + d.h, -d.s); k.rotation.z = -cos(d.takt * 0.35) * 0.4
+				for i in 2: d.fl[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.15 + 0.35 * sin(d.takt))
+			"ballon": k.position.y = Fluss.glatt(d.s) + d.h + 0.6 * sin(Fluss.zeit * 0.7 + d.takt)
+		if absf(ds) < 14.0:
+			var a := _luftweg(d); naehe = minf(naehe, maxf(a, 0.0))
+			if a < 0.35 and not d.weg:
+				d.weg = true; treffer = true; _treffer()
+				if d.art in ["nadel", "ballon", "kondor"]: _vx = -signf(dx) * 17.0
+				else: _vh = -16.0 if _h < d.h + 2.5 else 14.0
+		if not d.weg and ds < 0:
+			d.weg = true
+			if d.art in ["bruecke", "seil"]:
+				var unter: bool = _h < d.h + 2.5
+				if unter: bruecken += 1; _punkte(120, "Unterflogen"); _spiele("tor", 1.4)
+			elif d.art in ["kondor", "ballon"] and absf(dx) < 9.0 and absf(d.h - _h) < 8.0: _punkte(30, "Knapp!")
+		if zustand != FLUG: return
+	while not _dinge.is_empty() and _dinge[0].s < _s - 40.0: _dinge.pop_front().knoten.queue_free()
+	# Nahflug: Punkte sammeln sich im Topf und zählen erst, wenn du heil wegkommst
+	if naehe < NAH and not treffer and _schutz <= 0:
+		var f := 1.0 - naehe / NAH; nah_zeit += dt * (0.5 + f); weg_zeit = 0.0; kombo = mini(1 + int(nah_zeit / 1.1), 10)
+		topf += dt * 130.0 * (0.25 + f) * kombo; laengster = maxf(laengster, nah_zeit)
+		if schub_zeit <= 0: ladung = minf(1.0, ladung + dt * f * 0.22)
+		_wackeln = maxf(_wackeln, f * f * 0.42)
+	elif topf > 0:
+		weg_zeit += dt
+		if weg_zeit > 1.3: _sichere()
+	var a := int(strecke / Fluss.ABSCHNITT)
+	if a > _abschnitt: _abschnitt = a; _spiele("tor"); _punkte(300, "Etappe geschafft"); hud.ansage(ZEITEN[a % ZEITEN.size()].name, "Etappe %d" % (a + 1))
+
+func _sichere() -> void:
+	if topf >= 60: hud.melde("Nahflug +" + Hud.zahl(int(topf)), Hud.GOLD); _spiele("fund", 0.8)
+	punkte += topf; topf = 0; kombo = 0; nah_zeit = 0; weg_zeit = 0
+
+func _trick(name_: String, n: int) -> void:
+	if topf > 0: topf += n * maxi(kombo, 1); weg_zeit = 0.0; hud.melde("%s +%d" % [name_, n * maxi(kombo, 1)], Hud.GOLD)
+	else: _punkte(n, name_)
+	if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.10)
+
+func _punkte(n: int, text: String) -> void:
+	punkte += n
+	if text != "": hud.melde(text + " +" + str(n), Hud.GOLD if n >= 100 else Hud.KNOCHEN)
+
+func _treffer() -> void:
+	if _schutz > 0: return
+	leben -= 1; _schutz = 1.8; tempo = maxf(tempo * 0.8, 38.0); _wackeln = 1.0; _spiele("stoss"); hud.treffer()
+	if topf >= 60: hud.melde("Nahflug verloren", Hud.KNOCHEN)
+	topf = 0; kombo = 0; nah_zeit = 0
+	if mobil(): Input.vibrate_handheld(90)
+	if leben <= 0: _ende()
+
+func _ende() -> void:
+	zustand = ENDE; schub_zeit = 0; ergebnis = int(punkte); neuer_rekord = ergebnis > rekord; rekord = maxi(rekord, ergebnis); _speichere(); flieger.oeffne_schirm(true); hud.neu(); _spiele("ende")
+
+func _speichere() -> void:
+	var c := ConfigFile.new()
+	for k in {rekord=0, ton=0, neigen=0, stufe=0}: c.set_value("spiel", k, {rekord=rekord, ton=ton_an, neigen=lenkung.an, stufe=lenkung.stufe}[k])
+	c.save("user://wingsuit-canyon-stand.cfg")
+func _lade() -> void:
+	var c := ConfigFile.new()
+	if c.load("user://wingsuit-canyon-stand.cfg") == OK: rekord = c.get_value("spiel", "rekord", 0); ton_an = c.get_value("spiel", "ton", true); lenkung.an = c.get_value("spiel", "neigen", true); lenkung.stufe = clampi(c.get_value("spiel", "stufe", 1), 0, 2)
+
+# ---------------------------------------------------------------- Bild
+func _kamera(dt: float) -> void:
+	var sofort := dt >= 1.0; _wackeln = maxf(0.0, _wackeln - dt * 2.4)
+	var g := func(k: float) -> float: return 1.0 if sofort else 1.0 - exp(-dt * k)
+	_kam_gier = lerpf(_kam_gier, -atan((Fluss.mitte(_s + 34.0) - Fluss.mitte(_s)) / 34.0), g.call(4.0))
+	_kam_nick = lerpf(_kam_nick, clampf(_vh / maxf(tempo, 20.0) * 0.55, -0.32, 0.2) if zustand != ENDE else -0.10, g.call(3.5))
+	_kam_roll = lerpf(_kam_roll, -_ein.x * 0.30, g.call(4.5))
+	var fern := 5.4 if zustand != ENDE else 11.0; var hoch := 3.0 if zustand != ENDE else 3.0
+	var off := Vector3(sin(_kam_gier) * fern, hoch, cos(_kam_gier) * fern) + Vector3(-_vx * 0.045, -_vh * 0.055, 0)
+	_kam = _kam.lerp(off, g.call(7.0)); var auge := flieger.position + _kam
+	var cs := -auge.z; var ch := auge.y - Fluss.glatt(cs); var m := Fluss.mitte(cs)
+	auge.x = clampf(auge.x, m - _grenze(cs, ch, -1.0) + 0.9, m + _grenze(cs, ch, 1.0) - 0.9)
+	auge.y = maxf(auge.y, Fluss.glatt(cs) + canyon.boden(cs, auge.x - m) + 1.0)
+	auge += Vector3(sin(Fluss.zeit * 47.0), sin(Fluss.zeit * 39.0 + 1.0), 0) * _wackeln * _wackeln * 0.30
+	_fov = lerpf(_fov, 74.0 + clampf((tempo - 40.0) * 0.45, -3.0, 18.0), g.call(3.0))
+	var hin := atan2(auge.x - flieger.position.x, auge.z - flieger.position.z); var quer := wrapf(hin - _kam_gier, -PI, PI)
+	kamera.position = auge; kamera.rotation = Vector3(-0.27 + _kam_nick, _kam_gier + quer - clampf(quer, -0.13, 0.13), _kam_roll); kamera.fov = _fov
+	var ebene := Fluss.pegel(_s + 45.0); RenderingServer.global_shader_parameter_set("wasser_y", ebene)
+	var p := auge; p.y = 2.0 * ebene - p.y; var kb := kamera.basis; var sp := Vector3(1, -1, 1)
+	spiegelkamera.position = p; spiegelkamera.basis = Basis(kb.x * sp, -kb.y * sp, kb.z * sp); spiegelkamera.fov = _fov
+
+func _licht() -> void:
+	var q := strecke / Fluss.ABSCHNITT if zustand != START else 0.9
+	var i := int(q); var t := smoothstep(0.80, 1.06, q - i)
+	if q - i < 0.06 and i > 0: i -= 1; t = smoothstep(0.80, 1.06, q - i)
+	var a: Dictionary = ZEITEN[i % ZEITEN.size()]; var b: Dictionary = ZEITEN[(i + 1) % ZEITEN.size()]
+	var m := func(k: String): return lerp(a[k], b[k], t)
+	var az := deg_to_rad(m.call("az")); var el := deg_to_rad(m.call("el"))
+	var r := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
+	var sf: Color = m.call("sonne"); var un: Color = m.call("unten")
+	sonne.basis = Basis.looking_at(-r, Vector3.UP); sonne.light_color = sf; sonne.light_energy = m.call("kraft")
+	RenderingServer.global_shader_parameter_set("sonne_richtung", r); RenderingServer.global_shader_parameter_set("sonne_farbe", sf)
+	for k in ["oben", "unten", "schein", "berg", "staub"]: himmel.set_shader_parameter(k, m.call(k))
+	himmel.set_shader_parameter("sonne", r); _mat_wasser.set_shader_parameter("himmel", un)
+	var hell: float = clampf(un.get_luminance() * 1.5, 0.22, 1.0); _dunst.albedo_color = Color(0.95 * hell, 0.95 * hell, 0.93 * hell, 0.30); _spurfarbe = Color(0.85 * hell + 0.1, 0.10 * hell, 0.03 * hell, 0.55)
+	for u in [umwelt, umwelt_spiegel]:
+		u.ambient_light_color = m.call("umg"); u.ambient_light_energy = m.call("umk"); u.fog_light_color = m.call("nebel"); u.fog_density = m.call("dichte") * 0.62
+
+## Passt die Bildqualität an, wenn das Handy nicht hinterherkommt.
+func _leistung(dt: float) -> void:
+	_bildzeit += dt; _bilder += 1
+	if _bildzeit < 3.0: return
+	var fps := _bilder / _bildzeit; _bildzeit = 0.0; _bilder = 0
+	if fps < 42.0 and _stufe < 4 and mobil():
+		_stufe += 1
+		match _stufe:
+			1: get_viewport().scaling_3d_scale = 0.65
+			2: umwelt.glow_enabled = false; get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+			3: spiegelbild.render_target_update_mode = SubViewport.UPDATE_DISABLED; _mat_wasser.set_shader_parameter("spiegel_an", 0.0)
+			4: get_viewport().scaling_3d_scale = 0.5; sonne.shadow_enabled = false

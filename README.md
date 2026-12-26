@@ -35,3 +35,7 @@ Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und de
 ## Colorado Rafting
 
 `colorado-rafting/` ist ein Godot-4.5.1-Web-Export (ohne Threads), Quelle in `colorado-rafting/quelle/`. Spielstand: `colorado-rafting-stand.cfg`.
+
+## Wingsuit Canyon
+
+`wingsuit-canyon/` ist ein Godot-4.5.1-Web-Export (ohne Threads), Quelle in `wingsuit-canyon/quelle/`. Spielstand: `wingsuit-canyon-stand.cfg`.
