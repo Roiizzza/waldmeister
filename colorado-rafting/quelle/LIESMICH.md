@@ -4,7 +4,7 @@ Wildwasser im Sportkajak durch den Grand Canyon, Hochformat, für Godot 4.5 oder
 
 **Öffnen:** Godot starten, „Importieren“, `project.godot` wählen, dann F5. Das geht auch im Godot-Editor für Android.
 
-**Steuerung:** Daumen ziehen lenkt, der Knopf SCHUB zündet die Fackeln, Wischen in der Luft dreht eine Fassrolle. Am PC: Maus ziehen oder Pfeiltasten, Leertaste für Schub, P für Pause.
+**Steuerung:** Handy neigen lenkt (umschaltbar auf Daumen), Hochwischen springt, der Knopf SCHUB zündet die Fackeln, in der Luft gibt seitliches Wischen eine Fassrolle und Hochwischen einen Salto. Am PC: Maus ziehen oder Pfeiltasten links/rechts, Pfeil hoch zum Springen, R für die Rolle, Leertaste für Schub, P für Pause.
 
 | Datei | Inhalt |
 |---|---|
@@ -12,6 +12,7 @@ Wildwasser im Sportkajak durch den Grand Canyon, Hochformat, für Godot 4.5 oder
 | `scripts/fluss.gd` | Verlauf, Breite, Stromschnellen und Wasserfälle des Flusses |
 | `scripts/canyon.gd` | baut Felswände, Ufer und Felsbögen im Hintergrund |
 | `scripts/kajak.gd` | Kajak, Fahrer, Fackeln, Gischt |
+| `scripts/lenkung.gd` | Neigungssensor und Empfindlichkeit |
 | `scripts/hud.gd` | Anzeige und Menüs |
 | `shaders/` | Fels, Wasser, Schaum, Himmel, Flagge |
 

@@ -5,13 +5,22 @@ const ABSCHNITT := 600.0  ## Länge eines Streckenabschnitts bis zum nächsten F
 static var zeit := 0.0
 
 static func mitte(s: float) -> float:
-	return smoothstep(30.0, 220.0, s) * (11.0 * sin(s * 0.011) + 5.0 * sin(s * 0.027 + 1.3))
+	return smoothstep(30.0, 220.0, s) * (25.0 * sin(s * 0.0195) + 7.5 * sin(s * 0.043 + 1.3))
 
 static func steigung(s: float) -> float:
 	return (mitte(s + 0.5) - mitte(s - 0.5))
 
+## Wie viel länger der Weg in der Kurve ist als die Strecke s
+static func laenge(s: float) -> float:
+	var st := steigung(s)
+	return sqrt(1.0 + st * st)
+
+## Krümmung: > 0 biegt nach rechts
+static func kurve(s: float) -> float:
+	return (mitte(s + 2.0) - 2.0 * mitte(s) + mitte(s - 2.0)) / 4.0
+
 static func breite(s: float) -> float:
-	return 6.4 + 1.2 * sin(s * 0.019 + 0.7) + 0.6 * sin(s * 0.047)
+	return (6.4 + 1.2 * sin(s * 0.019 + 0.7) + 0.6 * sin(s * 0.047)) * laenge(s)
 
 ## 0 = ruhiges Wasser, 1 = Stromschnelle
 static func wild(s: float) -> float:

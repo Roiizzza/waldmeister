@@ -12,6 +12,7 @@ uniform float relief = 0.35;
 uniform float streifen = 0.0;
 uniform float leuchten = 0.0;
 uniform float muster = 0.0;
+uniform float vertexfarbe = 0.0;  // Farbe aus dem Netz (zusammengefasste Gegner)
 varying vec3 op;
 varying vec3 on;
 void vertex() { op = VERTEX; on = NORMAL; }
@@ -22,9 +23,11 @@ void fragment() {
 	vec4 k = texture(fels, (op.xz + op.yy) * 1.9);
 	float m = smoothstep(0.62, 0.30, g.b * 0.7 + k.b * 0.4) + (1.0 - g.a) * 0.6;
 	m = clamp(m * abrieb * 1.5, 0.0, 0.9);
-	vec3 f = farbe * (0.88 + 0.24 * k.b);
+	vec3 grundfarbe = mix(farbe, COLOR.rgb, vertexfarbe);
+	float mu = max(muster, COLOR.a * vertexfarbe);
+	vec3 f = grundfarbe * (0.88 + 0.24 * k.b);
 	if (streifen > 0.0) f = mix(f, vec3(0.86, 0.80, 0.68), step(abs(fract(op.z * streifen) - 0.5), 0.07));
-	if (muster > 0.0) {   // Rennstreifen in Pfeilform
+	if (mu > 0.5) {   // Rennstreifen in Pfeilform
 		float pf = fract(op.z * 0.85 + abs(op.x) * 1.7 + 0.1);
 		f = mix(f, vec3(0.02, 0.16, 0.42), step(0.72, pf));
 		f = mix(f, vec3(0.95, 0.95, 0.9), step(0.66, pf) * step(pf, 0.72));
@@ -35,5 +38,5 @@ void fragment() {
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((g.r - 0.5) + (k.r - 0.5) * 0.4, 0.0, (g.g - 0.5) + (k.g - 0.5) * 0.4, 0.0)).xyz * relief);
 	float rand = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	RIM = 0.0;
-	EMISSION = sonne_farbe.rgb * rand * 0.35 * (0.25 + 0.75 * farbe) + farbe * leuchten;
+	EMISSION = sonne_farbe.rgb * rand * 0.35 * (0.25 + 0.75 * grundfarbe) + grundfarbe * leuchten;
 }

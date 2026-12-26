@@ -195,5 +195,5 @@ func bogen(s: float) -> MeshInstance3D:
 		f.append(Color(clampf(0.75 + b * 0.35, 0.4, 1.0), 0, 0))
 	var st := SurfaceTool.new(); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = f
 	st.create_from_arrays(a); st.generate_normals()
-	var mi := Formen.instanz(self, st.commit(), mat_fels, Vector3(Fluss.mitte(s), Fluss.pegel(s), -s))
+	var mi := Formen.instanz(self, st.commit(), mat_fels, Vector3(Fluss.mitte(s), Fluss.pegel(s), -s), Vector3(0, -atan(Fluss.steigung(s)), 0))
 	return mi

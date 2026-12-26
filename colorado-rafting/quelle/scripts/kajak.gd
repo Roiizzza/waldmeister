@@ -154,3 +154,33 @@ func animiere(dt: float, tempo: float, luft: bool) -> void:
 	var an := schub > 0.02
 	for f in _flammen: f.visible = an; f.scale = Vector3.ONE * (0.5 + schub * (0.8 + randf() * 0.45))
 	_funken.emitting = an; _licht.light_energy = schub * (2.2 + randf() * 0.8)
+
+## Fasst das Kajak für Gegner zu zwei Netzen zusammen (Rumpf, Oberkörper), das spart Zeichenaufrufe.
+func fasse_zusammen() -> Array:
+	var oben: Array[Node] = [_koerper, _paddel]
+	for a in _arme: oben.append_array(a)
+	var st := [SurfaceTool.new(), SurfaceTool.new()]
+	for x in st: x.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_sammle(self, Transform3D.IDENTITY, 0, oben, st)
+	return [st[0].commit(), st[1].commit()]
+
+func _sammle(k: Node, t: Transform3D, ziel: int, oben: Array[Node], st: Array) -> void:
+	for c in k.get_children():
+		if not c is Node3D or c is CPUParticles3D or c is Light3D or (c is MeshInstance3D and _flammen.has(c)): continue
+		var z := 1 if c in oben else ziel; var tt: Transform3D = t * c.transform
+		if c is MeshInstance3D:
+			var m := c.material_override as ShaderMaterial
+			if m == null or m.shader != _mat_basis.shader: continue
+			var f: Color = m.get_shader_parameter("farbe"); f = f.srgb_to_linear(); f.a = 1.0 if m.get_shader_parameter("muster") else 0.0
+			var a: Array = c.mesh.surface_get_arrays(0); var nb := tt.basis.inverse().transposed(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for i in ix: st[z].set_color(f); st[z].set_normal((nb * n[i]).normalized()); st[z].add_vertex(tt * v[i])
+		_sammle(c, tt, z, oben, st)
+
+## Tauscht Deck- und Westenfarbe in einem zusammengefassten Netz
+static func faerbe(m: ArrayMesh, neu: Color) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var f: PackedColorArray = a[Mesh.ARRAY_COLOR]; var l := neu.srgb_to_linear()
+	var weste := Color(0.90, 0.10, 0.03).srgb_to_linear()
+	for i in f.size():
+		if f[i].a > 0.5: f[i] = Color(l, 1.0)
+		elif absf(f[i].r - weste.r) < 0.02 and absf(f[i].g - weste.g) < 0.02: f[i] = Color(l, 0.0)
+	a[Mesh.ARRAY_COLOR] = f; var g := ArrayMesh.new(); g.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return g

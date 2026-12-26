@@ -6,6 +6,8 @@ signal start_gewuenscht
 signal schub_gewuenscht
 signal pause_gewuenscht
 signal ton_gewuenscht
+signal neigung_gewuenscht
+signal stufe_gewuenscht
 
 const KNOCHEN := Color(0.98, 0.94, 0.86)
 const GLUT := Color(1.0, 0.45, 0.16)
@@ -46,6 +48,18 @@ func _rand() -> Vector2:  # oben, unten
 
 func schub_mitte() -> Vector2: return Vector2(_feld.size.x - 78, _feld.size.y - 100 - _rand().y)
 func _pause_mitte() -> Vector2: return Vector2(_feld.size.x - 46, _rand().x + 26)
+func _schalter(i: int) -> Rect2:   # Knöpfe für die Lenkung auf Start- und Pausenbild
+	var y := _feld.size.y * 0.60 if spiel.zustand == spiel.PAUSE else _feld.size.y - _rand().y - 262.0
+	return Rect2(_feld.size.x * 0.5 - 170, y + i * 74, 340, 60)
+
+func _zeige_schalter(i: int, text: String) -> void:
+	var q := _schalter(i); var st := StyleBoxFlat.new(); st.bg_color = Color(NACHT, 0.62); st.set_corner_radius_all(30); st.set_border_width_all(2); st.border_color = Color(KNOCHEN, 0.45)
+	_feld.draw_style_box(st, q); _t(text, q.get_center() + Vector2(0, 10), 29, KNOCHEN, true, true, false)
+
+func _hinweis() -> String:
+	if spiel.lenkung.an and (spiel.lenkung.sensor or (spiel.mobil() and spiel.zustand == spiel.START)): return "Handy neigen zum Lenken"
+	return "Daumen ziehen zum Lenken" if spiel.mobil() else "Maus ziehen oder Pfeiltasten"
+
 func _ton_mitte() -> Vector2: return Vector2(_feld.size.x - 46, _rand().x + 26)
 
 ## Liefert true, wenn die Berührung einem Knopf galt.
@@ -57,9 +71,12 @@ func beruehrt(p: Vector2) -> bool:
 			return false
 		spiel.PAUSE:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
+			elif spiel.mobil() and _schalter(0).has_point(p): neigung_gewuenscht.emit()
+			elif spiel.mobil() and _schalter(1).has_point(p): stufe_gewuenscht.emit()
 			else: pause_gewuenscht.emit()
 		spiel.START:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
+			elif spiel.mobil() and _schalter(0).has_point(p): neigung_gewuenscht.emit()
 			else: start_gewuenscht.emit()
 		spiel.ENDE:
 			if _seit > 0.9: start_gewuenscht.emit()
@@ -111,7 +128,8 @@ func _zeichne() -> void:
 			_t("COLORADO", Vector2(m, y), 118, KNOCHEN, true); _t("RAFTING", Vector2(m, y + 88), 118, GLUT, true)
 			var a := 0.72 + 0.28 * sin(_seit * 3.2)
 			_t("Tippen zum Ablegen", Vector2(m, g.y - r.y - 118), 40, Color(KNOCHEN, a), true)
-			_t("Daumen ziehen zum Lenken", Vector2(m, g.y - r.y - 76), 26, KNOCHEN, true, false)
+			_t(_hinweis() + ", hochwischen zum Springen", Vector2(m, g.y - r.y - 76), 26, KNOCHEN, true, false)
+			if spiel.mobil(): _zeige_schalter(0, "Lenkung: Neigen" if spiel.lenkung.an else "Lenkung: Daumen")
 			if spiel.rekord > 0: _t("Rekord " + zahl(spiel.rekord), Vector2(m, g.y - r.y - 24), 26, GLUT, true)
 			_knopf_ton(_ton_mitte())
 		spiel.FAHRT, spiel.PAUSE:
@@ -123,6 +141,8 @@ func _zeichne() -> void:
 				var kp := 1.0 + 0.25 * maxf(0.0, spiel.kombo_zeit - 3.7) / 0.3
 				_t("KOMBO ×%d" % spiel.kombo, Vector2(m, r.x + 150), int(46 * kp), GOLD, true)
 				var br: float = 130.0 * spiel.kombo_zeit / 4.0; _feld.draw_line(Vector2(m - br * 0.5, r.x + 166), Vector2(m + br * 0.5, r.x + 166), GOLD, 5.0)
+			var pb := _t("%d." % spiel.platz, Vector2(24, g.y - r.y - 24), 96, GOLD if spiel.platz == 1 else KNOCHEN)
+			_t("von 6", Vector2(30 + pb, g.y - r.y - 26), 30, KNOCHEN, false, false)
 			_ringe(Vector2(39, r.x + 112), spiel.leben)
 			if spiel.zustand == spiel.FAHRT:
 				var c := _pause_mitte(); _feld.draw_circle(c, 26, Color(NACHT, 0.38), true, -1, true)
@@ -133,18 +153,19 @@ func _zeichne() -> void:
 				_feld.draw_arc(c, 52 * puls, 0, TAU, 60, Color(KNOCHEN, 0.28), 6, true)
 				_feld.draw_arc(c, 52 * puls, -PI / 2, -PI / 2 + TAU * clampf(spiel.ladung, 0.0, 1.0), 60, KNOCHEN, 6, true)
 				_t("SCHUB", c + Vector2(0, 11), 30, NACHT if voll else Color(KNOCHEN, 0.8), true, true, false)
-				if spiel.strecke < 60 and _titel_zeit > 3.2: _t("Daumen ziehen zum Lenken", Vector2(m, g.y * 0.52), 32, KNOCHEN, true)
+				if spiel.strecke < 60 and _titel_zeit > 3.2: _t(_hinweis() if spiel.strecke < 35 else "Hochwischen: springen", Vector2(m, g.y * 0.52), 34, KNOCHEN, true)
 				var kn: float = Fluss.kante(spiel.strecke + 20.0) - spiel.strecke - 20.0
 				if kn < 45.0 and not spiel._luft: _t("WASSERFALL", Vector2(m, g.y * 0.36), 52, Color(GOLD, 0.65 + 0.35 * sin(_seit * 14.0)), true)
-				if spiel._luft and spiel.rollen < 2 and spiel.stuerze > 0 and spiel._rolle <= 0: _t("Wischen für Fassrolle!", Vector2(m, g.y * 0.58), 36, KNOCHEN, true)
+				if spiel._luft and spiel.rollen < 2 and spiel.stuerze > 0 and spiel._rolle <= 0: _t("Seitlich: Fassrolle   Hoch: Salto", Vector2(m, g.y * 0.58), 32, KNOCHEN, true)
 			if _titel_zeit < 3.0:
 				var a := smoothstep(0.0, 0.3, _titel_zeit) * smoothstep(3.0, 2.4, _titel_zeit)
 				_t(_titel, Vector2(m, g.y * 0.27), 66, Color(KNOCHEN, a), true); _t(_unter, Vector2(m, g.y * 0.27 + 38), 30, Color(KNOCHEN, a), true, false)
-			for i in _texte.size():
+			for i in (_texte.size() if spiel.zustand == spiel.FAHRT else 0):
 				var t = _texte[i]; var a: float = 1.0 - smoothstep(0.7, 1.2, t[2])
 				_t(t[0], Vector2(m, g.y * 0.50 - t[2] * 46 - (_texte.size() - 1 - i) * 44), 42, Color(t[1], a), true)
 			if spiel.zustand == spiel.PAUSE:
 				_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.55)); _t("PAUSE", Vector2(m, g.y * 0.44), 96, KNOCHEN, true); _t("Tippen zum Weiterfahren", Vector2(m, g.y * 0.44 + 50), 32, KNOCHEN, true, false)
+				if spiel.mobil(): _zeige_schalter(0, "Lenkung: Neigen" if spiel.lenkung.an else "Lenkung: Daumen"); _zeige_schalter(1, "Empfindlichkeit: " + Lenkung.NAMEN[spiel.lenkung.stufe])
 				_knopf_ton(_ton_mitte())
 		spiel.ENDE:
 			_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.62 * smoothstep(0.0, 0.6, _seit)))
@@ -153,7 +174,7 @@ func _zeichne() -> void:
 			_t(zahl(spiel.ergebnis), Vector2(m, y + 150), 132, GLUT, true)
 			_t("Neuer Rekord!" if spiel.neuer_rekord else "Rekord " + zahl(spiel.rekord), Vector2(m, y + 194), 32, KNOCHEN, true, false)
 			_t("Punkte", Vector2(m, y + 46), 28, KNOCHEN, true, false)
-			var z := [["Strecke", zahl(int(spiel.strecke)) + " m"], ["Wasserfälle", str(spiel.stuerze)], ["Slalomtore", str(spiel.tore)], ["Fassrollen", str(spiel.rollen)], ["Knapp vorbei", str(spiel.knapp)]]
+			var z := [["Strecke", zahl(int(spiel.strecke)) + " m"], ["Platz", "%d. von 6" % spiel.platz], ["Überholt", str(spiel.ueberholt)], ["Wasserfälle", str(spiel.stuerze)], ["Slalomtore", str(spiel.tore)], ["Rollen und Saltos", str(spiel.rollen + spiel.saltos)]]
 			for i in z.size():
 				var yy := y + 266 + i * 44
 				_t(z[i][0], Vector2(m - 140, yy), 30, KNOCHEN, false, false)

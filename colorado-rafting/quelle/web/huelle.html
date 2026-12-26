@@ -21,6 +21,21 @@ $GODOT_HEAD_INCLUDE
 <noscript>Bitte JavaScript einschalten, um zu spielen.</noscript>
 <script src="$GODOT_URL"></script>
 <script>
+// Neigungssensor: seitliche Kippung in Grad, rechte Kante nach unten ist positiv
+window.canyonNeigung=null;
+(function(){
+const lies=function(e){if(e.beta===null||e.gamma===null)return;
+ const r=Math.PI/180,b=e.beta*r,g=e.gamma*r,w=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
+ const x=Math.cos(b)*Math.sin(g),y=-Math.sin(b),q=w===90?-y:(w===270||w===-90)?y:w===180?-x:x;
+ window.canyonNeigung=Math.asin(Math.max(-1,Math.min(1,q)))/r};
+const D=window.DeviceOrientationEvent;let gefragt=false;
+addEventListener('deviceorientation',lies);
+addEventListener('touchend',function(){
+ if(D&&D.requestPermission&&!gefragt){gefragt=true;D.requestPermission().then(function(a){if(a!=='granted')gefragt=false}).catch(function(){gefragt=false})}
+ // Vollbild mit festem Hochformat, damit sich die Anzeige beim Neigen nicht mitdreht
+ if(/Android/.test(navigator.userAgent)&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(function(){return screen.orientation.lock('portrait')}).catch(function(){});
+},true);
+})();
 (function(){
 const engine=new Engine($GODOT_CONFIG),l=document.getElementById('laden'),t=document.getElementById('text'),b=document.getElementById('balken');
 function fehler(m){t.textContent=m;document.getElementById('bahn').style.display='none'}

@@ -2544,6 +2544,38 @@
    "art": "neu",
    "text": "Neues Spiel: Wildwasser im Sportkajak durch den Grand Canyon, mit Wasserfällen, Fassrollen, Slalomtoren, Steinschlag, Schub, Kombos und fünf Tageszeiten.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "01:56",
+   "spiel": "colorado-rafting",
+   "art": "neu",
+   "text": "Lenkung durch Neigen des Handys, umschaltbar auf Daumen und mit drei Empfindlichkeiten.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "01:56",
+   "spiel": "colorado-rafting",
+   "art": "neu",
+   "text": "Rennen gegen fünf Gegner mit Platzanzeige, Überholen, Rempeln und Angriffen von hinten.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "01:56",
+   "spiel": "colorado-rafting",
+   "art": "neu",
+   "text": "Springen und Salto per Hochwischen.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "01:56",
+   "spiel": "colorado-rafting",
+   "art": "besser",
+   "text": "Scharfe Kurven mit Fliehkraft und Schräglage, dazu mehr Tempo.",
+   "von": "Claude"
   }
  ]
 }
