@@ -2666,6 +2666,38 @@
    "art": "neu",
    "text": "Neues Spiel: ein Rennen mit vier Fahrzeugen, vom Buggy in der Wüste über Mountainbike und Wingsuit bis zum Kajak im Wildwasser, mit fünf Gegnern und fünf Rennen.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "21:28",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Neuer Modus Parkour mit 10 Leveln, die nacheinander freigespielt werden und immer schwieriger sind.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "21:28",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Zehn verschiedene Karten im Parkour, vom Nebelwald über Eisfjord, Vulkan und Kristallhöhle bis zur Neonstadt.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "21:28",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Neue Hindernisse wie Lavafontänen, Laser, Drehbalken, Abrissbirnen, schließende Steintore und Seitenwind.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "21:28",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Hauptmenü mit Endlosflug, Parkour, Werkstatt und Einstellungen.",
+   "von": "Claude"
   }
  ]
 }

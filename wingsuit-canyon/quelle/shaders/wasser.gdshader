@@ -12,6 +12,8 @@ uniform bool leicht = false;
 uniform vec3 himmel : source_color = vec3(0.7, 0.8, 0.9);
 uniform vec3 tief : source_color = vec3(0.02, 0.17, 0.16);
 uniform vec3 mittel : source_color = vec3(0.07, 0.36, 0.31);
+uniform vec3 grund_a : source_color = vec3(0.620, 0.485, 0.368);
+uniform vec3 grund_b : source_color = vec3(0.832, 0.701, 0.557);
 varying vec3 wp;
 varying float wild;
 varying float ufer;
@@ -41,7 +43,7 @@ void fragment() {
 	float tiefe = mix(2.6, 0.02, smoothstep(0.35, 1.0, ufer + (c.b - 0.5) * 0.25));
 	vec2 gp = p - v.xz / max(v.y, 0.25) * tiefe * 0.6 + nn * tiefe * 0.5;
 	vec4 g = texture(sand, gp * 0.13);
-	vec3 grund = mix(vec3(0.34, 0.20, 0.11), vec3(0.66, 0.45, 0.27), g.b) * (0.6 + 0.5 * g.a);
+	vec3 grund = mix(grund_a, grund_b, g.b) * (0.6 + 0.5 * g.a);
 	float k1 = texture(karte, gp * 0.17 + vec2(t * 0.021, t * 0.05)).a;
 	float k2 = leicht ? k1 : texture(karte, gp * 0.14 - vec2(t * 0.034, -t * 0.03)).a;
 	float kaustik = min(k1, k2) * 1.6 + k1 * k2;

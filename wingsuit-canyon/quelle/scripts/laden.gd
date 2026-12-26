@@ -31,6 +31,8 @@ var ton := true
 var neigen := true
 var empfindlich := 1
 var grafik := 0            ## 0 automatisch, 1 flüssig, 2 schön
+var sterne := {}           ## Parkour: Level -> [geschafft, kein Ring verpasst, unter Zielzeit]
+var zeiten := {}           ## Parkour: Level -> Bestzeit in Sekunden
 var auto_stufe := -1       ## zuletzt gefundene Stufe der Automatik
 var stick_rechts := false
 var stick_groesse := 0     ## 0 klein, 1 mittel, 2 groß
@@ -95,9 +97,26 @@ func rechne_ab(werte: Dictionary) -> Array:
 		if werte[auftraege[i].art] >= auftraege[i].ziel: fertig.append(auftraege[i]); auftraege.remove_at(i); erledigt += 1
 	fuelle_auftraege(); return fertig
 
+# ---------------------------------------------------------------- Parkour
+func level_frei() -> int:   ## höchstes spielbares Level (ab 0)
+	var n := 0
+	while n < 9 and sterne.has(n) and sterne[n][0]: n += 1
+	return n
+func sterne_in(n: int) -> int: return sterne.get(n, [false, false, false]).count(true)
+func alle_sterne() -> int:
+	var n := 0
+	for k in 10: n += sterne_in(k)
+	return n
+## Trägt ein Ergebnis ein und liefert das Preisgeld für neue Sterne
+func parkour_ergebnis(n: int, neu: Array, zeit: float) -> int:
+	var alt: Array = sterne.get(n, [false, false, false]); var geld_neu := 0
+	for i in 3:
+		if neu[i] and not alt[i]: geld_neu += (150 if i == 0 else 100) * (n + 1); alt[i] = true
+	sterne[n] = alt; zeiten[n] = minf(zeiten.get(n, 9999.0), zeit); geld += geld_neu; speichere(); return geld_neu
+
 func speichere() -> void:
 	var c := ConfigFile.new()
-	for k in ["geld", "stufen", "fluege", "etappe", "anzug", "auftraege", "erledigt"]: c.set_value("fortschritt", k, get(k))
+	for k in ["geld", "stufen", "fluege", "etappe", "anzug", "auftraege", "erledigt", "sterne", "zeiten"]: c.set_value("fortschritt", k, get(k))
 	c.set_value("fortschritt", "bestweite", rekord); c.set_value("spiel", "ton", ton); c.set_value("spiel", "neigen", neigen); c.set_value("spiel", "stufe", empfindlich)
 	for k in ["stick_rechts", "stick_groesse", "stick_umgekehrt", "grafik", "auto_stufe"]: c.set_value("spiel", k, get(k))
 	c.save(DATEI)
@@ -106,6 +125,7 @@ func lade() -> void:
 	if c.load(DATEI) == OK:
 		geld = c.get_value("fortschritt", "geld", 0); rekord = c.get_value("fortschritt", "bestweite", 0); fluege = c.get_value("fortschritt", "fluege", 0)
 		etappe = c.get_value("fortschritt", "etappe", 0); anzug = clampi(c.get_value("fortschritt", "anzug", 0), 0, ANZUEGE.size() - 1); erledigt = c.get_value("fortschritt", "erledigt", 0)
+		sterne = c.get_value("fortschritt", "sterne", {}); zeiten = c.get_value("fortschritt", "zeiten", {})
 		var s: Dictionary = c.get_value("fortschritt", "stufen", {})
 		for k in WAREN: stufen[k] = clampi(s.get(k, 0), 0, WAREN[k].max)
 		for a in c.get_value("fortschritt", "auftraege", []):
