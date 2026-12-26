@@ -15,6 +15,23 @@ const SCHICHTEN := {
 	sturm = [Color("5e6470"), Color("474c58"), Color("6f7480"), Color("3c414c"), Color("5e6470")],
 }
 
+## Ringe je Karte: Sorte (0 Feuer, 1 Blitze, 2 Kristallzacken, 3 Wirbel), Farbe innen, Mitte, außen
+const RINGE := {
+	canyon = [0, Color(1.0, 0.95, 0.60), Color(1.0, 0.48, 0.04), Color(0.80, 0.06, 0.0)],
+	wald = [3, Color(1.0, 1.0, 0.70), Color(1.0, 0.72, 0.10), Color(0.75, 0.32, 0.0)],
+	eis = [2, Color(0.92, 1.0, 1.0), Color(0.10, 0.62, 1.0), Color(0.02, 0.16, 0.72)],
+	stadt = [1, Color(1.0, 1.0, 0.80), Color(1.0, 0.72, 0.05), Color(0.90, 0.25, 0.0)],
+	vulkan = [0, Color(0.95, 1.0, 0.80), Color(0.25, 1.0, 0.35), Color(0.0, 0.42, 0.25)],
+	hoehle = [2, Color(1.0, 0.98, 0.75), Color(1.0, 0.70, 0.10), Color(0.75, 0.25, 0.0)],
+	himmel = [3, Color(1.0, 0.86, 0.38), Color(1.0, 0.30, 0.06), Color(0.85, 0.02, 0.30)],
+	tempel = [3, Color(0.90, 1.0, 1.0), Color(0.05, 0.85, 0.95), Color(0.0, 0.30, 0.65)],
+	neon = [0, Color(0.92, 1.0, 1.0), Color(0.10, 0.95, 1.0), Color(0.25, 0.10, 1.0)],
+	sturm = [1, Color(1.0, 1.0, 0.90), Color(1.0, 0.85, 0.20), Color(0.70, 0.35, 1.0)],
+	boden = [0, Color(1.0, 1.0, 0.92), Color(1.0, 0.22, 0.12), Color(0.60, 0.0, 0.18)],
+	kontrolle = [0, Color(0.92, 0.98, 1.0), Color(0.12, 0.50, 1.0), Color(0.08, 0.05, 0.80)],
+	ziel = [3, Color(1.0, 1.0, 0.85), Color(1.0, 0.82, 0.10), Color(1.0, 0.35, 0.0)],
+}
+
 const KARTEN := {
 	canyon = {art = "schlucht", gefaelle = 0.26, weit = 0.0, hoch = 1.0, schmal = 0.0, flach_a = SAND.flach_a, flach_b = SAND.flach_b, ritze = SAND.ritze, dunst = true, deko = [["busch", 18, 0.9, 2.0, false]], h = [11.0, 37.0]},
 	wald = {art = "schlucht", gefaelle = 0.22, weit = 6.0, hoch = 0.75, schmal = 0.95, schichten = "kalk", flach_a = Color(0.26, 0.42, 0.14), flach_b = Color(0.44, 0.56, 0.20), flach_ab = 0.52, ritze = Color(0.20, 0.24, 0.16), moos = 0.95, moos_farbe = Color(0.23, 0.42, 0.13),

@@ -2706,6 +2706,22 @@
    "art": "besser",
    "text": "Parkour-Level sind jetzt so abgestimmt, dass jedes Level schwerer ist als das vorige.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "21:45",
+   "spiel": "wingsuit-canyon",
+   "art": "besser",
+   "text": "Die schwebenden Ringe brennen jetzt: je nach Karte aus Feuer, Blitzen, Eiszacken oder leuchtenden Wirbeln, mit Druckwelle und Funken beim Durchfliegen.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "21:45",
+   "spiel": "wingsuit-canyon",
+   "art": "fix",
+   "text": "Normale Ringe und Verbandskästen im Endlosflug bringen jetzt wirklich Geld, Kraft und Schutz.",
+   "von": "Claude"
   }
  ]
 }

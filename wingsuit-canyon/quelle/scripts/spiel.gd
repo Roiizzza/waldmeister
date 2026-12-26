@@ -48,7 +48,7 @@ var _rng := RandomNumberGenerator.new(); var _bildzeit := 0.0; var _bilder := 0;
 var modus := ENDLOS; var kurs := Parkour.new(); var herzen := 5; var ringe_ok := 0; var ringe_weg := 0; var pzeit := 0.0; var geschafft := false; var sterne_neu := [false, false, false]; var preisgeld := 0
 var wind := 0.0                      ## Seitenwind in m/s, für Anzeige und Flug
 var naechster := {}                  ## nächster Ring für den Wegweiser
-var _kp := 60.0; var _kp_ringe := [0, 0]; var _zurueck_in := 0.0; var _pi := 0; var _phase := 0.0; var _karte := ""; var _wetter: CPUParticles3D; var _blitz_in := 4.0; var _blitzt := 0.0
+var _kp := 60.0; var _kp_ringe := [0, 0]; var _zurueck_in := 0.0; var _pi := 0; var _phase := 0.0; var _karte := ""; var _wetter: CPUParticles3D; var _feuer := {}; var _welle: MeshInstance3D; var _welle_t := 1.0; var _welle_r := 1.0; var _funken: CPUParticles3D; var _spur_t := 0.0; var _spur_glut := Color.WHITE; var _blitz_in := 4.0; var _blitzt := 0.0
 var canyon: Canyon; var flieger: Flieger; var hud: Hud
 var kamera: Camera3D; var spiegelbild: SubViewport; var spiegelkamera: Camera3D
 var sonne: DirectionalLight3D; var umwelt: Environment; var umwelt_spiegel: Environment; var himmel: ShaderMaterial
@@ -170,7 +170,33 @@ func _baue_kartenteile() -> void:
 		lampe = Formen.mische([[Formen.kasten(Vector3(0.9, 0.14, 0.34), 0.04), Transform3D(Basis(), Vector3(1.6, 5.6, 0)), Color.WHITE]])}
 	canyon.mat_deko = {busch = canyon.mat_blatt, farn = farn, baum = _vfarbe(), tanne = _vfarbe(), kristall = _leucht(Color(0.15, 0.80, 1.0), 0.9), kristallb = _leucht(Color(1.0, 0.25, 0.75), 0.8), kristallc = _leucht(Color(0.55, 0.35, 1.0), 0.9), glut = _leucht(Color(1.0, 0.22, 0.03), 0.9), laterne = _vfarbe(0.5), lampe = _leucht(Color(1.0, 0.82, 0.52), 2.2)}
 
+## Flammenmaterial einer Ringsorte, an = nächster Ring (große Flammen), sonst klein glimmend
+func _feuermat(sorte: String, an: bool) -> ShaderMaterial:
+	var k := sorte + ("1" if an else "0")
+	if not _feuer.has(k):
+		var q: Array = Karten.RINGE[sorte]; var m := _shader("ring", {karte="wasser"}); m.set_shader_parameter("art", q[0]); m.set_shader_parameter("kraft", 1.0 if an else 0.18)
+		for i in 3: m.set_shader_parameter(["kern", "mitte", "rand"][i], q[i + 1])
+		_feuer[k] = m
+	return _feuer[k]
+func _feuerring(k: Node3D, r: float, sorte: String, an := true) -> MeshInstance3D:
+	var i := Formen.instanz(k, _netze.kranz, _feuermat(sorte, an)); i.scale = Vector3(r / 3.4, r / 3.4, 1.0); i.layers = 2; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return i
+
+## Durchflogen: Druckwelle und Funken in der Farbe des Rings, kurz glüht auch die Spur
+func _ring_knall(sorte: String, r: float) -> void:
+	var q: Array = Karten.RINGE[sorte]; var m: ShaderMaterial = _welle.material_override; m.set_shader_parameter("art", q[0])
+	for i in 3: m.set_shader_parameter(["kern", "mitte", "rand"][i], q[i + 1])
+	_welle_t = 0.0; _welle_r = r; _welle.visible = true; _spur_t = 0.9; _spur_glut = q[2]; _funken.color = q[2]; _funken.restart(); _funken.emitting = true
+func _bewege_knall(dt: float) -> void:
+	_spur_t = maxf(0.0, _spur_t - dt); _funken.position = flieger.position
+	if _welle_t >= 1.0: return
+	_welle_t = minf(1.0, _welle_t + dt / 0.30); var g := 1.0 - pow(1.0 - _welle_t, 2.2)
+	_welle.position = flieger.position + Vector3(-sin(_kam_gier), 0.02, -cos(_kam_gier)) * lerpf(1.5, 15.0, g);   # läuft dem Piloten voraus
+	_welle.rotation.y = _kam_gier; _welle.scale = Vector3.ONE * _welle_r / 3.4 * lerpf(0.22, 0.85, g); _welle.material_override.set_shader_parameter("blass", 0.75 * (1.0 - _welle_t)); _welle.visible = _welle_t < 1.0
+
 func _baue_hindernisse() -> void:
+	_netze.kranz = Formen.kranz(3.4); var wm := _shader("ring", {karte="wasser"}); _welle = Formen.instanz(self, _netze.kranz, wm); _welle.layers = 2; _welle.visible = false; _welle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_funken = CPUParticles3D.new(); add_child(_funken); _funken.emitting = false; _funken.one_shot = true; _funken.explosiveness = 0.95; _funken.amount = 56; _funken.lifetime = 0.7; _funken.layers = 2; _funken.local_coords = true; _funken.direction = Vector3(0, 0.3, 1); _funken.spread = 80.0; _funken.initial_velocity_min = 5.0; _funken.initial_velocity_max = 15.0; _funken.gravity = Vector3(0, -7, 0); _funken.scale_amount_min = 0.4; _funken.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; fm.billboard_keep_scale = true; fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fm.albedo_texture = _dunst.albedo_texture; fm.vertex_color_use_as_albedo = true; var fq := QuadMesh.new(); fq.size = Vector2.ONE * 0.17; fq.material = fm; _funken.mesh = fq
 	_netze.gruen_mat = _leucht(Color(0.35, 1.0, 0.25), 1.2); _netze.blau_mat = _leucht(Color(0.10, 0.55, 1.0), 1.1); _netze.ziel_mat = _leucht(Color(1.0, 0.85, 0.15), 1.3); _netze.laser_mat = _leucht(Color(1.0, 0.05, 0.12), 3.0); _netze.stahl = _o(Color(0.20, 0.21, 0.24), 0.35, 0.45); _netze.gelb = _o(Color(0.95, 0.62, 0.05), 0.3, 0.5)
 	var kugel := SphereMesh.new(); kugel.radius = 1.0; kugel.height = 2.0; kugel.radial_segments = 24; kugel.rings = 12; _netze.kugel = kugel; _netze.stab = Formen.ring([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)], 0.5, 10)
 	var st := []; for i in 14: var y := 1.0 - 2.0 * (i + 0.5) / 14.0; var w := i * 2.39996; var d := Vector3(cos(w) * sqrt(1.0 - y * y), y, sin(w) * sqrt(1.0 - y * y)); st.append([Formen.ring([Vector3.ZERO, Vector3(0, 0.38, 0)], [0.15, 0.01], 6), Transform3D(Basis(Quaternion(Vector3.UP, d)), d * 0.95), Color(0.75, 0.75, 0.78)])
@@ -251,7 +277,7 @@ func _ding2(d: Dictionary) -> void:
 	k = Node3D.new(); add_child(k); k.position = Vector3(Fluss.mitte(s) + d.x, Fluss.glatt(s) + d.h, -s); k.rotation.y = -atan(Fluss.steigung(s)); var klein := true
 	match d.art:
 		"pring", "kontrolle", "ziel":
-			var ri := Formen.instanz(k, _netze.ring, {pring = _netze.ring_mat, kontrolle = _netze.blau_mat, ziel = _netze.ziel_mat}[d.art]); ri.scale = Vector3(r / 3.4, r / 3.4, 1.4 if d.art != "pring" else 1.0); d.ring = ri
+			d.ring = _feuerring(k, r, _karte if d.art == "pring" else d.art, d.art != "pring")
 			if d.art != "pring": var r2 := Formen.instanz(k, _netze.ring, _netze.weiss, Vector3(0, 0, -1.2)); r2.scale = Vector3(r / 3.7, r / 3.7, 0.7)
 			if d.art == "ziel":
 				for i in 12: var w := TAU * i / 12; Formen.instanz(k, _netze.wimpel, _netze.wimpel_mat if i % 2 else _netze.gruen_mat, Vector3(cos(w), sin(w), 0) * (r + 1.0), Vector3(0, 0, w - PI / 2))
@@ -302,8 +328,7 @@ func _bewege(d: Dictionary) -> void:
 	match d.art:
 		"pring", "kontrolle", "ziel":
 			if d.has("wx"): d.x = d.x0 + sin(t * d.tempo + d.takt) * d.wx; d.h = d.h0 + sin(t * d.tempo + d.takt) * d.wy; k.position = Vector3(Fluss.mitte(d.s) + d.x, Fluss.glatt(d.s) + d.h, -d.s)
-			d.ring.rotation.z = Fluss.zeit * 0.8
-			if d.art == "pring": d.ring.material_override = _netze.gruen_mat if d == naechster else _netze.ring_mat
+			if d.art == "pring": d.ring.material_override = _feuermat(_karte, d == naechster)
 		"drohne": d.x = d.x0 + sin(t * d.tempo + d.takt) * d.wx; k.position = Vector3(Fluss.mitte(d.s) + d.x, Fluss.glatt(d.s) + d.h + 0.4 * sin(t * 3.0 + d.takt), -d.s); k.rotation.z = -cos(t * d.tempo + d.takt) * 0.3
 		"pendel": d.w = 0.95 * sin(t * d.tempo + d.takt); d.arm.rotation.z = d.w
 		"rotor": d.w = fposmod(t * d.tempo + d.takt, TAU); d.arm.rotation.z = d.w
@@ -348,12 +373,12 @@ func _pruefe_parkour(dt: float) -> void:
 			"pring", "kontrolle", "ziel":
 				if d.weg or ds > 0: continue
 				d.weg = true; var ab := Vector2(d.x - _x, d.h - _h).length()
-				if art == "ziel": _parkour_ende(true); return
+				if art == "ziel": _ring_knall("ziel", d.r); _parkour_ende(true); return
 				if art == "kontrolle":
-					_kp = d.s; _kp_ringe = [ringe_ok, ringe_weg]; canyon.halte_ab = _kp; _spiele("leben", 1.2); hud.melde("Kontrollpunkt", Hud.GOLD)
+					_kp = d.s; _kp_ringe = [ringe_ok, ringe_weg]; canyon.halte_ab = _kp; _spiele("leben", 1.2); hud.melde("Kontrollpunkt", Hud.GOLD); _ring_knall("kontrolle", d.r)
 					if ab < d.r and herzen < Parkour.HERZEN: herzen += 1; hud.melde("+1 Herz", Hud.KNOCHEN)
 				elif ab < d.r + 0.5:
-					ringe_ok += 1; d.knoten.visible = false; tempo += 3.0; _spiele("tor", 1.5 + 0.04 * (ringe_ok % 8))
+					ringe_ok += 1; d.knoten.visible = false; tempo += 3.0; _ring_knall(_karte, d.r); _spiele("tor", 1.5 + 0.04 * (ringe_ok % 8))
 					if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.14)
 				else:
 					ringe_weg += 1; _spiele("ende", 1.5); _herz_weg("Ring verpasst!")
@@ -371,7 +396,7 @@ func _pruefe_parkour(dt: float) -> void:
 				_unfall({nadel = "Felssäule!", bruecke = "Brücke!", seil = "Hängebrücke!", tor = "Loch verfehlt!", kondor = "Vogel!", ballon = "Ballon!", zapfen = "Tropfstein!", steg = "Steg!", drohne = "Drohne!", pendel = "Abrissbirne!", rotor = "Drehbalken!", schieber = "Tor war zu!", laser = "Laser!", fontaene = "Verbrannt!", insel = "Insel gerammt!"}.get(art, "Unfall!")); return
 		if ds < -3.0 and not d.weg:
 			d.weg = true
-			if art == "tor": ringe_ok += 1; _spiele("tor", 1.2)
+			if art == "tor": ringe_ok += 1; _spiele("tor", 1.2); _ring_knall(_karte, d.r)
 	naechster = nr
 	if naehe < NAH and _schutz <= 0: if schub_zeit <= 0: ladung = minf(1.0, ladung + dt * (1.0 - naehe / NAH) * 0.14)
 
@@ -488,7 +513,7 @@ func _process(dt: float) -> void:
 		if _zurueck_in <= 0: _erzeuge_parkour(); _pruefe_parkour(dt)
 	elif zustand == FLUG: _erzeuge(); _pruefe(dt); _rekordmarke()
 	elif zustand == START and _s > 1500.0: _zurueck()
-	canyon.aktualisiere(_s); _setze(dt); _kamera(dt); _wetter_blitz(dt)
+	canyon.aktualisiere(_s); _setze(dt); _kamera(dt); _wetter_blitz(dt); _bewege_knall(dt)
 	_licht_takt -= dt
 	if _licht_takt <= 0: _licht_takt = 0.2; _licht()
 
@@ -549,7 +574,7 @@ func _setze(dt: float) -> void:
 	flieger.visible = _schutz <= 0 or katapult > 0 or fmod(_schutz, 0.2) > 0.07 or zustand != FLUG
 	flieger.schub = move_toward(flieger.schub, 1.0 if schub_zeit > 0 or (katapult > 0 and zustand == FLUG) else 0.0, dt * 5.0); flieger.animiere(dt, tempo, _ein.x, _ein.y)
 	flieger.force_update_transform()
-	if not (zustand in [ENDE, WERKSTATT]): flieger.spur(dt, _spurfarbe)
+	if not (zustand in [ENDE, WERKSTATT]): flieger.spur(dt, _spurfarbe.lerp(Color(_spur_glut, 0.95), minf(_spur_t * 2.0, 1.0)))
 	_klang.wind.volume_db = lerpf(-20.0, -4.0, clampf((tempo - 25.0) / 55.0, 0.0, 1.0)) if _klang.has("wind") else 0.0
 	if _klang.has("wind"): _klang.wind.pitch_scale = clampf(0.6 + tempo / 90.0, 0.6, 1.7)
 
@@ -638,9 +663,9 @@ func _ding(art: String, s: float, x: float, h: float, r := 1.0) -> void:
 			var mi := Formen.instanz(k, _netze[art], _netze[art + "_mat"]); mi.layers = 2; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"tor":
 			var ti := TOR_RADIUS.find(r); Formen.instanz(k, _netze.tore[ti], canyon.mat_fels)
-			var kr := Formen.instanz(k, _netze.ring, _netze.warn_mat, Vector3(0, 0, Canyon.TOR_DICKE + 0.4)); kr.scale = Vector3(r * 1.14 / 3.4, r * 1.14 / 3.4, 0.8); kr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		"bodenring": Formen.instanz(k, _netze.ring, _netze.boden_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		"ring": Formen.instanz(k, _netze.ring, _netze.ring_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var kr := Formen.instanz(k, _netze.ring, _netze.warn_mat, Vector3(0, 0, Canyon.TOR_DICKE + 0.4)); kr.scale = Vector3(r * 1.14 / 3.4, r * 1.14 / 3.4, 0.8); kr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _feuerring(k, r * 1.16, _karte).position.z = Canyon.TOR_DICKE + 0.9
+		"bodenring": _feuerring(k, 3.4, "boden")
+		"ring": _feuerring(k, 3.4, _karte)
 		"kasten": Formen.instanz(k, _netze.kasten, _netze.weiss); Formen.instanz(k, _netze.quer, _netze.rot); Formen.instanz(k, _netze.hoch, _netze.rot)
 		"kondor":
 			d.fl = []; Formen.instanz(k, _netze.vogel, _netze.feder); Formen.instanz(k, _netze.kopf, _netze.rot, Vector3(0, 0.03, -0.8))
@@ -711,12 +736,15 @@ func _pruefe(dt: float) -> void:
 					_spiele("fund", 1.25 + 0.05 * (muenzen % 6) if d.art == "muenze" else 1.9)
 				continue
 			"ring", "kasten", "bodenring":
-				k.rotation.z = Fluss.zeit * 0.8 if d.art != "kasten" else 0.0
 				if d.art == "kasten": k.rotation.y = Fluss.zeit * 1.5
 				if not d.weg and absf(ds) < 1.6 and Vector2(dx, d.h - _h).length() < (3.9 if d.art != "kasten" else 3.0):
 					d.weg = true; k.visible = false
-					if d.art == "bodenring": ringe += 1; tempo += 4.0; kraft = minf(kraft_max, kraft + 1.0); _verdiene(6, "Bodenring"); _spiele("tor", 1.9); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.14)
-					elif d.art == "ring": ringe += 1; _verdiene(2, ""); tempo += 3.0; kraft = minf(kraft_max, kraft + 0.35); _spiele("tor", 1.7); if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.09)
+					if d.art == "bodenring":
+						ringe += 1; tempo += 4.0; kraft = minf(kraft_max, kraft + 1.0); _verdiene(6, "Bodenring"); _spiele("tor", 1.9); _ring_knall("boden", 3.4)
+						if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.14)
+					elif d.art == "ring":
+						ringe += 1; _verdiene(2, ""); tempo += 3.0; kraft = minf(kraft_max, kraft + 0.35); _spiele("tor", 1.7); _ring_knall(_karte, 3.4)
+						if schub_zeit <= 0: ladung = minf(1.0, ladung + 0.09)
 					else:
 						_spiele("leben")
 						if leben < int(laden.wirkung("schutz")): leben += 1; hud.melde("Erste Hilfe: +1 Schutz", Hud.GOLD)
@@ -741,7 +769,7 @@ func _pruefe(dt: float) -> void:
 				else: _vh = -7.0 if _h < d.h + 2.5 else 14.0   # nicht in den Boden drücken
 		if not d.weg and ds < 0:
 			d.weg = true
-			if d.art == "tor": tore += 1; _verdiene(10, "Durchs Loch"); _spiele("tor", 1.2); kraft = minf(kraft_max, kraft + 1.0)
+			if d.art == "tor": tore += 1; _verdiene(10, "Durchs Loch"); _ring_knall(_karte, d.r); _spiele("tor", 1.2); kraft = minf(kraft_max, kraft + 1.0)
 			elif d.art in ["bruecke", "seil"]:
 				var unter: bool = _h < d.h + 2.5
 				if unter: bruecken += 1; _verdiene(6, "Unterflogen"); _spiele("tor", 1.4)

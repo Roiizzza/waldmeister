@@ -63,6 +63,16 @@ static func kasten(g: Vector3, r := 0.05) -> ArrayMesh:
 					ix.append_array([q, q + 5, q + 1, q, q + 4, q + 5] if vz < 0 else [q, q + 1, q + 5, q, q + 5, q + 4])
 	return netz(v, n, ix)
 
+## Flacher Kranz um einen Ring mit Radius r, für die Flammen (shaders/ring.gdshader)
+static func kranz(r: float, n := 64) -> ArrayMesh:
+	var v := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array()
+	for i in n + 1:
+		var w := TAU * i / n; var d := Vector3(sin(w), cos(w), 0)
+		for j in 3: var q := j * 0.5; v.append(d * r * lerpf(0.86, 1.75, q)); nn.append(Vector3.BACK); uv.append(Vector2(float(i) / n, q))
+		if i < n:
+			for j in 2: var k := i * 3 + j; ix.append_array([k, k + 1, k + 3, k + 1, k + 4, k + 3])
+	return netz(v, nn, ix, null, uv)
+
 ## Unterteilte Ebene von -1..1 mit UV, für Schaum
 static func flaeche(gx: float, gz: float, nx: int, nz: int) -> ArrayMesh:
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array()
