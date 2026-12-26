@@ -76,7 +76,7 @@ static func flaeche(gx: float, gz: float, nx: int, nz: int) -> ArrayMesh:
 	return netz(v, n, ix, null, uv)
 
 ## Kantiger Fels: Kugel, von Ebenen beschnitten und mit Rauschen verformt
-static func felsblock(saat: int) -> ArrayMesh:
+static func felsblock(saat: int, nb := 26, nl := 16) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new(); rng.seed = saat
 	var ra := FastNoiseLite.new(); ra.seed = saat; ra.frequency = 0.9; ra.fractal_octaves = 4
 	var eb := []
@@ -85,7 +85,6 @@ static func felsblock(saat: int) -> ArrayMesh:
 		eb.append([d, rng.randf_range(0.62, 0.86)])
 	for i in 3: eb.append([Vector3(rng.randfn() * 0.6, 1, rng.randfn() * 0.6).normalized(), rng.randf_range(0.72, 0.9)])
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var f := PackedColorArray()
-	var nb := 26; var nl := 16
 	for j in nl + 1:
 		for i in nb + 1:
 			var th := PI * j / nl; var ph := TAU * (i % nb) / nb
@@ -111,7 +110,7 @@ static func felsblock(saat: int) -> ArrayMesh:
 static func busch() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array()
-	for i in 46:
+	for i in 28:
 		var w := rng.randf() * TAU; var ne := rng.randf_range(0.15, 1.15); var l := rng.randf_range(0.6, 1.15)
 		var d := Vector3(cos(w) * sin(ne), cos(ne), sin(w) * sin(ne)); var q := d.cross(Vector3.UP).normalized() * rng.randf_range(0.03, 0.06)
 		var o := Vector3(cos(w), 0, sin(w)) * 0.08; var c := v.size()

@@ -3,9 +3,9 @@ extends Node3D
 ## Baut die Schlucht Stück für Stück im Hintergrund-Thread, während das Floß fährt.
 
 const LAENGE := 64.0
-const VORAUS := 7
-const SPALTEN := 40
-const WAND := 56
+var VORAUS := 7
+const SPALTEN := 34
+const WAND := 48
 
 var mat_fels: ShaderMaterial
 var mat_stein: ShaderMaterial
@@ -20,6 +20,7 @@ var _arbeit := {}    # Index -> [task_id, Ergebnis]
 signal _takt
 var _faden := OS.has_feature("threads")  # im Browser gibt es keine Threads: dann in Scheiben über mehrere Bilder rechnen
 var _frist := 0
+var _schritte: Array[Callable] = []   # offene Einbauschritte, je Bild wird einer erledigt
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
 var _zell := FastNoiseLite.new()
@@ -36,17 +37,20 @@ func _exit_tree() -> void:
 
 func aktualisiere(s: float, sofort := false) -> void:
 	var i0 := maxi(-1, int(floor((s - 30.0) / LAENGE)))
+	var begonnen := false
 	for i in range(i0, i0 + VORAUS):
 		if not _stuecke.has(i) and not _arbeit.has(i):
 			if not _faden and not sofort and not _arbeit.is_empty(): break  # ein Stück nach dem anderen
 			var e := [0, {}]
 			_arbeit[i] = e
-			_frist = (1 << 60) if sofort else Time.get_ticks_usec() + 3000
+			_frist = (1 << 60) if sofort else Time.get_ticks_usec() + 1500
 			if _faden: e[0] = WorkerThreadPool.add_task(func(): e[1] = await _berechne(i, false))
-			else: _rechne(i, e, not sofort)
-	if not _faden and not _arbeit.is_empty():
-		_frist = (1 << 60) if sofort else Time.get_ticks_usec() + 3000
+			else: _rechne(i, e, not sofort); begonnen = true
+	if not _faden and not _arbeit.is_empty() and (sofort or not begonnen):   # höchstens eine Rechenscheibe je Bild
+		_frist = (1 << 60) if sofort else Time.get_ticks_usec() + 1500
 		_takt.emit()
+	if not _schritte.is_empty():
+		if not sofort: _schritte.pop_front().call(); return
 	var fertig := 0
 	for i in _arbeit.keys():
 		var e = _arbeit[i]
@@ -54,6 +58,9 @@ func aktualisiere(s: float, sofort := false) -> void:
 			if _faden: WorkerThreadPool.wait_for_task_completion(e[0])
 			_arbeit.erase(i); fertig += 1
 			_stuecke[i] = _setze(i, e[1])
+	if sofort:
+		for f in _schritte: f.call()
+		_schritte.clear()
 	for i in _stuecke.keys():
 		if i < i0 or i > i0 + VORAUS + 1:
 			_stuecke[i].queue_free(); _stuecke.erase(i)
@@ -141,6 +148,7 @@ func _berechne(index: int, scheibe: bool) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = index * 7919 + 3
 	var g := [[], [], []]; var bu := []
 	for i in 60:
+		if scheibe and Time.get_ticks_usec() > _frist: await _takt
 		var seite := -1.0 if rng.randf() < 0.5 else 1.0
 		var s := s0 + rng.randf() * LAENGE; var gl := Fluss.glatt(s); var p := Fluss.pegel(s) - gl
 		if fposmod(s, Fluss.BECKEN) < Fluss.FALL_LAENGE + 2.0: continue
@@ -154,27 +162,32 @@ func _berechne(index: int, scheibe: bool) -> Dictionary:
 func _setze(i: int, d: Dictionary) -> Node3D:
 	var k := Node3D.new(); k.position.z = -i * LAENGE; add_child(k)
 	for w in ["wand-1", "wand1"]:
-		var a = d[w]; Formen.instanz(k, Formen.netz(a[0], a[1], a[2], a[3]), mat_fels)
-	var a = d["wasser"]
-	var wa := Formen.instanz(k, Formen.netz(a[0], a[1], a[2], a[3]), mat_wasser)
-	wa.layers = 2; wa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wa.extra_cull_margin = 2.0
-	for j in 3: _viele(k, bloecke[j], mat_stein, d["geroell"][j])
-	_viele(k, busch, mat_blatt, d["busch"])
+		_schritte.append(func():
+			if is_instance_valid(k): var a = d[w]; Formen.instanz(k, Formen.netz(a[0], a[1], a[2], a[3]), mat_fels))
+	_schritte.append(func():
+		if not is_instance_valid(k): return
+		var a = d["wasser"]; var wa := Formen.instanz(k, Formen.netz(a[0], a[1], a[2], a[3]), mat_wasser)
+		wa.layers = 2; wa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wa.extra_cull_margin = 2.0)
+	# Kleinkram spiegelt sich nicht und wirft keine Schatten
+	_schritte.append(func():
+		if not is_instance_valid(k): return
+		for j in 3: _klein(_viele(k, bloecke[j], mat_stein, d["geroell"][j]))
+		_klein(_viele(k, busch, mat_blatt, d["busch"])))
 	var fall := ceilf(i * LAENGE / Fluss.BECKEN) * Fluss.BECKEN
 	if fall < (i + 1) * LAENGE:
 		var t := []
-		for j in 9: t.append(Transform3D(Basis().scaled(Vector3.ONE * (9.0 + (j * 7 % 5) * 2.0)), Vector3(Fluss.mitte(fall + 9.0) + (j - 4) * 2.6, Fluss.pegel(fall + 20.0) + 2.0 + (j * 5 % 4) * 1.6, -(fall + 8.0 + (j * 3 % 4) * 2.5 - i * LAENGE))))
-		_viele(k, dunst, mat_dunst, t)
-		var letzter := k.get_child(k.get_child_count() - 1) as GeometryInstance3D
-		letzter.layers = 2; letzter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for j in 5: t.append(Transform3D(Basis().scaled(Vector3.ONE * (9.0 + (j * 7 % 5) * 1.6)), Vector3(Fluss.mitte(fall + 9.0) + (j - 2) * 3.6, Fluss.pegel(fall + 20.0) + 2.0 + (j * 5 % 4) * 1.6, -(fall + 8.0 + (j * 3 % 4) * 2.5 - i * LAENGE))))
+		_klein(_viele(k, dunst, mat_dunst, t))
 	return k
 
-func _viele(k: Node3D, m: Mesh, mat: Material, t: Array) -> void:
-	if t.is_empty(): return
+func _klein(g: GeometryInstance3D) -> void:
+	if g != null: g.layers = 2; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _viele(k: Node3D, m: Mesh, mat: Material, t: Array) -> MultiMeshInstance3D:
+	if t.is_empty(): return null
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = t.size()
 	for i in t.size(): mm.set_instance_transform(i, t[i])
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; k.add_child(mi)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; k.add_child(mi); return mi
 
 ## Felsbrücke (halbe Länge 52 m, Enden stecken im Fels) und Felsnadel werden beim Start einmal gebaut und dann nur platziert.
 const BOGEN := 34.0

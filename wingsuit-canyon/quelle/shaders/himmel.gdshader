@@ -22,7 +22,7 @@ void sky() {
 	f += schein * (pow(c, 7.0) * 0.38 + pow(c, 60.0) * 0.6);
 	// dünne Schleierwolken
 	vec2 wv = d.xz / (h + 0.18);
-	float wo = texture(karte, wv * vec2(0.05, 0.16) + vec2(0.1, TIME * 0.0006)).b * 0.6 + texture(karte, wv * vec2(0.13, 0.31)).b * 0.4;
+	float wo = texture(karte, wv * vec2(0.05, 0.16) + vec2(0.1, 0.03)).b * 0.6 + texture(karte, wv * vec2(0.13, 0.31)).b * 0.4;
 	f = mix(f, f * 0.6 + schein * 0.6, smoothstep(0.42, 0.75, wo) * 0.4 * smoothstep(0.03, 0.3, h) * (1.0 - staub));
 	f += schein * smoothstep(0.99925, 0.9996, c) * 7.0 * (1.0 - staub * 0.6);
 	float w = atan(d.x, -d.z);

@@ -2641,6 +2641,22 @@
    "art": "besser",
    "text": "Schwieriger: Die Schlucht wird mit der Strecke enger, Ringe hängen dicht über dem Boden und Hindernisse stehen dichter.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "17:55",
+   "spiel": "wingsuit-canyon",
+   "art": "besser",
+   "text": "Läuft deutlich flüssiger: weniger Grafiklast, keine Ruckler beim Nachladen der Schlucht und automatische Anpassung an das Handy.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "17:55",
+   "spiel": "wingsuit-canyon",
+   "art": "neu",
+   "text": "Einstellung Grafik mit automatisch, flüssig und schön.",
+   "von": "Claude"
   }
  ]
 }

@@ -57,14 +57,14 @@ func _shader(name_: String, tex := {}) -> ShaderMaterial:
 
 func _ready() -> void:
 	_rng.randomize(); _lade()
-	get_viewport().scaling_3d_scale = 0.75 if mobil() else 1.0
+	if OS.has_feature("mobile"): Engine.max_fps = 60
 	_dunst = StandardMaterial3D.new(); _baue_licht()
 	var mf := _shader("fels", {fels="fels", sand="sand", schichten="schichten"}); mf.set_shader_parameter("skala", 0.055)
 	var st: ShaderMaterial = mf.duplicate(); st.set_shader_parameter("skala", 0.23); st.set_shader_parameter("sandig", 0.25); st.set_shader_parameter("helligkeit", 1.45)
 	_mat_wasser = _shader("wasser", {karte="wasser", sand="sand"}); _mat_wasser.set_shader_parameter("spiegel", spiegelbild.get_texture())
 	_mat_objekt = _shader("objekt", {fels="fels"})
 	canyon = Canyon.new(); canyon.mat_fels = mf; canyon.mat_stein = st; canyon.mat_wasser = _mat_wasser; canyon.mat_blatt = _shader("blatt")
-	for i in 5: canyon.bloecke.append(Formen.felsblock(31 + i * 7))
+	for i in 5: canyon.bloecke.append(Formen.felsblock(31 + i * 7, 10, 7))
 	canyon.busch = Formen.busch(); _baue_netze(); add_child(canyon)
 	flieger = Flieger.new(); add_child(flieger); flieger.baue(_mat_objekt, self); flieger.faerbe(Laden.ANZUEGE[laden.anzug].farbe)
 	_baue_klang()
@@ -77,7 +77,7 @@ func _ready() -> void:
 	hud.kauf_gewuenscht.connect(func(k): _spiele("leben" if laden.kaufe(k) else "stoss", 1.2))
 	hud.anzug_gewuenscht.connect(func(i): laden.anzug = i; flieger.faerbe(Laden.ANZUEGE[i].farbe); laden.speichere(); _spiele("fund"))
 	hud.ton_gewuenscht.connect(func(): ton_an = not ton_an; _ton(); _speichere())
-	_zurueck(); _ton()
+	_grafik(); _zurueck(); _ton(); _warmlauf()
 
 func _zurueck() -> void:
 	for d in _dinge: d.knoten.queue_free()
@@ -88,7 +88,7 @@ func _zurueck() -> void:
 
 func _baue_licht() -> void:
 	himmel = _shader("himmel", {karte="wasser"})
-	var sky := Sky.new(); sky.sky_material = himmel; sky.radiance_size = Sky.RADIANCE_SIZE_32; sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	var sky := Sky.new(); sky.sky_material = himmel; sky.radiance_size = Sky.RADIANCE_SIZE_32; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	umwelt = Environment.new(); umwelt.background_mode = Environment.BG_SKY; umwelt.sky = sky
 	umwelt.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; umwelt.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	umwelt.fog_enabled = true; umwelt.fog_sky_affect = 0.0; umwelt.fog_sun_scatter = 0.35
@@ -100,11 +100,11 @@ func _baue_licht() -> void:
 	sonne.directional_shadow_max_distance = 130.0; sonne.directional_shadow_fade_start = 0.7; sonne.shadow_bias = 0.08; sonne.shadow_normal_bias = 2.0; sonne.shadow_opacity = 0.88; add_child(sonne)
 	kamera = Camera3D.new(); kamera.environment = umwelt; kamera.far = 560; kamera.near = 0.3; kamera.keep_aspect = Camera3D.KEEP_HEIGHT; add_child(kamera); kamera.make_current()
 	spiegelbild = SubViewport.new(); spiegelbild.render_target_update_mode = SubViewport.UPDATE_ALWAYS; spiegelbild.positional_shadow_atlas_size = 0; add_child(spiegelbild)
-	spiegelkamera = Camera3D.new(); spiegelkamera.environment = umwelt_spiegel; spiegelkamera.cull_mask = 1; spiegelkamera.far = 560; spiegelkamera.near = 0.3; spiegelbild.add_child(spiegelkamera); spiegelkamera.make_current()
+	spiegelkamera = Camera3D.new(); spiegelkamera.environment = umwelt_spiegel; spiegelkamera.cull_mask = 1; spiegelkamera.far = 260; spiegelkamera.near = 0.3; spiegelbild.add_child(spiegelkamera); spiegelkamera.make_current()
 	_groesse(); get_viewport().size_changed.connect(_groesse)
 
 func _groesse() -> void:
-	var g := Vector2(get_window().size); var h := clampf(g.y * 0.3, 260.0, 560.0)
+	var g := Vector2(get_window().size); var h := clampf(g.y * maxf(STUFEN[_stufe].spiegel, 0.05), 96.0, 560.0)
 	spiegelbild.size = Vector2i(int(h * g.x / maxf(g.y, 1.0)), int(h))
 
 func _o(farbe: Color, abrieb := 0.3, rau := 0.5, metall := 0.0) -> ShaderMaterial:
@@ -145,10 +145,11 @@ func _baue_netze() -> void:
 	_netze.bruecken = []; _netze.nadeln = []; _netze.bretter = []; var hl := []
 	for i in 3: _netze.bruecken.append(canyon.bruecke_netz(i * 17.3))
 	for i in 4: _netze.nadeln.append(canyon.nadel_netz(i * 23.1))
+	var bm := BoxMesh.new(); bm.size = Vector3(0.34, 0.06, 1.5)
 	for i in 173: var bx := (i - 86) * 0.6; _netze.bretter.append(Transform3D(Basis(), Vector3(bx, 5.0 * pow(bx / Canyon.BOGEN, 2.0), 0)))
 	for i in 41: var bx := (i - 20) * 2.6; hl.append(Vector3(bx, 5.0 * pow(bx / Canyon.BOGEN, 2.0), 0))
 	_netze.handlauf = Formen.ring(hl, 0.05, 5)
-	_netze.brett = Formen.kasten(Vector3(0.34, 0.06, 1.5), 0.015); _netze.holz = _o(Color(0.40, 0.25, 0.14), 0.4, 0.9)
+	_netze.brett = bm; _netze.holz = _o(Color(0.40, 0.25, 0.14), 0.4, 0.9)
 
 func _baue_klang() -> void:
 	for n in ["stoss", "fund", "leben", "tor", "schub", "ende"]:
@@ -167,6 +168,10 @@ func _stelle_ein(nr: int) -> void:
 		3: laden.stick_groesse = (laden.stick_groesse + 1) % 3
 		4: laden.stick_umgekehrt = not laden.stick_umgekehrt
 		5: ton_an = not ton_an; _ton()
+		6:
+			laden.grafik = (laden.grafik + 1) % 3
+			if laden.grafik == 0: laden.auto_stufe = -1
+			_grafik()
 	_loslassen(); _spiele("fund", 1.3); _speichere()
 
 func _loslassen() -> void: _finger = -1; _wisch_finger = -1; knueppel = Vector2.ZERO
@@ -240,13 +245,15 @@ func salto() -> void:
 
 # ---------------------------------------------------------------- Flug
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05); lenkung.lies(dt)
+	_leistung(dt); dt = minf(dt, 0.05); lenkung.lies(dt)
 	if zustand == PAUSE: return
 	Fluss.zeit = fmod(Fluss.zeit + dt, 3600.0); RenderingServer.global_shader_parameter_set("fluss_zeit", Fluss.zeit)
 	_fliege(dt)
 	if zustand == FLUG: _erzeuge(); _pruefe(dt); _rekordmarke()
 	elif zustand == START and _s > 1500.0: _zurueck()
-	canyon.aktualisiere(_s); _setze(dt); _kamera(dt); _licht(); _leistung(dt)
+	canyon.aktualisiere(_s); _setze(dt); _kamera(dt)
+	_licht_takt -= dt
+	if _licht_takt <= 0: _licht_takt = 0.2; _licht()
 
 func _fliege(dt: float) -> void:
 	if zustand == ENDE or zustand == WERKSTATT:   # am Schirm
@@ -405,13 +412,19 @@ func _ding(art: String, s: float, x: float, h: float, r := 1.0) -> void:
 			for i in 4: Formen.instanz(k, _netze.leine, _netze.korb_mat, Vector3(-0.6 if i % 2 else 0.6, -4.9, -0.6 if i < 2 else 0.6)).scale = Vector3(1, 1.9, 1)
 		"seil":
 			k.position = Vector3(Fluss.mitte(s), Fluss.glatt(s) + h, -s); k.rotation = Vector3.ZERO
-			canyon._viele(k, _netze.brett, _netze.holz, _netze.bretter)
+			canyon._klein(canyon._viele(k, _netze.brett, _netze.holz, _netze.bretter))
 			for z in 2: Formen.instanz(k, _netze.handlauf, _netze.holz, Vector3(0, 1.0, -0.75 if z == 0 else 0.75))
 		"thermik":
-			k.position.y = Fluss.pegel(s); var c := CPUParticles3D.new(); c.amount = 70; c.lifetime = 2.6; c.preprocess = 2.6; c.layers = 2; c.gravity = Vector3.ZERO; c.direction = Vector3.UP; c.spread = 5; c.initial_velocity_min = 18; c.initial_velocity_max = 28
+			k.position.y = Fluss.pegel(s); var c := CPUParticles3D.new(); c.amount = 30; c.lifetime = 2.6; c.preprocess = 2.6; c.layers = 2; c.gravity = Vector3.ZERO; c.direction = Vector3.UP; c.spread = 5; c.initial_velocity_min = 18; c.initial_velocity_max = 28
 			c.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; c.emission_ring_axis = Vector3.UP; c.emission_ring_radius = 5.0; c.emission_ring_inner_radius = 1.0; c.emission_ring_height = 4.0; c.orbit_velocity_min = 0.0
 			var qm := QuadMesh.new(); qm.size = Vector2(3.2, 3.2); qm.material = _dunst; c.mesh = qm; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; k.add_child(c)
+	if not (art in ["nadel", "bruecke", "tor"]): _nur_direkt(k)
 	d.knoten = k; _dinge.append(d)
+
+## Kleine Dinge brauchen kein Spiegelbild im Wasser
+func _nur_direkt(k: Node) -> void:
+	if k is VisualInstance3D: k.layers = 2
+	for c in k.get_children(): _nur_direkt(c)
 
 ## Abstand des Piloten zu einem festen Hindernis (0 = Berührung)
 func _luftweg(d: Dictionary) -> float:
@@ -585,10 +598,13 @@ func _kamera(dt: float) -> void:
 	var p := auge; p.y = 2.0 * ebene - p.y; var kb := kamera.basis; var sp := Vector3(1, -1, 1)
 	spiegelkamera.position = p; spiegelkamera.basis = Basis(kb.x * sp, -kb.y * sp, kb.z * sp); spiegelkamera.fov = _fov
 
+var _licht_takt := 0.0; var _licht_stand := -1.0
 func _licht() -> void:
 	var q := strecke / Fluss.ABSCHNITT if zustand != START else 0.9
 	var i := int(q); var t := smoothstep(0.80, 1.06, q - i)
 	if q - i < 0.06 and i > 0: i -= 1; t = smoothstep(0.80, 1.06, q - i)
+	if is_equal_approx(i + t, _licht_stand): return   # nur rechnen, wenn sich das Licht wirklich ändert
+	_licht_stand = i + t
 	var a: Dictionary = ZEITEN[i % ZEITEN.size()]; var b: Dictionary = ZEITEN[(i + 1) % ZEITEN.size()]
 	var m := func(k: String): return lerp(a[k], b[k], t)
 	var az := deg_to_rad(m.call("az")); var el := deg_to_rad(m.call("el"))
@@ -602,15 +618,50 @@ func _licht() -> void:
 	for u in [umwelt, umwelt_spiegel]:
 		u.ambient_light_color = m.call("umg"); u.ambient_light_energy = m.call("umk"); u.fog_light_color = m.call("nebel"); u.fog_density = m.call("dichte") * 0.62
 
-## Passt die Bildqualität an, wenn das Handy nicht hinterherkommt.
+## Grafikstufen von schön (0) bis sparsam (4)
+const STUFEN := [
+	{skala = 0.85, msaa = true, glanz = true, spiegel = 0.30, schatten = 2048, leicht = false, weit = 7},
+	{skala = 0.70, msaa = false, glanz = true, spiegel = 0.20, schatten = 1024, leicht = true, weit = 7},
+	{skala = 0.60, msaa = false, glanz = false, spiegel = 0.14, schatten = 1024, leicht = true, weit = 6},
+	{skala = 0.52, msaa = false, glanz = false, spiegel = 0.0, schatten = 1024, leicht = true, weit = 6},
+	{skala = 0.42, msaa = false, glanz = false, spiegel = 0.0, schatten = 0, leicht = true, weit = 5},
+]
+## Wendet die Wahl aus den Einstellungen an: 0 automatisch, 1 flüssig, 2 schön
+func _grafik() -> void:
+	_stufe = [laden.auto_stufe if laden.auto_stufe >= 0 else (1 if mobil() else 0), 3, 0][laden.grafik]
+	_setze_stufe(); _bildzeit = -2.5; _bilder = 0
+
+func _setze_stufe() -> void:
+	var g: Dictionary = STUFEN[_stufe]
+	get_viewport().scaling_3d_scale = g.skala if mobil() else minf(1.0, g.skala + 0.15)
+	get_viewport().msaa_3d = Viewport.MSAA_2X if g.msaa else Viewport.MSAA_DISABLED
+	umwelt.glow_enabled = g.glanz; sonne.shadow_enabled = g.schatten > 0; canyon.VORAUS = g.weit
+	if g.schatten > 0:
+		RenderingServer.directional_shadow_atlas_set_size(g.schatten, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if _stufe == 0 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	sonne.directional_shadow_max_distance = 130.0 if _stufe == 0 else 90.0
+	spiegelbild.render_target_update_mode = SubViewport.UPDATE_ALWAYS if g.spiegel > 0 else SubViewport.UPDATE_DISABLED
+	_mat_wasser.set_shader_parameter("spiegel_an", 1.0 if g.spiegel > 0 else 0.0)
+	for m in [_mat_wasser, canyon.mat_fels, canyon.mat_stein]: m.set_shader_parameter("leicht", g.leicht)
+	_groesse()
+
+## Automatik: geht herunter, wenn das Gerät keine flüssigen 50 Bilder schafft, und merkt sich die Stufe.
 func _leistung(dt: float) -> void:
+	if laden.grafik != 0 or not (zustand in [START, FLUG]) or hud.blende > 0: return   # möglichst schon auf dem Startbild einpendeln
 	_bildzeit += dt; _bilder += 1
-	if _bildzeit < 3.0: return
-	var fps := _bilder / _bildzeit; _bildzeit = 0.0; _bilder = 0
-	if fps < 42.0 and _stufe < 4 and mobil():
-		_stufe += 1
-		match _stufe:
-			1: get_viewport().scaling_3d_scale = 0.65
-			2: umwelt.glow_enabled = false; get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-			3: spiegelbild.render_target_update_mode = SubViewport.UPDATE_DISABLED; _mat_wasser.set_shader_parameter("spiegel_an", 0.0)
-			4: get_viewport().scaling_3d_scale = 0.5; sonne.shadow_enabled = false
+	if _bildzeit < 0.0: _bilder = 0
+	if _bildzeit < 1.6: return
+	var fps := _bilder / _bildzeit; _bildzeit = -0.6; _bilder = 0
+	if fps < 50.0 and _stufe < STUFEN.size() - 1:
+		_stufe = mini(_stufe + (2 if fps < 30.0 else 1), STUFEN.size() - 1); _setze_stufe(); laden.auto_stufe = _stufe; laden.speichere()
+
+## Zeigt beim Start jedes Hindernis kurz hinter einer Blende, damit die Shader nicht erst im Flug übersetzt werden.
+func _warmlauf() -> void:
+	hud.blende = 1.0
+	var arten := ["ring", "bodenring", "muenze", "stein", "kasten", "kondor", "ballon", "seil", "thermik", "nadel", "bruecke", "tor"]
+	for i in arten.size(): _ding(arten[i], _s + 45.0 + i * 3.0, (i % 5 - 2) * 4.0, 28.0 + (i % 3) * 5.0, 5.5 if arten[i] == "tor" else 2.0)
+	for i in 4: await get_tree().process_frame
+	if zustand == START:
+		for d in _dinge: d.knoten.queue_free()
+		_dinge.clear()
+	hud.blende_aus = true

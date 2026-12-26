@@ -12,7 +12,6 @@ void vertex() {
 	ton = mix(vec3(0.20, 0.25, 0.09), vec3(0.42, 0.38, 0.17), fract(w.z * 7.31));
 }
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < wasser_y) discard;
 	ALBEDO = ton * (0.35 + 0.85 * ho);
 	EMISSION = sonne_farbe.rgb * ton * ho * 0.25;
 	ROUGHNESS = 0.9;

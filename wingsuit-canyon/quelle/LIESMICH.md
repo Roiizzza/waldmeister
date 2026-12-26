@@ -22,4 +22,6 @@ Am PC: Pfeiltasten, Leertaste Schub, R Rolle, F Salto, P Pause.
 | `scripts/lenkung.gd` | Neigungssensor und Empfindlichkeit |
 | `scripts/hud.gd` | Anzeige und Menüs |
 
+**Grafik:** Die Stufen stehen in `STUFEN` in `spiel.gd`. „Automatisch“ geht bei weniger als 50 Bildern pro Sekunde eine Stufe herunter.
+
 Browser-Version: Export-Vorlage „Web“ (ohne Threads), Hülle `web/huelle.html`, Startbild `web/start.jpg` neben die `index.html` legen. Spielstand: `wingsuit-canyon-stand.cfg`. Texturen, Klänge und Musik wurden für dieses Spiel erzeugt. Schrift: Barlow Condensed (OFL).

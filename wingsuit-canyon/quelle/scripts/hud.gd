@@ -28,6 +28,7 @@ var _titel := ""; var _unter := ""; var _titel_zeit := 99.0
 var _blitz := 0.0
 var _seit := 0.0
 var einstellungen := false
+var blende := 0.0; var blende_aus := false
 var _gekauft := ""; var _gekauft_zeit := 9.0
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func _ready() -> void:
 	add_child(_feld); _feld.draw.connect(_zeichne)
 
 func _process(dt: float) -> void:
+	if blende_aus: blende = maxf(0.0, blende - dt * 3.0)
 	_titel_zeit += dt; _gekauft_zeit += dt; _blitz = maxf(0.0, _blitz - dt * 2.5); _seit += dt
 	for t in _texte: t[2] += dt
 	_texte = _texte.filter(func(t): return t[2] < 1.2)
@@ -73,12 +75,12 @@ func _zeichne_stick(alpha := 1.0) -> void:
 	_feld.draw_circle(k, rr * 0.46, Color(GLUT if an else KNOCHEN, 0.92 * alpha), true, -1, true); _feld.draw_arc(k, rr * 0.46, 0, TAU, 40, Color(NACHT, 0.35 * alpha), 2, true)
 
 # ---------------------------------------------------------------- Einstellungen
-func _zeile(i: int) -> Rect2: return Rect2(_feld.size.x * 0.5 - 235, _rand().x + 124 + i * 76, 470, 64)
-func _fertig() -> Rect2: return Rect2(_feld.size.x * 0.5 - 150, _rand().x + 124 + 6 * 76 + 16, 300, 74)
+func _zeile(i: int) -> Rect2: return Rect2(_feld.size.x * 0.5 - 235, _rand().x + 124 + i * 71, 470, 62)
+func _fertig() -> Rect2: return Rect2(_feld.size.x * 0.5 - 150, _rand().x + 124 + 7 * 71 + 14, 300, 74)
 func _zeichne_einstellungen() -> void:
 	var l: Laden = spiel.laden; var stick: bool = not spiel.lenkung.an; var m := _feld.size.x * 0.5
 	_feld.draw_rect(Rect2(Vector2.ZERO, _feld.size), Color(NACHT, 0.84)); _t("EINSTELLUNGEN", Vector2(m, _rand().x + 84), 60, KNOCHEN, true)
-	var z := [["Steuerung", "Analogstick" if stick else "Handy neigen"], ["Empfindlichkeit", Lenkung.NAMEN[spiel.lenkung.stufe]], ["Stick-Seite", "rechts" if l.stick_rechts else "links"], ["Stick-Größe", ["klein", "mittel", "groß"][l.stick_groesse]], ["Stick nach oben", "Sturzflug" if l.stick_umgekehrt else "steigen"], ["Ton", "an" if l.ton else "aus"]]
+	var z := [["Steuerung", "Analogstick" if stick else "Handy neigen"], ["Empfindlichkeit", Lenkung.NAMEN[spiel.lenkung.stufe]], ["Stick-Seite", "rechts" if l.stick_rechts else "links"], ["Stick-Größe", ["klein", "mittel", "groß"][l.stick_groesse]], ["Stick nach oben", "Sturzflug" if l.stick_umgekehrt else "steigen"], ["Ton", "an" if l.ton else "aus"], ["Grafik", ["automatisch", "flüssig", "schön"][l.grafik]]]
 	for i in z.size():
 		var q := _zeile(i); var an := stick or not (i in [2, 3, 4]); var a := 1.0 if an else 0.38
 		_kasten(q, Color(0.17, 0.09, 0.07, 0.95), Color(KNOCHEN, 0.22 * a), 2, 16); _t(z[i][0], q.position + Vector2(22, 42), 31, Color(KNOCHEN, a), false, false, false)
@@ -105,7 +107,7 @@ func _ton_mitte() -> Vector2: return Vector2(_feld.size.x - 46, _rand().x + 26)
 func beruehrt(p: Vector2) -> bool:
 	if einstellungen:
 		if _fertig().has_point(p): einstellungen = false; return true
-		for i in 6:
+		for i in 7:
 			if _zeile(i).has_point(p) and (not spiel.lenkung.an or not (i in [2, 3, 4])): einstellung_gewuenscht.emit(i)
 		return not (spiel.stick_da() and p.distance_to(stick_mitte()) < stick_radius() * 2.0)   # Stick darf hier ausprobiert werden
 	match spiel.zustand:
@@ -353,3 +355,4 @@ func _zeichne() -> void:
 			_betrag(int(e.gesamt * zaehl), Vector2(m, ys), 74, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, ys + 38), 28, KNOCHEN, true, false)
 			if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0)
 	if einstellungen: _zeichne_einstellungen()
+	if blende > 0: _feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, blende))

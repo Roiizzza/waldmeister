@@ -8,6 +8,7 @@ uniform sampler2D karte : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand : filter_linear_mipmap, repeat_enable;
 uniform sampler2D spiegel : source_color, filter_linear, repeat_disable;
 uniform float spiegel_an = 1.0;
+uniform bool leicht = false;
 uniform vec3 himmel : source_color = vec3(0.7, 0.8, 0.9);
 uniform vec3 tief : source_color = vec3(0.02, 0.17, 0.16);
 uniform vec3 mittel : source_color = vec3(0.07, 0.36, 0.31);
@@ -42,7 +43,7 @@ void fragment() {
 	vec4 g = texture(sand, gp * 0.13);
 	vec3 grund = mix(vec3(0.34, 0.20, 0.11), vec3(0.66, 0.45, 0.27), g.b) * (0.6 + 0.5 * g.a);
 	float k1 = texture(karte, gp * 0.17 + vec2(t * 0.021, t * 0.05)).a;
-	float k2 = texture(karte, gp * 0.14 - vec2(t * 0.034, -t * 0.03)).a;
+	float k2 = leicht ? k1 : texture(karte, gp * 0.14 - vec2(t * 0.034, -t * 0.03)).a;
 	float kaustik = min(k1, k2) * 1.6 + k1 * k2;
 	grund += grund * kaustik * sonne_farbe.rgb * 1.5 * smoothstep(0.02, 0.5, tiefe) * (1.0 - wild);
 	float sicht = exp(-tiefe * 1.15);
@@ -63,7 +64,7 @@ void fragment() {
 	// Wasserfall: senkrechte Schlieren auf der Kante, brodelnder Kessel darunter
 	float st = sturz(-p.y);
 	float steil = clamp((pegel(-p.y + 0.4) - pegel(-p.y - 0.4)) * -1.2, 0.0, 1.0);
-	float faden = texture(karte, vec2(p.x * 0.45, wp.y * 0.03 + t * 0.9)).b * 0.6 + texture(karte, vec2(p.x * 1.1, wp.y * 0.055 + t * 1.4)).b * 0.4;
+	float faden = steil < 0.01 ? 0.0 : texture(karte, vec2(p.x * 0.45, wp.y * 0.03 + t * 0.9)).b * 0.6 + texture(karte, vec2(p.x * 1.1, wp.y * 0.055 + t * 1.4)).b * 0.4;
 	schaum = max(schaum, st * smoothstep(0.62 - st * 0.45, 0.80 - st * 0.35, muster + 0.08));
 	schaum = mix(schaum, smoothstep(0.22, 0.55, faden), steil);
 

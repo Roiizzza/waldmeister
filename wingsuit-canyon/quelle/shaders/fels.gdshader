@@ -11,23 +11,37 @@ uniform float skala = 0.085;
 uniform float tiefe = 1.25;
 uniform float sandig = 1.0;
 uniform float helligkeit = 1.0;
+uniform bool leicht = false;   // halbe Texturzugriffe für schwächere Handys
 varying vec3 wp;
 varying vec3 wn;
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// Spiegelkamera steht unter dem Wasser: alles unter der Oberfläche auf den Wasserspiegel drücken.
+	// (Früher per discard im Fragment-Shader, das bremst Handy-Grafikchips stark.)
+	if (CAMERA_POSITION_WORLD.y < wasser_y && wp.y < wasser_y) {
+		wp.y = wasser_y;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
+	}
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
 void fragment() {
-	// Spiegelkamera steht unter dem Wasser: alles unter der Oberfläche weglassen.
-	if (CAMERA_POSITION_WORLD.y < wasser_y && wp.y < wasser_y) discard;
 	vec3 n = normalize(wn);
 	vec3 b = pow(abs(n), vec3(5.0));
 	b /= b.x + b.y + b.z;
-	vec4 tx = texture(fels, vec2(wp.z, -wp.y) * skala);
-	vec4 tz = texture(fels, vec2(wp.x + 3.7, -wp.y) * skala);
-	vec4 ty = texture(fels, wp.xz * skala * 0.9);
+	vec4 tx;
+	vec4 tz;
+	vec4 ty;
+	if (leicht) {   // eine schräge Projektion statt drei
+		tx = texture(fels, vec2(wp.z + wp.x * 0.6, -wp.y + (wp.x + wp.z) * 0.5 * b.y) * skala);
+		tz = tx;
+		ty = tx;
+	} else {
+		tx = texture(fels, vec2(wp.z, -wp.y) * skala);
+		tz = texture(fels, vec2(wp.x + 3.7, -wp.y) * skala);
+		ty = texture(fels, wp.xz * skala * 0.9);
+	}
 	vec4 nah = texture(fels, vec2(wp.z + wp.x, -wp.y * 1.1) * skala * 3.7);
 	vec3 tn = vec3(0.0);
 	tn.zy += (tx.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * b.x;
@@ -47,7 +61,7 @@ void fragment() {
 	// Sand sammelt sich auf flachen Stellen
 	float flach = smoothstep(0.74, 0.90, n.y + (hoehe - 0.5) * 0.22) * sandig;
 	vec4 sa = texture(sand, wp.xz * 0.16);
-	vec4 sg = texture(sand, wp.xz * 0.021);
+	vec4 sg = leicht ? vec4(0.5) : texture(sand, wp.xz * 0.021);
 	vec3 sandfarbe = mix(vec3(0.60, 0.31, 0.16), vec3(0.80, 0.51, 0.29), sg.b) * (0.8 + 0.4 * sa.b);
 	farbe = mix(farbe, sandfarbe, flach);
 	vec3 sn = vec3(sa.r * 2.0 - 1.0, 0.0, sa.g * 2.0 - 1.0) * 0.8;
