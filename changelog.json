@@ -2698,6 +2698,14 @@
    "art": "neu",
    "text": "Hauptmenü mit Endlosflug, Parkour, Werkstatt und Einstellungen.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "21:33",
+   "spiel": "wingsuit-canyon",
+   "art": "besser",
+   "text": "Parkour-Level sind jetzt so abgestimmt, dass jedes Level schwerer ist als das vorige.",
+   "von": "Claude"
   }
  ]
 }

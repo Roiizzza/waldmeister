@@ -88,7 +88,7 @@ func baue(n: int, c: Canyon) -> void:
 				rs = _s + (6.0 if a == "laser2" else 5.0)
 				if a == "laser2": bahn.append([_s + 13.0, _frei(_s + 13.0, _p, 4.2)]); _s += 13.0; _p = bahn[-1][1]
 			"fontaene", "fontaene2":
-				for i in (2 if a == "fontaene2" else 1): _ding("fontaene", _s + i * 13.0, _p.x + (se * 3.7 if i == 0 else -se * 3.6), 0.0, 2.3, {tempo = lerpf(1.45, 1.8, hart), takt = i * PI * 0.9 + _r.randf()})
+				for i in (2 if a == "fontaene2" else 1): _ding("fontaene", _s + i * 13.0, _p.x + (se * 3.9 if i == 0 else -se * 3.8), 0.0, 2.3, {tempo = lerpf(1.45, 1.8, hart), takt = i * PI * 0.9 + _r.randf()})
 				rs = _s + 6.5
 				if a == "fontaene2": bahn.append([_s + 14.0, _frei(_s + 14.0, _p, 4.2)]); _s += 14.0; _p = bahn[-1][1]
 			"insel", "insel2":
