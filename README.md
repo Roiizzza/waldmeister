@@ -39,3 +39,7 @@ Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und de
 ## Wingsuit Canyon
 
 `wingsuit-canyon/` ist ein Godot-4.5.1-Web-Export (ohne Threads), Quelle in `wingsuit-canyon/quelle/`. Spielstand: `wingsuit-canyon-stand.cfg`.
+
+## Canyon Race
+
+Rennen mit Buggy, Mountainbike, Wingsuit und Kajak. Web-Export aus Godot 4.5.1 (ohne Threads), Quelltext in `canyon-race/quelle/`, Spielstand in `canyon-race-stand.cfg`.

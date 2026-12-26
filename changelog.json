@@ -54,7 +54,8 @@
   "sunshy": "Sunshy",
   "grand-canyon": "Grand Canyon Survival",
   "colorado-rafting": "Colorado Rafting",
-  "wingsuit-canyon": "Wingsuit Canyon"
+  "wingsuit-canyon": "Wingsuit Canyon",
+  "canyon-race": "Canyon Race"
  },
  "eintraege": [
   {
@@ -2656,6 +2657,14 @@
    "spiel": "wingsuit-canyon",
    "art": "neu",
    "text": "Einstellung Grafik mit automatisch, flüssig und schön.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-26",
+   "zeit": "20:39",
+   "spiel": "canyon-race",
+   "art": "neu",
+   "text": "Neues Spiel: ein Rennen mit vier Fahrzeugen, vom Buggy in der Wüste über Mountainbike und Wingsuit bis zum Kajak im Wildwasser, mit fünf Gegnern und fünf Rennen.",
    "von": "Claude"
   }
  ]
