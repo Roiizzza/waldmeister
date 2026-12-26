@@ -1,7 +1,7 @@
 class_name Fluss
 ## Verlauf der Schlucht. s ist die Strecke in Metern (s = -z). Alles fällt mit GEFAELLE ab.
 
-const ABSCHNITT := 1200.0
+const ABSCHNITT := 1000.0   ## Länge einer Welt im Endlosflug
 const GEFAELLE := 0.26
 const BECKEN := 110.0        ## Abstand der Wasserfälle
 const FALL_LAENGE := 7.0

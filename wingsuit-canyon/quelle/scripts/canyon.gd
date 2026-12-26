@@ -20,6 +20,7 @@ var inseln: Array[ArrayMesh] = []
 var karte: Dictionary = Karten.KARTEN.canyon
 var _art := "schlucht"; var _weit := 0.0; var _hoch := 1.0; var _decke := 27.0
 var halte_ab := INF   ## Gelände ab dieser Strecke bleibt für die Rückkehr zum Kontrollpunkt stehen
+var eile := false     ## beim Weltwechsel: mehr Rechenzeit je Bild
 var bloecke: Array[ArrayMesh] = []
 var busch: ArrayMesh
 var dunst: QuadMesh
@@ -68,6 +69,12 @@ func leere() -> void:
 	for k in _stuecke: _stuecke[k].queue_free()
 	_stuecke.clear(); halte_ab = INF
 
+## Stehen die nächsten n Stücke ab s fertig da?
+func bereit(s: float, n: int) -> bool:
+	var i0 := maxi(-1, int(floor((s - 30.0) / LAENGE)))
+	for i in range(i0, i0 + n): if not _stuecke.has(i): return false
+	return _schritte.is_empty()
+
 func aktualisiere(s: float, sofort := false) -> void:
 	var i0 := maxi(-1, int(floor((s - 30.0) / LAENGE)))
 	var begonnen := false
@@ -76,12 +83,15 @@ func aktualisiere(s: float, sofort := false) -> void:
 			if not _faden and not sofort and not _arbeit.is_empty(): break  # ein Stück nach dem anderen
 			var e := [0, {}]
 			_arbeit[i] = e
-			_frist = (1 << 60) if sofort else Time.get_ticks_usec() + 1500
+			_frist = (1 << 60) if sofort else Time.get_ticks_usec() + (14000 if eile else 1500)
 			if _faden: e[0] = WorkerThreadPool.add_task(func(): e[1] = await _berechne(i, false))
 			else: _rechne(i, e, not sofort); begonnen = true
 	if not _faden and not _arbeit.is_empty() and (sofort or not begonnen):   # höchstens eine Rechenscheibe je Bild
-		_frist = (1 << 60) if sofort else Time.get_ticks_usec() + 1500
+		_frist = (1 << 60) if sofort else Time.get_ticks_usec() + (14000 if eile else 1500)
 		_takt.emit()
+	if eile:
+		for f in _schritte: if _stuecke.has(f[0]): f[1].call()
+		_schritte.clear()
 	if not _schritte.is_empty():
 		if not sofort:
 			var q: Array = _schritte.pop_front()

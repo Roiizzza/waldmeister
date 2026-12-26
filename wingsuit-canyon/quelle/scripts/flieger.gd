@@ -8,7 +8,9 @@ var _koerper: Node3D
 var _anzug: MeshInstance3D
 var _flammen: Array[MeshInstance3D] = []
 var _funken: CPUParticles3D
-var _schirm: Node3D
+var _schirm: Node3D; var _schirm_mat: ShaderMaterial
+var rauch := 0                ## 0 Rot (vom Licht getönt), 1 Eisblau, 2 Giftgrün, 3 Feuer, 4 Sternenstaub, 5 Regenbogen
+var _staub: CPUParticles3D
 var _spur: MeshInstance3D
 var _spur_netz := ImmediateMesh.new()
 var _punkte := []            # [links, rechts, Alter]
@@ -113,14 +115,7 @@ func baue(mat_basis: ShaderMaterial, welt: Node) -> void:
 	_licht = Formen.instanz(_koerper, Formen.kasten(Vector3(0.040, 0.018, 0.026), 0.007), _m(Color(1.0, 0.08, 0.05), 0.0, 0.2), Vector3(0, 0.302, 0.118))
 	# Kopf: Vollvisierhelm mit Kamera
 	_kopf = Node3D.new(); _kopf.position = Vector3(0, 0.115, -0.735); _koerper.add_child(_kopf)
-	var kugel := SphereMesh.new(); kugel.radius = 0.135; kugel.height = 0.27; kugel.radial_segments = 28; kugel.rings = 16; var form := _tr(Vector3.ZERO, Vector3.ZERO, Vector3(0.93, 1.0, 1.14)); var h := [
-		[kugel, form, weiss], [_schale(0.1385, -1.45, 1.45, -1.05, -0.34), form, schwarz], [Formen.kasten(Vector3(0.105, 0.050, 0.050), 0.020), _tr(Vector3(0, -0.075, -0.135)), grau],
-		[_schale(0.1375, 2.35, 3.93, -0.55, -0.10), form, grau], [_stab(Vector3(0, -0.05, 0.05), Vector3(0, -0.055, 0.15), 0.075, 0.085), _tr(), schwarz],
-		[Formen.kasten(Vector3(0.046, 0.040, 0.060), 0.010), _tr(Vector3(0, 0.152, -0.030)), schwarz], [_stab(Vector3(0, 0.153, -0.058), Vector3(0, 0.153, -0.074), 0.015, 0.015, 10), _tr(), alu], [Formen.kasten(Vector3(0.060, 0.014, 0.075), 0.005), _tr(Vector3(0, 0.133, -0.025)), grau]]
-	for x in [-1.0, 1.0]: h.append([_stab(Vector3(x * 0.118, -0.005, -0.01), Vector3(x * 0.134, -0.005, -0.01), 0.030, 0.026, 12), _tr(), grau])
-	Formen.instanz(_kopf, Formen.mische(h), _bunt(0.16, 0.03))
-	Formen.instanz(_kopf, Formen.mische([[_schale(0.1392, 0.72, 3.45, 0.18, 0.42, true), form, Color.WHITE], [_schale(0.1392, 0.72, 3.45, -0.42, -0.18, true), form, Color.WHITE]]), _akzent)   # zwei Streifen über den Scheitel
-	var glas := _m(Color(0.03, 0.05, 0.09), 0.0, 0.03, 0.85); glas.set_shader_parameter("relief", 0.0); Formen.instanz(_kopf, _schale(0.1405, -1.25, 1.25, -0.34, 0.46), glas).transform = form
+	setze_helm(0)
 	# Hände in Handschuhen, Füße in Stiefeln mit Rauchpatronen
 	for x in [-1.0, 1.0]:
 		var hd := []; hd.append([_stab(Vector3(-x * 0.055, 0, 0), Vector3(x * 0.020, 0, 0.004), 0.044, 0.040), _tr(), grau]); hd.append([Formen.kasten(Vector3(0.085, 0.036, 0.078), 0.016), _tr(Vector3(x * 0.055, 0, 0.006)), schwarz])
@@ -142,18 +137,98 @@ func baue(mat_basis: ShaderMaterial, welt: Node) -> void:
 	# Rauchspur, liegt in der Welt
 	spur_mat = StandardMaterial3D.new(); spur_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; spur_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; spur_mat.vertex_color_use_as_albedo = true; spur_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_spur = MeshInstance3D.new(); _spur.mesh = _spur_netz; _spur.material_override = spur_mat; _spur.layers = 2; _spur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _spur.extra_cull_margin = 100.0; welt.add_child(_spur)
+	_staub = CPUParticles3D.new(); _staub.amount = 60; _staub.lifetime = 1.1; _staub.local_coords = false; _staub.emitting = false; _staub.layers = 2; _staub.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _staub.emission_box_extents = Vector3(1.15, 0.05, 0.1); _staub.gravity = Vector3(0, -1.2, 0); _staub.spread = 180.0; _staub.initial_velocity_min = 0.2; _staub.initial_velocity_max = 1.4
+	_staub.color = Color(1.7, 1.45, 0.8); _staub.scale_amount_min = 0.35; _staub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; sm.billboard_keep_scale = true; sm.vertex_color_use_as_albedo = true
+	var sq := Formen.ring([Vector3(0, 0, -0.01), Vector3(0, 0, 0.01)], 0.055, 4); _staub.mesh = sq; _staub.material_override = sm; add_child(_staub)
 	_baue_schirm()
 
 func _baue_schirm() -> void:
-	_schirm = Node3D.new(); add_child(_schirm); _schirm.visible = false
-	var f := [_m(Color(0.95, 0.22, 0.03), 0.04, 0.6), _m(Color(0.93, 0.93, 0.88), 0.04, 0.6)]
-	for i in 9:   # Luftkammern im Bogen
-		var w := (i - 4) * 0.17; var mi := Vector3(sin(w) * 4.2, cos(w) * 4.2 - 0.2, 0)
-		Formen.instanz(_schirm, Formen.ring([Vector3(0, 0, -1.1), Vector3(0, 0.05, -0.9), Vector3(0, 0.05, 0.1), Vector3(0, 0, 1.0)], [0.30, 0.42, 0.36, 0.10], 14), f[i % 2], mi, Vector3(0, 0, -w)).scale = Vector3(1, 0.62, 1)
-	var seil := _m(Color(0.1, 0.1, 0.1), 0.0, 0.8)
-	for i in [0, 2, 4, 6, 8]:
-		var w: float = (i - 4) * 0.17
-		for z in [-0.8, 0.7]: _kapsel(_schirm, Vector3(signf(w) * 0.2, 0.4, -0.1), Vector3(sin(w) * 4.1, cos(w) * 4.1 - 0.4, z), 0.008, seil)
+	_schirm = Node3D.new(); add_child(_schirm); _schirm.visible = false; _schirm_mat = ShaderMaterial.new(); _schirm_mat.shader = load("res://shaders/schirm.gdshader")
+	# Neun Luftkammern im Bogen, ein Netz mit durchgehendem Muster
+	var v := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var nx := 72; var nz := 14
+	for seite in 2:
+		for i in nx + 1:
+			for j in nz + 1:
+				var u := i / float(nx); var t := j / float(nz); var w := (u - 0.5) * 9.0 * 0.17; var k := absf(sin(u * 9.0 * PI)); var dick := 0.42 * pow(sin(PI * pow(t, 0.55)), 0.7) * (0.72 + 0.28 * k) * (1.0 - 0.45 * pow(absf(u - 0.5) * 2.0, 3.0))
+				var r := 4.0 + (dick if seite == 0 else -dick * 0.32); v.append(Vector3(sin(w) * r, cos(w) * r, lerpf(-1.1, 1.1, t) + 0.22 * pow(absf(u - 0.5) * 2.0, 2.0))); uv.append(Vector2(u, t))
+				if i < nx and j < nz:
+					var q := seite * (nx + 1) * (nz + 1) + i * (nz + 1) + j
+					if seite == 0: ix.append_array([q, q + nz + 1, q + 1, q + 1, q + nz + 1, q + nz + 2])
+					else: ix.append_array([q, q + 1, q + nz + 1, q + 1, q + nz + 2, q + nz + 1])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix; var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_normals()
+	Formen.instanz(_schirm, st.commit(), _schirm_mat); var seile := []
+	for i in 7:
+		var w: float = (i - 3) * 0.235
+		for z in [-0.8, 0.1, 0.9]: seile.append([Formen.ring([Vector3(signf(w) * 0.2, 0.4, -0.1), Vector3(sin(w) * 3.95, cos(w) * 3.95, z)], 0.011, 5), _tr(), Color(0.12, 0.12, 0.13)])
+	Formen.instanz(_schirm, Formen.mische(seile), _bunt(0.8)); setze_schirm(0)
+
+const SCHIRME := [[Color(0.95, 0.22, 0.03), Color(0.93, 0.93, 0.88)], [Color(0.05, 0.35, 0.85), Color(0.45, 0.80, 1.0)], [Color(1.0, 0.72, 0.03), Color(0.04, 0.04, 0.045)], [Color(0.035, 0.035, 0.045), Color(0.93, 0.92, 0.86)], [Color.WHITE, Color.WHITE], [Color(1.0, 0.80, 0.25), Color(0.98, 0.56, 0.08)]]
+func setze_schirm(i: int) -> void:
+	_schirm_mat.set_shader_parameter("design", i); _schirm_mat.set_shader_parameter("a", SCHIRME[i][0]); _schirm_mat.set_shader_parameter("b", SCHIRME[i][1])
+
+## 0 Klassik, 1 Fliegerass, 2 Irokese, 3 Hai, 4 Wikinger, 5 Astronaut
+func setze_helm(nr: int) -> void:
+	for k in _kopf.get_children(): k.free()
+	var schwarz := Color(0.05, 0.055, 0.065); var grau := Color(0.20, 0.21, 0.24); var alu := Color(0.72, 0.73, 0.75); var weiss := Color(0.94, 0.94, 0.90); var haut := Color(0.78, 0.55, 0.42); var gold := Color(0.95, 0.66, 0.16)
+	if nr == 0:
+		var kugel := SphereMesh.new(); kugel.radius = 0.135; kugel.height = 0.27; kugel.radial_segments = 28; kugel.rings = 16; var form := _tr(Vector3.ZERO, Vector3.ZERO, Vector3(0.93, 1.0, 1.14)); var h := [
+			[kugel, form, weiss], [_schale(0.1385, -1.45, 1.45, -1.05, -0.34), form, schwarz], [Formen.kasten(Vector3(0.105, 0.050, 0.050), 0.020), _tr(Vector3(0, -0.075, -0.135)), grau],
+			[_schale(0.1375, 2.35, 3.93, -0.55, -0.10), form, grau], [_stab(Vector3(0, -0.05, 0.05), Vector3(0, -0.055, 0.15), 0.075, 0.085), _tr(), schwarz],
+			[Formen.kasten(Vector3(0.046, 0.040, 0.060), 0.010), _tr(Vector3(0, 0.152, -0.030)), schwarz], [_stab(Vector3(0, 0.153, -0.058), Vector3(0, 0.153, -0.074), 0.015, 0.015, 10), _tr(), alu], [Formen.kasten(Vector3(0.060, 0.014, 0.075), 0.005), _tr(Vector3(0, 0.133, -0.025)), grau]]
+		for x in [-1.0, 1.0]: h.append([_stab(Vector3(x * 0.118, -0.005, -0.01), Vector3(x * 0.134, -0.005, -0.01), 0.030, 0.026, 12), _tr(), grau])
+		Formen.instanz(_kopf, Formen.mische(h), _bunt(0.16, 0.03))
+		Formen.instanz(_kopf, Formen.mische([[_schale(0.1392, 0.72, 3.45, 0.18, 0.42, true), form, Color.WHITE], [_schale(0.1392, 0.72, 3.45, -0.42, -0.18, true), form, Color.WHITE]]), _akzent)   # zwei Streifen über den Scheitel
+		var glas := _m(Color(0.03, 0.05, 0.09), 0.0, 0.03, 0.85); glas.set_shader_parameter("relief", 0.0); Formen.instanz(_kopf, _schale(0.1405, -1.25, 1.25, -0.34, 0.46), glas).transform = form
+		return
+	var kugel := SphereMesh.new(); kugel.radius = 0.135; kugel.height = 0.27; kugel.radial_segments = 28; kugel.rings = 16; var form := _tr(Vector3.ZERO, Vector3.ZERO, Vector3(0.93, 1.0, 1.14))
+	var glas := _m(Color(0.03, 0.05, 0.09), 0.0, 0.03, 0.85); glas.set_shader_parameter("relief", 0.0); var h := [[_stab(Vector3(0, -0.05, 0.05), Vector3(0, -0.055, 0.15), 0.075, 0.085), _tr(), schwarz]]; var rau := 0.35
+	match nr:
+		1:   # Lederkappe mit Fliegerbrille und Schal
+			var leder := Color(0.36, 0.19, 0.09); rau = 0.7
+			h.append([kugel, _tr(Vector3(0, -0.012, -0.012), Vector3.ZERO, Vector3(0.84, 0.92, 1.0)), haut]); h.append([_schale(0.1395, 0.95, 2.0 * PI - 0.95, -0.95, 1.55), form, leder]); h.append([_schale(0.1395, -0.96, 0.96, 0.42, 1.56), form, leder])
+			for x in [-1.0, 1.0]:
+				h.append([_stab(Vector3(x * 0.118, -0.03, 0.0), Vector3(x * 0.142, -0.03, 0.0), 0.046, 0.038), _tr(), Color(0.27, 0.13, 0.06)]); h.append([Formen.ring(_kreis(0.043), 0.010, 6, true), _tr(Vector3(x * 0.050, 0.040, -0.150), Vector3(0.15, x * -0.32, 0)), gold])
+				var g := Formen.instanz(_kopf, _stab(Vector3(0, 0, -0.004), Vector3(0, 0, 0.004), 0.041, 0.041), glas); g.position = Vector3(x * 0.050, 0.040, -0.148); g.rotation = Vector3(0.15, x * -0.32, 0)
+			h.append([_schale(0.1415, 0.50, 2.0 * PI - 0.50, 0.20, 0.36), form, Color(0.16, 0.08, 0.04)])
+			h.append([Formen.ring([Vector3(0, -0.075, 0.09), Vector3(0, -0.075, 0.13)], 0.125, 16), _tr(Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.75, 1.0)), Color(0.80, 0.08, 0.05)])
+			for i in 2: h.append([Formen.ring([Vector3(0.05 + i * 0.04, 0.0, 0.14), Vector3(0.10 + i * 0.05, 0.09, 0.26), Vector3(0.09 + i * 0.07, 0.17 - i * 0.03, 0.44), Vector3(0.13 + i * 0.08, 0.17 - i * 0.02, 0.60)], [0.030, 0.034, 0.030, 0.008], 8), _tr(), Color(0.80, 0.08, 0.05)])
+		2:   # schwarzer Helm mit pinkem Irokesen
+			h.append([kugel, form, Color(0.06, 0.06, 0.07)]); h.append([_schale(0.1385, -1.45, 1.45, -1.05, -0.34), form, grau])
+			for i in 15:
+				var w := lerpf(0.55, 3.35, i / 14.0); var d := Vector3(0, sin(w) * 0.135, -cos(w) * 0.153); var l := 0.10 + 0.09 * sin(PI * (i + 1) / 16.0)
+				h.append([Formen.ring([d * 0.9, d * 1.02 + d.normalized() * l * 0.5 + Vector3(0, 0, 0.012), d + d.normalized() * l + Vector3(0, 0, 0.045)], [0.020, 0.016, 0.002], 6), _tr(), Color(1.0, 0.10, 0.55) if i % 2 else Color(1.0, 0.30, 0.70)])
+			for x in [-1.0, 1.0]:
+				for i in 4: var w := 0.9 + i * 0.62; h.append([_stab(Vector3(x * 0.100, sin(w) * 0.088, -cos(w) * 0.105), Vector3(x * 0.133, sin(w) * 0.115, -cos(w) * 0.135), 0.013, 0.002, 6), _tr(), alu])
+			Formen.instanz(_kopf, _schale(0.1405, -1.25, 1.25, -0.34, 0.46), glas).transform = form
+		3:   # Hai: Rückenflosse, Zähne, Augen
+			var blau := Color(0.24, 0.38, 0.50)
+			h.append([kugel, _tr(Vector3(0, 0.005, 0), Vector3.ZERO, Vector3(0.98, 1.0, 1.20)), blau]); h.append([_schale(0.1395, -1.7, 1.7, -1.2, -0.52), _tr(Vector3(0, 0.005, 0), Vector3.ZERO, Vector3(0.98, 1.0, 1.20)), weiss])
+			h.append([Formen.ring([Vector3(0, 0.05, -0.12), Vector3(0, 0.055, -0.20), Vector3(0, 0.05, -0.245)], [0.095, 0.060, 0.012], 14), _tr(), blau])   # Schnauze
+			h.append([Formen.ring([Vector3(0, 0.11, 0.02), Vector3(0, 0.20, 0.055), Vector3(0, 0.285, 0.115), Vector3(0, 0.30, 0.135)], [0.085, 0.062, 0.028, 0.006], 10), _tr(Vector3.ZERO, Vector3.ZERO, Vector3(0.26, 1, 1)), blau])
+			for x in [-1.0, 1.0]:
+				h.append([Formen.ring([Vector3(x * 0.11, 0.0, 0.02), Vector3(x * 0.19, -0.02, 0.07), Vector3(x * 0.235, -0.035, 0.12)], [0.05, 0.030, 0.005], 8), _tr(Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.35, 1)), blau]); h.append([kugel, _tr(Vector3(x * 0.088, 0.070, -0.112), Vector3.ZERO, Vector3.ONE * 0.19), weiss]); h.append([kugel, _tr(Vector3(x * 0.097, 0.072, -0.130), Vector3.ZERO, Vector3.ONE * 0.11), schwarz])
+			for i in 9: var w := (i - 4) * 0.27; h.append([_stab(Vector3(sin(w) * 0.122, -0.030, -cos(w) * 0.150), Vector3(sin(w) * 0.126, -0.072, -cos(w) * 0.150), 0.015, 0.002, 5), _tr(), weiss])
+			Formen.instanz(_kopf, _schale(0.1385, -0.95, 0.95, -0.52, -0.20), glas).transform = _tr(Vector3(0, 0.005, 0), Vector3.ZERO, Vector3(0.98, 1.0, 1.20))
+		4:   # Wikinger: Eisenhelm mit Hörnern und Bart
+			h.append([kugel, _tr(Vector3(0, -0.012, -0.012), Vector3.ZERO, Vector3(0.84, 0.92, 1.0)), haut]); h.append([_schale(0.140, 0.0, TAU, 0.16, 1.56), form, alu]); h.append([_schale(0.1435, 0.0, TAU, 0.10, 0.27), form, gold]); h.append([_schale(0.1435, 0.62, 2.55, -0.09, 0.09, true), form, gold])
+			h.append([Formen.kasten(Vector3(0.026, 0.095, 0.022), 0.008), _tr(Vector3(0, 0.005, -0.150)), gold])
+			for x in [-1.0, 1.0]:
+				h.append([Formen.ring([Vector3(x * 0.115, 0.060, 0.01), Vector3(x * 0.185, 0.080, 0.01), Vector3(x * 0.235, 0.140, 0.0), Vector3(x * 0.240, 0.220, -0.02), Vector3(x * 0.215, 0.270, -0.035)], [0.042, 0.038, 0.030, 0.017, 0.003], 10), _tr(), Color(0.93, 0.88, 0.74)]); h.append([_stab(Vector3(x * 0.112, 0.058, 0.01), Vector3(x * 0.140, 0.066, 0.01), 0.047, 0.045), _tr(), gold])
+				h.append([kugel, _tr(Vector3(x * 0.045, 0.022, -0.133), Vector3.ZERO, Vector3.ONE * 0.10), schwarz])
+				h.append([Formen.ring([Vector3(x * 0.03, -0.055, -0.125), Vector3(x * 0.05, -0.11, -0.12), Vector3(x * 0.03, -0.18, -0.07)], [0.040, 0.034, 0.006], 8), _tr(), Color(0.80, 0.32, 0.08)])
+			h.append([Formen.ring([Vector3(0, -0.055, -0.130), Vector3(0, -0.13, -0.135), Vector3(0, -0.22, -0.08)], [0.055, 0.044, 0.006], 10), _tr(), Color(0.86, 0.36, 0.10)])
+		5:   # Astronaut: großer weißer Helm mit Goldvisier
+			rau = 0.25; var gr := _tr(Vector3(0, 0.012, 0), Vector3.ZERO, Vector3(1.22, 1.24, 1.28)); h.append([kugel, gr, weiss]); h.append([_schale(0.1385, -1.25, 1.25, -0.52, 0.62), gr, grau]); h.append([Formen.ring([Vector3(0, -0.085, 0.10), Vector3(0, -0.08, 0.145)], 0.135, 20), _tr(Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.8, 1.0)), alu])
+			for x in [-1.0, 1.0]: h.append([_stab(Vector3(x * 0.155, 0.01, 0.01), Vector3(x * 0.185, 0.01, 0.01), 0.048, 0.040), _tr(), grau]); h.append([Formen.kasten(Vector3(0.030, 0.034, 0.075), 0.008), _tr(Vector3(x * 0.172, 0.088, -0.045)), alu]); h.append([Formen.kasten(Vector3(0.024, 0.026, 0.006), 0.003), _tr(Vector3(x * 0.172, 0.088, -0.084)), Color(1.0, 0.95, 0.70)])
+			h.append([_stab(Vector3(0.10, 0.15, 0.06), Vector3(0.115, 0.26, 0.075), 0.007, 0.005, 6), _tr(), alu]); h.append([kugel, _tr(Vector3(0.115, 0.265, 0.075), Vector3.ZERO, Vector3.ONE * 0.10), Color(0.95, 0.10, 0.05)])
+			var vis := _m(Color(1.0, 0.62, 0.12), 0.0, 0.05, 0.9); vis.set_shader_parameter("relief", 0.0); vis.set_shader_parameter("leuchten", 0.25); Formen.instanz(_kopf, _schale(0.1405, -1.12, 1.12, -0.42, 0.52), vis).transform = gr
+			Formen.instanz(_kopf, Formen.mische([[_schale(0.1392, 1.0, 3.3, -0.10, 0.10, true), gr, Color.WHITE]]), _akzent)
+	Formen.instanz(_kopf, Formen.mische(h), _bunt(rau, 0.03))
+
+static func _kreis(r: float) -> Array:
+	var p := []
+	for i in 18: p.append(Vector3(cos(TAU * i / 18), sin(TAU * i / 18), 0) * r)
+	return p
 
 ## design: 0 Klassik, 1 Flammen, 2 Pfeile, 3 Wespe, 4 Strahlen, 5 Carbon
 func faerbe(f: Color, akzent := Color(1.0, 0.33, 0.04), design := 0) -> void:
@@ -185,18 +260,28 @@ func animiere(dt: float, tempo: float, roll: float, nick: float) -> void:
 	_funken.emitting = an
 
 ## Rauchspur: heller Kern, weiche Ränder, wird nach hinten breiter und wirbelt leicht
-func spur(dt: float, farbe: Color) -> void:
-	for p in _punkte: p[2] += dt
-	var t := global_transform; var l: Vector3 = _biege(Vector3(-1.16, 0.08, -0.06)); var r: Vector3 = _biege(Vector3(1.16, 0.08, -0.06)); _punkte.push_front([t * l, t * r, 0.0])
-	while _punkte.size() > 46 or (_punkte.size() > 2 and _punkte[-1][2] > 0.8): _punkte.pop_back()
-	_spur_netz.clear_surfaces()
+func spur(dt: float, farbe: Color, wind := Vector3.ZERO) -> void:
+	for p in _punkte: p[2] += dt; if wind != Vector3.ZERO: p[0] += wind * dt; p[1] += wind * dt
+	_lauf += dt; var t := global_transform; var l: Vector3 = _biege(Vector3(-1.16, 0.08, -0.06)); var r: Vector3 = _biege(Vector3(1.16, 0.08, -0.06)); _punkte.push_front([t * l, t * r, 0.0, _lauf])
+	var dauer: float = [0.8, 0.9, 0.9, 0.85, 1.0, 1.15][rauch]
+	while _punkte.size() > 60 or (_punkte.size() > 2 and _punkte[-1][2] > dauer): _punkte.pop_back()
+	_staub.emitting = rauch == 4 and _spur.visible; _spur_netz.clear_surfaces()
 	if _punkte.size() < 3: return
-	var kern := farbe.lightened(0.35)
 	for k in 2:
 		for se in [-1.0, 1.0]:
 			_spur_netz.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 			for p in _punkte:
-				var a: float = clampf(1.0 - p[2] / 0.8, 0.0, 1.0); var b: float = 0.05 + p[2] * 0.34; var c := kern.lerp(farbe, minf(p[2] * 4.0, 1.0)); c.a = minf(1.0, farbe.a * a * a * 1.7); var w: Vector3 = p[k] + Vector3(0, sin(p[2] * 21.0 + _t * 9.0 + k * 2.0) * 0.10 * p[2], 0)
+				var al: float = p[2] / dauer; var a: float = clampf(1.0 - al, 0.0, 1.0); var b: float = 0.05 + p[2] * [0.34, 0.60, 0.60, 0.72, 0.50, 0.75][rauch]; var c := _rauchfarbe(farbe, al, p[3]); c.a = minf(1.0, farbe.a * a * a * (1.7 if rauch == 0 else 2.1)); var w: Vector3 = p[k] + Vector3(0, sin(p[2] * 21.0 + _t * 9.0 + k * 2.0) * 0.10 * p[2], 0)
 				_spur_netz.surface_set_color(c); _spur_netz.surface_add_vertex(w); c.a = 0.0
 				_spur_netz.surface_set_color(c); _spur_netz.surface_add_vertex(w + Vector3(b, -b * 0.5, 0) * se)
 			_spur_netz.surface_end()
+
+var _lauf := 0.0
+func _rauchfarbe(grund: Color, al: float, zeit: float) -> Color:
+	match rauch:
+		1: return Color(0.75, 0.95, 1.0).lerp(Color(0.05, 0.45, 1.0), minf(al * 3.0, 1.0))
+		2: return Color(0.85, 1.0, 0.55).lerp(Color(0.15, 0.85, 0.05), minf(al * 3.0, 1.0))
+		3: return Color(1.6, 1.3, 0.5).lerp(Color(1.3, 0.35, 0.02), minf(al * 3.5, 1.0)).lerp(Color(0.16, 0.05, 0.03), smoothstep(0.45, 1.0, al))
+		4: return Color(1.2, 1.1, 0.85).lerp(Color(1.0, 0.72, 0.25), minf(al * 2.5, 1.0))
+		5: return Color.from_hsv(fposmod(zeit * 2.3, 1.0), 0.88, 1.0)
+	return grund.lightened(0.35).lerp(grund, minf(al * 3.2, 1.0))

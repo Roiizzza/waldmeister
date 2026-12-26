@@ -15,7 +15,11 @@ signal level_gewuenscht(nr: int)
 signal levelwahl_gewuenscht
 signal neustart_gewuenscht
 signal kauf_gewuenscht(ware: String)
-signal anzug_gewuenscht(nr: int)
+signal nehmen_gewuenscht(art: String, nr: int)
+signal jagd_gewuenscht
+signal shop_gewuenscht
+signal film_gewuenscht
+signal film_ende_gewuenscht
 
 const KNOCHEN := Color(0.98, 0.94, 0.86)
 const GLUT := Color(1.0, 0.45, 0.16)
@@ -40,7 +44,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	if blende_aus: blende = maxf(0.0, blende - dt * 3.0)
-	_titel_zeit += dt; _gekauft_zeit += dt; _blitz = maxf(0.0, _blitz - dt * 2.5); _seit += dt
+	_titel_zeit += dt; _gekauft_zeit += dt; _blitz = maxf(0.0, _blitz - dt * 2.5); _leuchte.a = maxf(0.0, _leuchte.a - dt * 2.6); _shop_zeit += dt; _seit += dt
 	for t in _texte: t[2] += dt
 	_texte = _texte.filter(func(t): return t[2] < 1.2)
 	_feld.queue_redraw()
@@ -50,6 +54,8 @@ func melde(text: String, farbe := KNOCHEN) -> void:
 	if _texte.size() > 3: _texte.pop_front()
 func ansage(titel: String, unter: String) -> void: _titel = titel; _unter = unter; _titel_zeit = 0.0
 func treffer() -> void: _blitz = 1.0
+var _leuchte := Color(1, 1, 1, 0)   ## kurzer Lichtschein über das ganze Bild
+func leuchte(f: Color) -> void: _leuchte = Color(f, 1.0)
 func neu() -> void: _seit = 0.0
 
 func _rand() -> Vector2:  # oben, unten
@@ -123,7 +129,7 @@ func beruehrt(p: Vector2) -> bool:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
 			elif _schalter(0).has_point(p): einstellungen = true
 			elif _schalter(1).has_point(p):
-				if spiel.modus == spiel.PARKOUR: neustart_gewuenscht.emit()
+				if spiel.modus != spiel.ENDLOS: neustart_gewuenscht.emit()
 				else: landen_gewuenscht.emit()
 			elif spiel.modus == spiel.PARKOUR and _schalter(2).has_point(p): levelwahl_gewuenscht.emit()
 			elif _schalter(3 if spiel.modus == spiel.PARKOUR else 2).has_point(p):
@@ -134,27 +140,39 @@ func beruehrt(p: Vector2) -> bool:
 			if p.distance_to(_ton_mitte()) < 40: ton_gewuenscht.emit()
 			elif _menue_karte(0).has_point(p): start_gewuenscht.emit()
 			elif _menue_karte(1).has_point(p): levelwahl_gewuenscht.emit()
-			elif _menue_karte(2).has_point(p): werkstatt_gewuenscht.emit()
-			elif _menue_karte(3).has_point(p): einstellungen = true
+			elif _menue_karte(2).has_point(p): jagd_gewuenscht.emit()
+			elif _menue_karte(3).has_point(p): werkstatt_gewuenscht.emit()
+			elif _menue_karte(4).has_point(p): shop_gewuenscht.emit()
+			elif _menue_karte(5).has_point(p): einstellungen = true
 		spiel.LEVELWAHL: _tippe_level(p)
 		spiel.ENDE:
-			if _seit > 0.8 and spiel.modus == spiel.PARKOUR:
+			if _seit > 0.8 and spiel.film.da() and _film_knopf().has_point(p): film_gewuenscht.emit()
+			elif _seit > 0.8 and spiel.modus == spiel.JAGD:
+				if _end_knopf(0).has_point(p): neustart_gewuenscht.emit()
+				elif _end_knopf(1).has_point(p): start_bild_gewuenscht.emit()
+			elif _seit > 0.8 and spiel.modus == spiel.PARKOUR:
 				var weiter: bool = spiel.geschafft and spiel.kurs.nr < 9
 				if _end_knopf(0).has_point(p): level_gewuenscht.emit(spiel.kurs.nr + int(weiter))
 				elif _end_knopf(1).has_point(p):
 					if weiter: neustart_gewuenscht.emit()
 					else: levelwahl_gewuenscht.emit()
-				elif weiter and absf(p.y - _end_knopf(0).position.y + 32) < 32: levelwahl_gewuenscht.emit()
+				elif weiter and absf(p.y - _film_knopf().position.y + 32) < 32: levelwahl_gewuenscht.emit()
 			elif _seit > 0.8:
 				if _end_knopf(0).has_point(p): werkstatt_gewuenscht.emit()
 				elif _end_knopf(1).has_point(p): start_gewuenscht.emit()
 		spiel.WERKSTATT: _tippe_werkstatt(p)
+		spiel.SHOP: _tippe_shop(p)
+		spiel.FILM: if _seit > 0.6: film_ende_gewuenscht.emit()
 	return true
 
 func _werkstatt_knopf() -> Rect2:
 	return Rect2(_feld.size.x * 0.5 - 170, _feld.size.y - _rand().y - 348.0, 340, 72)
 func _end_knopf(i: int) -> Rect2:
-	return Rect2(_feld.size.x * 0.5 - 200, _feld.size.y - _rand().y - 208.0 + i * 96, 400, 82)
+	return Rect2(_feld.size.x * 0.5 - 200, _feld.size.y - _rand().y - 186.0 + i * 88, 400, 76)
+func _film_knopf() -> Rect2: return Rect2(_feld.size.x * 0.5 - 200, _feld.size.y - _rand().y - 270.0, 400, 72)
+func _zeichne_film_knopf() -> void:
+	if not spiel.film.da(): return
+	var q := _film_knopf(); _taste(q, "   WIEDERHOLUNG", false); var c := q.position + Vector2(62, q.size.y * 0.5); _feld.draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -14), c + Vector2(15, 0), c + Vector2(-9, 14)]), GOLD)
 
 func _taste(q: Rect2, text: String, stark: bool, marke := 0) -> void:
 	var st := StyleBoxFlat.new(); st.bg_color = GLUT if stark else Color(NACHT, 0.72); st.set_corner_radius_all(int(q.size.y * 0.5))
@@ -184,10 +202,7 @@ func _tippe_werkstatt(p0: Vector2) -> void:
 		if _karte(i).has_point(p):
 			if spiel.laden.kaufbar(namen[i]): _gekauft = namen[i]; _gekauft_zeit = 0.0
 			kauf_gewuenscht.emit(namen[i]); return
-	for i in Laden.ANZUEGE.size():
-		if p.distance_to(Vector2(62 + i * 83, 768)) < 38:
-			if spiel.laden.rekord >= Laden.ANZUEGE[i].ab: anzug_gewuenscht.emit(i)
-			return
+	if Rect2(17, 730, 506, 74).has_point(p): shop_gewuenscht.emit(); return
 	if Rect2(17, 1022, 506, 88).has_point(p): start_gewuenscht.emit()
 	elif p.distance_to(Vector2(42, 48)) < 44: start_bild_gewuenscht.emit()
 
@@ -229,13 +244,7 @@ func _zeichne_werkstatt() -> void:
 		var mx: int = Laden.WAREN[k].max; var br := q.size.x - 32; _feld.draw_rect(Rect2(q.position + Vector2(16, 92), Vector2(br, 6)), Color(KNOCHEN, 0.16)); _feld.draw_rect(Rect2(q.position + Vector2(16, 92), Vector2(br * l.stufen[k] / mx, 6)), GOLD if voll else GLUT)
 		if voll: _t("Voll ausgebaut", q.position + Vector2(16, 130), 26, Color(KNOCHEN, 0.7), false, false, false)
 		else: _betrag(l.preis(k), q.position + Vector2(16, 132), 30, KNOCHEN if an else Color(KNOCHEN, 0.5)); var sx := "Stufe %d" % l.stufen[k]; _t(sx, q.position + Vector2(q.size.x - 16 - _leicht.get_string_size(sx, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, 130), 23, Color(KNOCHEN, 0.6), false, false, false)
-	# Anzüge
-	for j in Laden.ANZUEGE.size():
-		var c := Vector2(62 + j * 83, 768); var frei: bool = l.rekord >= Laden.ANZUEGE[j].ab
-		if l.anzug == j: _feld.draw_circle(c, 33, GOLD, true, -1, true)
-		_feld.draw_circle(c, 28, Laden.ANZUEGE[j].farbe if frei else Color(0.22, 0.15, 0.13), true, -1, true)
-		if frei: _symbol("tempo", c, Color(1, 1, 1, 0.9))
-		else: _t("%s km" % String.num(Laden.ANZUEGE[j].ab / 1000.0, 1).replace(".", ","), c + Vector2(0, 8), 22, Color(KNOCHEN, 0.7), true, false, false)
+	_taste(Rect2(17, 730, 506, 72), "Shop: Helme, Anzüge, Rauch", false)
 	# Aufträge
 	_t("AUFTRÄGE", Vector2(20, 846), 26, GOLD, false, true, false); var hz := "in einem Flug"; _t(hz, Vector2(520 - _leicht.get_string_size(hz, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, 845), 23, Color(KNOCHEN, 0.6), false, false, false)
 	for j in l.auftraege.size():
@@ -295,12 +304,17 @@ func _zeichne() -> void:
 		spiel.LEVELWAHL: _zeichne_levelwahl()
 		spiel.FLUG, spiel.PAUSE:
 			if spiel.modus == spiel.PARKOUR: _zeichne_parkour(g, r, m)
+			elif spiel.modus == spiel.JAGD: _zeichne_jagd(g, r, m)
 			else: _zeichne_endlos(g, r, m)
 			_zeichne_meldungen(g, r, m)
 		spiel.WERKSTATT: _zeichne_werkstatt()
+		spiel.SHOP: _zeichne_shop()
+		spiel.FILM: _zeichne_film(g, r, m)
 		spiel.ENDE:
 			if spiel.modus == spiel.PARKOUR: _zeichne_parkour_ende(g, r, m)
+			elif spiel.modus == spiel.JAGD: _zeichne_jagd_ende(g, r, m)
 			else: _zeichne_endlos_ende(g, r, m)
+	if _leuchte.a > 0: _feld.draw_rect(Rect2(Vector2.ZERO, g), Color(_leuchte, _leuchte.a * _leuchte.a))
 	if einstellungen: _zeichne_einstellungen()
 	if blende > 0: _feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, blende))
 
@@ -320,7 +334,7 @@ func _zeichne_endlos(g: Vector2, r: Vector2, m: float) -> void:
 		for k in 2:   # Glut am Bildrand
 			var x0 := 0.0 if k == 0 else g.x; var x1 := 60.0 if k == 0 else g.x - 60.0; var c0 := Color(GLUT, 0.38 * f); var c1 := Color(GLUT, 0.0)
 			_feld.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, g.y), Vector2(x0, g.y)]), PackedColorArray([c0, c1, c1, c0]))
-	if spiel.zustand == spiel.FLUG:
+	if spiel.zustand == spiel.FLUG and spiel.ueber <= 0:
 		var c := _pause_mitte(); _feld.draw_circle(c, 26, Color(NACHT, 0.38), true, -1, true)
 		for x in [-7.0, 7.0]: _feld.draw_line(c + Vector2(x, -9), c + Vector2(x, 9), KNOCHEN, 5.0)
 		# Schub-Knopf mit Ladering
@@ -358,7 +372,7 @@ func _zeichne_meldungen(g: Vector2, r: Vector2, m: float) -> void:
 	if spiel.zustand == spiel.PAUSE:
 		_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.55)); _t("PAUSE", Vector2(m, g.y * 0.40), 96, KNOCHEN, true); _t("Tippen zum Weiterfliegen", Vector2(m, g.y * 0.40 + 50), 32, KNOCHEN, true, false)
 		_zeige_schalter(0, "Einstellungen")
-		_zeige_schalter(1, "Jetzt landen" if spiel.modus == spiel.ENDLOS else "Level neu starten")
+		_zeige_schalter(1, "Jetzt landen" if spiel.modus == spiel.ENDLOS else "Level neu starten" if spiel.modus == spiel.PARKOUR else "Neu starten")
 		if spiel.modus == spiel.PARKOUR: _zeige_schalter(2, "Zur Levelauswahl")
 		_zeige_schalter(3 if spiel.modus == spiel.PARKOUR else 2, "Hauptmenü")
 		_knopf_ton(_ton_mitte())
@@ -378,22 +392,120 @@ func _zeichne_endlos_ende(g: Vector2, r: Vector2, m: float) -> void:
 		_t(z[i][0], Vector2(m - 190, yy), 29, Color(KNOCHEN, ein), false, false); var tx: String = ("+" if z[i][1] >= 0 else "−") + zahl(absi(z[i][1])); var tf := GOLD if z[i][1] >= 0 else GLUT; _t(tx, Vector2(m + 190 - _fett.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, yy), 30, Color(tf, ein))
 	var ys := y + 196 + z.size() * 42 + 48; var zaehl := smoothstep(0.0, 1.0, (_seit - 0.7) / 0.9)
 	_betrag(int(e.gesamt * zaehl), Vector2(m, ys), 74, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, ys + 38), 28, KNOCHEN, true, false)
-	if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0)
+	if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0); _zeichne_film_knopf()
 
 # ---------------------------------------------------------------- Hauptmenü
-const MENUE := [["ENDLOSFLUG", ""], ["PARKOUR", ""], ["WERKSTATT", ""], ["EINSTELLUNGEN", ""]]
+## 0 Endlosflug, 1 Parkour, 2 Jagd, 3 Werkstatt, 4 Shop, 5 Einstellungen (Zahnrad)
 func _menue_karte(i: int) -> Rect2:
-	var y := _feld.size.y - _rand().y - 566.0; var m := _feld.size.x * 0.5
-	return Rect2(m - 235, y + i * 170, 470, 156) if i < 2 else Rect2(m - 235 + (i - 2) * 240, y + 344, 230, 84)
+	var y := _feld.size.y - _rand().y - 574.0; var m := _feld.size.x * 0.5
+	if i == 5: return Rect2(_feld.size.x - 132, _rand().x, 52, 52)
+	return Rect2(m - 235, y + i * 136, 470, 126) if i < 3 else Rect2(m - 235 + (i - 3) * 240, y + 412, 230, 80)
 
 func _zeichne_menue(g: Vector2, r: Vector2, m: float) -> void:
 	var l: Laden = spiel.laden; _verlauf(0, g.y * 0.42, 0.55, 0.0); _verlauf(g.y * 0.40, g.y, 0.0, 0.88); var y := maxf(r.x + 112, g.y * 0.15)
-	_t("WINGSUIT", Vector2(m, y), 118, KNOCHEN, true); _t("CANYON", Vector2(m, y + 108), 134, GLUT, true); _betrag(l.geld, Vector2(24, r.x + 40), 38, GOLD); _knopf_ton(_ton_mitte())
-	var q := _menue_karte(0); _bild_karte(q, _bild("endlos"), GLUT); _t("ENDLOSFLUG", q.position + Vector2(20, 100), 54); _t("Flieg so weit du kannst" if l.rekord == 0 else "Bestweite %s m" % zahl(l.rekord), q.position + Vector2(20, 136), 27, KNOCHEN, false, false)
-	var n: int = l.level_frei(); q = _menue_karte(1); _bild_karte(q, _bild("karte_%d" % (n + 1)), GOLD); _t("PARKOUR", q.position + Vector2(20, 100), 54); _t("Level %d von 10: %s" % [n + 1, Karten.LEVEL[n].name], q.position + Vector2(20, 136), 27, KNOCHEN, false, false)
-	_stern(q.position + Vector2(q.size.x - 104, 34), 13, GOLD); _t("%d/30" % l.alle_sterne(), q.position + Vector2(q.size.x - 84, 44), 28, KNOCHEN)
-	for i in 2: _taste(_menue_karte(2 + i), ["Werkstatt", "Einstellungen"][i], false, l.anzahl_kaufbar() if i == 0 else 0)
-	_t(_hinweis(), Vector2(m, g.y - r.y - 92), 26, Color(KNOCHEN, 0.85), true, false)
+	_t("WINGSUIT", Vector2(m, y), 118, KNOCHEN, true); _t("CANYON", Vector2(m, y + 108), 134, GLUT, true); _betrag(l.geld, Vector2(24, r.x + 40), 38, GOLD); _knopf_ton(_ton_mitte()); _zahnrad(_menue_karte(5).get_center())
+	var n: int = l.level_frei()
+	var z := [["endlos", GLUT, "ENDLOSFLUG", "Flieg durch zehn Welten" if l.rekord == 0 else "Bestweite %s m" % zahl(l.rekord)], ["karte_%d" % (n + 1), GOLD, "PARKOUR", "Level %d von 10: %s" % [n + 1, Karten.LEVEL[n].name]], ["jagd", Color(0.95, 0.20, 0.10), "VERFOLGUNGSJAGD", "Lawine, Lava, Drache" if l.jagd_rekord == 0 else "Rekord %s m" % zahl(l.jagd_rekord)]]
+	for i in 3: var q := _menue_karte(i); _bild_karte(q, _bild(z[i][0]), z[i][1]); _t(z[i][2], q.position + Vector2(20, 78), 50); _t(z[i][3], q.position + Vector2(20, 110), 26, KNOCHEN, false, false)
+	var qp := _menue_karte(1); _stern(qp.position + Vector2(qp.size.x - 104, 34), 13, GOLD); _t("%d/30" % l.alle_sterne(), qp.position + Vector2(qp.size.x - 84, 44), 28, KNOCHEN)
+	_taste(_menue_karte(3), "Werkstatt", false, l.anzahl_kaufbar()); _taste(_menue_karte(4), "Shop", false); _t(_hinweis(), Vector2(m, g.y - r.y - 46), 26, Color(KNOCHEN, 0.85), true, false)
+
+func _zahnrad(c: Vector2) -> void:
+	_feld.draw_circle(c, 26, Color(NACHT, 0.38), true, -1, true)
+	for i in 8: var d := Vector2.RIGHT.rotated(i * PI / 4); _feld.draw_line(c + d * 8, c + d * 14.5, KNOCHEN, 5.5, true)
+	_feld.draw_arc(c, 8, 0, TAU, 30, KNOCHEN, 5, true)
+
+# ---------------------------------------------------------------- Shop, entworfen für 540 x 1120
+const REITER := [["helm", "Helme"], ["anzug", "Anzüge"], ["rauch", "Rauch"], ["schirm", "Schirme"]]
+var _reiter := 0; var _wahl := 0; var _shop_zeit := 9.0; var _shop_nein := false
+const BUEHNE := Rect2(17, 84, 506, 412)
+func oeffne_shop() -> void: _seit = 0.0; _waehle_reiter(_reiter)
+func _art() -> String: return REITER[_reiter][0]
+func _waehle_reiter(i: int) -> void: _reiter = i; _wahl = spiel.laden.getragen(_art()); _probe(); spiel.buehne.zeige(_art(), true)
+func _probe() -> void:   # Vorschau: die Auswahl, sonst was gerade getragen wird
+	var w := {}
+	for a in ["helm", "anzug", "rauch", "schirm"]: w[a] = _wahl if a == _art() else spiel.laden.getragen(a)
+	spiel.buehne.zieh_an(w.helm, w.anzug, w.rauch, w.schirm)
+func auf_buehne(p: Vector2) -> bool: return BUEHNE.has_point(_wt().affine_inverse() * p)
+func _reiter_feld(i: int) -> Rect2: return Rect2(17 + i * 127.5, 510, 123, 56)
+func _ware(i: int) -> Rect2: return Rect2(17 + (i % 3) * 171.5, 580 + (i / 3) * 214, 163, 204)
+func _tippe_shop(p0: Vector2) -> void:
+	var p := _wt().affine_inverse() * p0
+	if p.distance_to(Vector2(42, 48)) < 44: start_bild_gewuenscht.emit(); return
+	for i in 4: if _reiter_feld(i).has_point(p): _waehle_reiter(i); return
+	for i in 6: if _ware(i).has_point(p): _wahl = i; _probe(); return
+	if Rect2(17, 1022, 506, 88).has_point(p) and spiel.laden.getragen(_art()) != _wahl:
+		var vor: int = spiel.laden.geld; nehmen_gewuenscht.emit(_art(), _wahl); _shop_nein = spiel.laden.getragen(_art()) != _wahl; _shop_zeit = 0.0
+		if spiel.laden.geld < vor: _texte.clear()
+
+func _bedingung(w: Dictionary) -> String: return "ab %s m Bestweite" % zahl(w.ab) if w.has("ab") else "ab %d Sternen" % w.sterne if w.has("sterne") else zahl(w.geld)
+func _haken(c: Vector2, f: Color) -> void: _feld.draw_circle(c, 15, f, true, -1, true); _feld.draw_polyline(PackedVector2Array([c + Vector2(-7, 0), c + Vector2(-2, 6), c + Vector2(7, -6)]), NACHT, 4, true)
+func _zeichne_shop() -> void:
+	var l: Laden = spiel.laden; var g := _feld.size; _feld.draw_rect(Rect2(Vector2.ZERO, g), Color(0.105, 0.055, 0.045)); _feld.draw_set_transform_matrix(_wt())
+	_feld.draw_polyline(PackedVector2Array([Vector2(48, 32), Vector2(30, 48), Vector2(48, 64)]), KNOCHEN, 5, true); _t("SHOP", Vector2(76, 65), 52)
+	var gb := _fett.get_string_size(zahl(l.geld), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; _betrag(l.geld, Vector2(523 - gb - 36, 61), 38, GOLD); var sx := "%d" % l.alle_sterne(); var sb := _fett.get_string_size(sx, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; var x0 := 523 - gb - 62 - sb; _t(sx, Vector2(x0, 61), 38, GOLD); _stern(Vector2(x0 - 20, 48), 15, GOLD)
+	# Bühne mit drehbarem Modell
+	_kasten(BUEHNE, Color(0.25, 0.13, 0.10), Color(KNOCHEN, 0.18), 2, 18); var mi := BUEHNE.get_center()
+	for i in 7: _feld.draw_circle(mi, 200.0 - i * 26.0, Color(1.0, 0.52, 0.25, 0.035), true, -1, true)
+	_feld.draw_texture_rect_region(spiel.buehne.get_texture(), BUEHNE.grow(-2), Rect2(0, 0, 620, 620.0 * (BUEHNE.size.y - 4) / (BUEHNE.size.x - 4)))
+	var w: Dictionary = Laden.SHOP[_art()][_wahl]; _t(w.name, Vector2(38, 134), 46); _t(REITER[_reiter][1], Vector2(38, 162), 25, Color(KNOCHEN, 0.65), false, false)
+	if _seit < 6.0: _t("Ziehen zum Drehen", Vector2(mi.x, 482), 24, Color(KNOCHEN, 0.6 * smoothstep(6.0, 5.0, _seit)), true, false)
+	for i in 4: var q := _reiter_feld(i); var an := i == _reiter; _kasten(q, GLUT if an else Color(0.20, 0.10, 0.08), GLUT if an else Color(KNOCHEN, 0.18), 2, 14); _t(REITER[i][1], q.get_center() + Vector2(0, 10), 29, NACHT if an else KNOCHEN, true, true, false)
+	for i in 6:
+		var q := _ware(i); var v: Dictionary = Laden.SHOP[_art()][i]; var hat := l.gehoert(_art(), i); var traegt: bool = l.getragen(_art()) == i; var an := i == _wahl; var kann: bool = hat or (v.has("geld") and l.geld >= v.geld)
+		_kasten(q, Color(0.30, 0.15, 0.10) if an else Color(0.19, 0.10, 0.08), GOLD if an else Color(KNOCHEN, 0.16), 4 if an else 2, 16); var b := _bild("shop_%s_%d" % [_art(), i]); if b != null: _feld.draw_texture_rect(b, Rect2(q.position + Vector2(6, 6), Vector2(151, 124)), false, Color.WHITE if hat or v.has("geld") else Color(0.55, 0.55, 0.6))
+		_t(v.name, q.position + Vector2(81, 158), 26, KNOCHEN, true, true, false); var c := q.position + Vector2(81, 189)
+		if traegt: _t("angelegt", c, 23, GOLD, true, false, false); _haken(q.position + Vector2(141, 24), GOLD)
+		elif hat: _t("gehört dir", c, 23, Color(KNOCHEN, 0.7), true, false, false)
+		elif v.has("geld"): _betrag(v.geld, c, 26, GOLD if kann else Color(KNOCHEN, 0.55), true)
+		elif v.has("sterne"): _stern(c + Vector2(-20, -8), 11, GOLD); _t("%d" % v.sterne, c + Vector2(-4, 1), 26, KNOCHEN, false, true, false); _schloss(q.position + Vector2(141, 24))
+		else: _t("ab %s m" % zahl(v.ab), c, 24, KNOCHEN, true, false, false); _schloss(q.position + Vector2(141, 24))
+	var kq := Rect2(17, 1022, 506, 84); var hat2 := l.gehoert(_art(), _wahl); var wackel := 6.0 * sin(_shop_zeit * 45.0) * maxf(0.0, 1.0 - _shop_zeit * 3.0) if _shop_nein else 0.0; kq.position.x += wackel
+	if l.getragen(_art()) == _wahl: _taste(kq, "ANGELEGT", false)
+	elif hat2: _taste(kq, "ANLEGEN", true)
+	elif w.has("geld"):
+		var geht: bool = l.geld >= w.geld; _taste(kq, "KAUFEN FÜR " + zahl(w.geld) if geht else "NOCH %s MÜNZEN" % zahl(w.geld - l.geld), geht)
+	elif w.has("sterne"): _taste(kq, "NOCH %d STERNE IM PARKOUR" % (w.sterne - l.alle_sterne()), false)
+	else: _taste(kq, _bedingung(w).to_upper(), false)
+	_feld.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+# ---------------------------------------------------------------- Verfolgungsjagd
+func _zeichne_jagd(g: Vector2, r: Vector2, m: float) -> void:
+	_verlauf(0, r.x + 150, 0.42, 0.0); var b := _t(zahl(int(spiel.strecke)), Vector2(24, r.x + 46), 54); _t("m", Vector2(30 + b, r.x + 46), 30, KNOCHEN, false, false); _tempolinien(g)
+	var v: float = spiel.vorsprung; var nah := clampf(1.0 - v / 45.0, 0.0, 1.0); var puls := 0.5 + 0.5 * sin(_seit * (6.0 + 12.0 * nah)); var rot := Color(1.0, 0.16, 0.06)
+	if spiel.ueber <= 0 and spiel.vorspann <= 0:
+		# Rückspiegel, seitenverkehrt wie ein echter
+		var q := Rect2(m - 154, r.x + 74, 308, 112); _kasten(q.grow(6), Color(0.07, 0.05, 0.05), KNOCHEN.lerp(rot, nah), 3, 20); _feld.draw_set_transform(Vector2(q.end.x, q.position.y), 0.0, Vector2(-1, 1)); _feld.draw_texture_rect(spiel.rueckspiegel.get_texture(), Rect2(Vector2.ZERO, q.size), false); _feld.draw_set_transform_matrix(Transform2D.IDENTITY)
+		_t("%d m Vorsprung" % maxi(0, ceili(v)), Vector2(m, q.end.y + 38), 32, KNOCHEN.lerp(rot, nah * (0.6 + 0.4 * puls)), true)
+		if nah > 0.25:
+			var a := (nah - 0.25) * (0.35 + 0.25 * puls)
+			for k in 2: var x0 := 0.0 if k == 0 else g.x; var x1 := 90.0 if k == 0 else g.x - 90.0; _feld.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, g.y), Vector2(x0, g.y)]), PackedColorArray([Color(rot, a), Color(rot, 0), Color(rot, 0), Color(rot, a)]))
+			_feld.draw_polygon(PackedVector2Array([Vector2(0, g.y), Vector2(g.x, g.y), Vector2(g.x, g.y - 190), Vector2(0, g.y - 190)]), PackedColorArray([Color(rot, a), Color(rot, a), Color(rot, 0), Color(rot, 0)]))
+		if v < 14.0 and spiel.zustand == spiel.FLUG: _t("ER HAT DICH GLEICH!" if spiel.jaeger.art == "drache" else "SCHNELLER!", Vector2(m, g.y * 0.36), 52, Color(rot, 0.55 + 0.45 * puls), true)
+		if not spiel._ball.is_empty() and spiel._ball.t < 1.0:   # hier schlägt der Feuerball ein
+			var bl: Dictionary = spiel._ball; var o: Vector3 = spiel._ort(spiel._s + 2.0, bl.x, bl.h); var k: Camera3D = spiel.kamera
+			if not k.is_position_behind(o):
+				var p := k.unproject_position(o) * (g / get_viewport().get_visible_rect().size); var gr := lerpf(150.0, 74.0, bl.t); _feld.draw_arc(p, gr, 0, TAU, 50, Color(rot, 0.9), 6, true)
+				for i in 4: var d := Vector2.RIGHT.rotated(i * PI / 2 + PI / 4); _feld.draw_line(p + d * gr * 0.8, p + d * gr * 1.2, Color(rot, 0.9), 6, true)
+	_zeichne_knoepfe(g, r, m)
+
+func _zeichne_jagd_ende(g: Vector2, r: Vector2, m: float) -> void:
+	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.66 * smoothstep(0.0, 0.6, _seit))); var y := maxf(r.x + 100, g.y * 0.14); var e: Dictionary = spiel.ergebnis
+	_t("ERWISCHT!", Vector2(m, y), 92, KNOCHEN, true); _t({lawine = "Von der Lawine verschluckt", lava = "Von der Lavawelle überrollt", drache = "Vom Drachen geschnappt"}[spiel.jaeger.art], Vector2(m, y + 42), 32, GOLD, true, false)
+	_t(zahl(int(spiel.strecke)) + " m", Vector2(m, y + 162), 110, GLUT, true); _t("Neuer Rekord!" if spiel.neuer_rekord else "Rekord %s m" % zahl(spiel.laden.jagd_rekord), Vector2(m, y + 204), 32, GOLD if spiel.neuer_rekord else KNOCHEN, true, false)
+	var z := [["Strecke", e.strecke], ["%d Ringe" % spiel.ringe_ok, e.ringe]]
+	for i in 2: var yy := y + 268 + i * 44; _t(z[i][0], Vector2(m - 190, yy), 30, KNOCHEN, false, false); var tx: String = "+" + zahl(z[i][1]); _t(tx, Vector2(m + 190 - _fett.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, yy), 30, GOLD)
+	_betrag(int(e.gesamt * smoothstep(0.0, 1.0, (_seit - 0.5) / 0.9)), Vector2(m, y + 400), 70, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, y + 440), 28, KNOCHEN, true, false)
+	if _seit > 0.8: _taste(_end_knopf(0), "NOCHMAL", true); _taste(_end_knopf(1), "HAUPTMENÜ", false); _zeichne_film_knopf()
+
+# ---------------------------------------------------------------- Wiederholung
+func _zeichne_film(g: Vector2, r: Vector2, m: float) -> void:
+	var h := g.y * 0.105; var a := smoothstep(0.0, 0.5, _seit) * h
+	_feld.draw_rect(Rect2(0, 0, g.x, a), Color.BLACK); _feld.draw_rect(Rect2(0, g.y - a, g.x, a), Color.BLACK)
+	if spiel._film_laedt: return
+	var y := h + 44.0; _feld.draw_circle(Vector2(38, y - 11), 9, Color(1.0, 0.15, 0.08, 0.45 + 0.55 * float(fmod(_seit, 1.0) < 0.6)), true, -1, true); _t("WIEDERHOLUNG", Vector2(58, y), 32)
+	if spiel.film.lupe: _t("ZEITLUPE", Vector2(m, g.y - h - 34), 40, GOLD, true)
+	_feld.draw_line(Vector2(24, g.y - h + 22), Vector2(g.x - 24, g.y - h + 22), Color(KNOCHEN, 0.25), 5, true); _feld.draw_line(Vector2(24, g.y - h + 22), Vector2(24 + (g.x - 48) * spiel.film.anteil(), g.y - h + 22), GLUT, 5, true); _t("Tippen zum Überspringen", Vector2(m, g.y - h + 66), 27, Color(KNOCHEN, 0.8), true, false)
 
 var _bilder := {}
 func _bild(n: String) -> Texture2D:
@@ -450,11 +562,14 @@ func _zeichne_parkour(g: Vector2, r: Vector2, m: float) -> void:
 	_feld.draw_line(Vector2(x0, y), Vector2(x0 + br * an.call(spiel._s), y), GOLD, 5, true)
 	for d in k.dinge: if d.art == "kontrolle": _feld.draw_circle(Vector2(x0 + br * an.call(d.s), y), 6, Color(0.3, 0.7, 1.0) if spiel._kp >= d.s else Color(KNOCHEN, 0.7), true, -1, true)
 	_stern(Vector2(x0 + br, y), 11, KNOCHEN); _tempolinien(g)
-	if spiel.zustand != spiel.FLUG: return
+	_zeichne_knoepfe(g, r, m)
+
+## Knöpfe und Warnungen, die Parkour und Jagd gemeinsam haben
+func _zeichne_knoepfe(g: Vector2, r: Vector2, m: float) -> void:
+	if spiel.zustand != spiel.FLUG or spiel.ueber > 0 or spiel.vorspann > 0: return
 	var c := _pause_mitte(); _feld.draw_circle(c, 26, Color(NACHT, 0.38), true, -1, true)
 	for x in [-7.0, 7.0]: _feld.draw_line(c + Vector2(x, -9), c + Vector2(x, 9), KNOCHEN, 5.0)
-	_wegweiser(g)
-	c = schub_mitte(); var voll: bool = spiel.ladung >= 1.0; var puls := 1.0 + (0.05 * sin(_seit * 7.0) if voll else 0.0); _feld.draw_circle(c, 50 * puls, Color(GLUT, 0.9) if voll or spiel.schub_zeit > 0 else Color(NACHT, 0.45), true, -1, true)
+	_wegweiser(g); c = schub_mitte(); var voll: bool = spiel.ladung >= 1.0; var puls := 1.0 + (0.05 * sin(_seit * 7.0) if voll else 0.0); _feld.draw_circle(c, 50 * puls, Color(GLUT, 0.9) if voll or spiel.schub_zeit > 0 else Color(NACHT, 0.45), true, -1, true)
 	_feld.draw_arc(c, 52 * puls, 0, TAU, 60, Color(KNOCHEN, 0.28), 6, true); _feld.draw_arc(c, 52 * puls, -PI / 2, -PI / 2 + TAU * clampf(spiel.ladung, 0.0, 1.0), 60, KNOCHEN, 6, true); _t("SCHUB", c + Vector2(0, 11), 30, NACHT if voll else Color(KNOCHEN, 0.8), true, true, false)
 	c = rolle_mitte(); var frei: bool = spiel._rolle_pause <= 0; _feld.draw_circle(c, 44, Color(NACHT, 0.45), true, -1, true); _feld.draw_arc(c, 45, 0, TAU, 50, Color(KNOCHEN, 0.85 if frei else 0.25), 4, true); _t("ROLLE", c + Vector2(0, 9), 25, Color(KNOCHEN, 0.95 if frei else 0.4), true, true, false)
 	if spiel.stick_da(): _zeichne_stick()
@@ -488,5 +603,5 @@ func _zeichne_parkour_ende(g: Vector2, r: Vector2, m: float) -> void:
 		if n < 9: _t("Level %d ist jetzt frei" % (n + 2) if spiel.laden.sterne_in(n + 1) == 0 else "", Vector2(m, y + 505), 30, KNOCHEN, true, false)
 		else: _t("Du hast alle Level geschafft!", Vector2(m, y + 505), 32, GOLD, true)
 	else:
-		_t("%d %%" % int(clampf((spiel._s - 60.0) / (spiel.kurs.ziel - 60.0), 0.0, 1.0) * 100.0), Vector2(m, y + 190), 130, GLUT, true); _t("der Strecke geschafft", Vector2(m, y + 234), 32, KNOCHEN, true, false); _t(Karten.LEVEL[n].tipp, Vector2(m, y + 310), 34, KNOCHEN, true)
-	if _seit > 0.8: var weiter: bool = spiel.geschafft and n < 9; _taste(_end_knopf(0), "NÄCHSTES LEVEL" if weiter else "NOCHMAL", true); _taste(_end_knopf(1), "NOCHMAL" if weiter else "LEVELAUSWAHL", false); _t("Zur Levelauswahl" if weiter else "", Vector2(m, _end_knopf(0).position.y - 22), 30, Color(KNOCHEN, 0.85), true, false)
+		_t("%d %%" % int(spiel.ende_anteil * 100.0), Vector2(m, y + 190), 130, GLUT, true); _t("der Strecke geschafft", Vector2(m, y + 234), 32, KNOCHEN, true, false); _t(Karten.LEVEL[n].tipp, Vector2(m, y + 310), 34, KNOCHEN, true)
+	if _seit > 0.8: var weiter: bool = spiel.geschafft and n < 9; _taste(_end_knopf(0), "NÄCHSTES LEVEL" if weiter else "NOCHMAL", true); _taste(_end_knopf(1), "NOCHMAL" if weiter else "LEVELAUSWAHL", false); _t("Zur Levelauswahl" if weiter else "", Vector2(m, _film_knopf().position.y - 22), 30, Color(KNOCHEN, 0.85), true, false); _zeichne_film_knopf()

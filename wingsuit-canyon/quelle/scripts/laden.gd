@@ -19,6 +19,16 @@ const ANZUEGE := [
 	{farbe = Color(0.02, 0.56, 0.70), akzent = Color(1.0, 0.33, 0.04), design = 0, ab = 0}, {farbe = Color(0.80, 0.06, 0.05), akzent = Color(1.0, 0.55, 0.05), design = 1, ab = 1200}, {farbe = Color(0.38, 0.72, 0.06), akzent = Color(0.95, 0.95, 0.88), design = 2, ab = 2400},
 	{farbe = Color(1.0, 0.70, 0.03), akzent = Color(0.95, 0.20, 0.05), design = 3, ab = 3600}, {farbe = Color(0.45, 0.12, 0.72), akzent = Color(1.0, 0.45, 0.85), design = 4, ab = 5000}, {farbe = Color(0.075, 0.08, 0.10), akzent = Color(0.10, 0.95, 1.0), design = 5, ab = 7500},
 ]
+## Shop: geld = Preis in Münzen, sterne = so viele Parkour-Sterne müssen gesammelt sein (sie werden nicht ausgegeben)
+const SHOP := {
+	helm = [{name = "Klassik", geld = 0}, {name = "Fliegerass", geld = 400}, {name = "Irokese", geld = 900}, {name = "Hai", geld = 1800}, {name = "Wikinger", sterne = 8}, {name = "Astronaut", sterne = 18}],
+	anzug = [{name = "Klassik", ab = 0}, {name = "Flammen", ab = 1200}, {name = "Pfeil", ab = 2400}, {name = "Wespe", ab = 3600}, {name = "Strahlen", ab = 5000}, {name = "Carbon", ab = 7500}],
+	rauch = [{name = "Rot", geld = 0}, {name = "Eisblau", geld = 300}, {name = "Giftgrün", geld = 600}, {name = "Feuer", geld = 1500}, {name = "Sternenstaub", sterne = 5}, {name = "Regenbogen", sterne = 14}],
+	schirm = [{name = "Klassik", geld = 0}, {name = "Himmel", geld = 350}, {name = "Wespe", geld = 800}, {name = "Pirat", geld = 1600}, {name = "Regenbogen", sterne = 10}, {name = "Gold", sterne = 24}],
+}
+var besitz := {helm = [0], rauch = [0], schirm = [0]}   ## gekaufte Teile
+var traegt := {helm = 0, rauch = 0, schirm = 0}         ## angelegte Teile, der Anzug steht in anzug
+var jagd_rekord := 0       ## beste Strecke in der Verfolgungsjagd
 var geld := 0
 var stufen := {}
 var rekord := 0            ## beste Strecke in Metern
@@ -37,6 +47,23 @@ var auto_stufe := -1       ## zuletzt gefundene Stufe der Automatik
 var stick_rechts := false
 var stick_groesse := 0     ## 0 klein, 1 mittel, 2 groß
 var stick_umgekehrt := false   ## true: Stick nach oben = Sturzflug
+
+func getragen(art: String) -> int: return anzug if art == "anzug" else traegt[art]
+func gehoert(art: String, i: int) -> bool:
+	var w: Dictionary = SHOP[art][i]
+	if w.has("ab"): return rekord >= w.ab
+	if w.has("sterne"): return alle_sterne() >= w.sterne
+	return besitz[art].has(i)
+## Kauft oder legt an; liefert "an", "gekauft" oder "" (geht nicht)
+func nimm(art: String, i: int) -> String:
+	var wie := "an"
+	if not gehoert(art, i):
+		var w: Dictionary = SHOP[art][i]
+		if not w.has("geld") or geld < w.geld: return ""
+		geld -= w.geld; besitz[art].append(i); wie = "gekauft"
+	if art == "anzug": anzug = i
+	else: traegt[art] = i
+	speichere(); return wie
 
 func _init() -> void:
 	for k in WAREN: stufen[k] = 0
@@ -116,7 +143,7 @@ func parkour_ergebnis(n: int, neu: Array, zeit: float) -> int:
 
 func speichere() -> void:
 	var c := ConfigFile.new()
-	for k in ["geld", "stufen", "fluege", "etappe", "anzug", "auftraege", "erledigt", "sterne", "zeiten"]: c.set_value("fortschritt", k, get(k))
+	for k in ["geld", "stufen", "fluege", "etappe", "anzug", "auftraege", "erledigt", "sterne", "zeiten", "besitz", "traegt", "jagd_rekord"]: c.set_value("fortschritt", k, get(k))
 	c.set_value("fortschritt", "bestweite", rekord); c.set_value("spiel", "ton", ton); c.set_value("spiel", "neigen", neigen); c.set_value("spiel", "stufe", empfindlich)
 	for k in ["stick_rechts", "stick_groesse", "stick_umgekehrt", "grafik", "auto_stufe"]: c.set_value("spiel", k, get(k))
 	c.save(DATEI)
@@ -126,6 +153,10 @@ func lade() -> void:
 		geld = c.get_value("fortschritt", "geld", 0); rekord = c.get_value("fortschritt", "bestweite", 0); fluege = c.get_value("fortschritt", "fluege", 0)
 		etappe = c.get_value("fortschritt", "etappe", 0); anzug = clampi(c.get_value("fortschritt", "anzug", 0), 0, ANZUEGE.size() - 1); erledigt = c.get_value("fortschritt", "erledigt", 0)
 		sterne = c.get_value("fortschritt", "sterne", {}); zeiten = c.get_value("fortschritt", "zeiten", {})
+		jagd_rekord = c.get_value("fortschritt", "jagd_rekord", 0); var be: Dictionary = c.get_value("fortschritt", "besitz", {}); var tr: Dictionary = c.get_value("fortschritt", "traegt", {})
+		for a in besitz:
+			for i in be.get(a, []): if i is int and i > 0 and i < SHOP[a].size() and not besitz[a].has(i): besitz[a].append(i)
+			var t: int = clampi(tr.get(a, 0), 0, SHOP[a].size() - 1); traegt[a] = t if gehoert(a, t) else 0
 		var s: Dictionary = c.get_value("fortschritt", "stufen", {})
 		for k in WAREN: stufen[k] = clampi(s.get(k, 0), 0, WAREN[k].max)
 		for a in c.get_value("fortschritt", "auftraege", []):

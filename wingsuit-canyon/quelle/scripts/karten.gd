@@ -85,6 +85,14 @@ const LEVEL := [
 		folge = "ring nadel2 tor wind rotor k bruecke pendel nadel2 tor fontaene2 k wind rotor laser2 tor nadel2 k schieber pendel rotor tor laser2 k nadel2 schieber tor rotor laser2 tor"},
 ]
 
+## Verfolgungsjagd: drei Etappen, danach wieder von vorn und schneller. level = Nummer in LEVEL für Karte und Licht
+const JAGD_LAENGE := 1500.0
+const JAGD := [
+	{jaeger = "lawine", level = 2, name = "LAWINE!", tipp = "Ringe bringen Vorsprung", vorrat = ["ring", "ring", "nadel", "nadel2", "tor", "bruecke", "kondor"]},
+	{jaeger = "lava", level = 4, name = "LAVAWELLE!", tipp = "Pass auf die Fontänen auf", vorrat = ["ring", "ring", "fontaene", "nadel2", "tor", "fontaene2", "bruecke"]},
+	{jaeger = "drache", level = 9, name = "DRACHE!", tipp = "Weich seinen Feuerbällen aus", vorrat = ["ring", "ring", "nadel2", "tor", "wind", "pendel", "rotor", "bruecke"]},
+]
+
 static func verlauf(namen: String) -> GradientTexture2D:
 	var f: Array = SCHICHTEN[namen]; var g := Gradient.new(); var o := PackedFloat32Array(); var c := PackedColorArray(); var n := f.size() * 3
 	for i in n + 1:   # drei Durchläufe mit etwas Unruhe, damit die Bänder nicht gleichmäßig wirken
