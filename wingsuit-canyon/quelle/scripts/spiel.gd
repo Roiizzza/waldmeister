@@ -55,7 +55,8 @@ const VORSPRUNG_START := 45.0; const VORSPRUNG_MAX := 72.0
 var welt := 0; var welt_ende := 0.0        ## Endlosflug: Nummer der Welt; Jagd: Nummer der Etappe
 var ueber := 0.0; var _gewechselt := false; var _tunnel: MeshInstance3D; var _portal_da := false
 var vorsprung := 55.0; var vorspann := 0.0; var jaeger: Jaeger; var rueckspiegel: SubViewport; var _rueckkamera: Camera3D; var _jx := 0.0; var _jh := 30.0; var _ball := {}; var _ball_in := 6.0; var _schrei_in := 5.0
-var film := Film.new(); var film_tempo := 1.0; var _film_laedt := false; var ende_anteil := 0.0; var buehne: Buehne
+var film := Film.new(); var film_tempo := 1.0; var _film_laedt := false; var ende_anteil := 0.0; var ende_pzeit := 0.0; var buehne: Buehne
+var fenster := false; var ende_zeit := 0.0; var fensterbild: SubViewport; var _fensterkamera: Camera3D   ## kleine Wiederholung auf dem Ergebnisbild
 var musik: Musik
 var canyon: Canyon; var flieger: Flieger; var hud: Hud
 var kamera: Camera3D; var spiegelbild: SubViewport; var spiegelkamera: Camera3D
@@ -83,14 +84,15 @@ func _ready() -> void:
 	flieger = Flieger.new(); add_child(flieger); flieger.baue(_mat_objekt, self); _kleide()
 	film.spiel = self; _baue_klang(); jaeger = Jaeger.new(); add_child(jaeger); jaeger.baue(_mat_objekt, load("res://assets/wasser.png"), _dunst.albedo_texture); jaeger.setze_art("lawine"); jaeger.visible = false
 	rueckspiegel = SubViewport.new(); rueckspiegel.size = Vector2i(330, 120); rueckspiegel.positional_shadow_atlas_size = 0; rueckspiegel.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(rueckspiegel); _rueckkamera = Camera3D.new(); _rueckkamera.environment = umwelt_spiegel; _rueckkamera.far = 190; _rueckkamera.fov = 48.0; rueckspiegel.add_child(_rueckkamera); _rueckkamera.make_current()
+	fensterbild = SubViewport.new(); fensterbild.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(fensterbild); _fensterkamera = Camera3D.new(); _fensterkamera.environment = umwelt; _fensterkamera.far = 420; _fensterkamera.near = 0.3; fensterbild.add_child(_fensterkamera); _fensterkamera.make_current()
 	buehne = Buehne.new(); add_child(buehne); buehne.baue(_mat_objekt); _baue_tunnel()
 	hud = Hud.new(); hud.spiel = self; add_child(hud)
-	hud.start_gewuenscht.connect(func(): modus = ENDLOS; starte()); hud.level_gewuenscht.connect(starte_level); hud.levelwahl_gewuenscht.connect(func(): zustand = LEVELWAHL; hud.neu())
+	hud.start_gewuenscht.connect(func(): modus = ENDLOS; starte()); hud.level_gewuenscht.connect(starte_level); hud.levelwahl_gewuenscht.connect(func(): _schliesse_fenster(); zustand = LEVELWAHL; hud.neu())
 	hud.neustart_gewuenscht.connect(neustart); hud.jagd_gewuenscht.connect(starte_jagd); hud.film_gewuenscht.connect(starte_film); hud.film_ende_gewuenscht.connect(beende_film); hud.shop_gewuenscht.connect(func(): zustand = SHOP; hud.oeffne_shop(); _shop_bild(true)); hud.schub_gewuenscht.connect(schub); hud.pause_gewuenscht.connect(pause); hud.rolle_gewuenscht.connect(func(): rolle(0.0))
 	hud.einstellung_gewuenscht.connect(_stelle_ein)
-	hud.werkstatt_gewuenscht.connect(func(): zustand = WERKSTATT; hud.neu())
+	hud.werkstatt_gewuenscht.connect(func(): _schliesse_fenster(); zustand = WERKSTATT; hud.neu())
 	hud.landen_gewuenscht.connect(func(): zustand = FLUG; _sichere(); gelandet = true; _ende())
-	hud.start_bild_gewuenscht.connect(func(): _shop_bild(false); _jagd_aus(); zustand = START; modus = ENDLOS; flieger.oeffne_schirm(false); _zurueck(); hud.neu())
+	hud.start_bild_gewuenscht.connect(func(): _schliesse_fenster(); _shop_bild(false); _jagd_aus(); zustand = START; modus = ENDLOS; flieger.oeffne_schirm(false); _zurueck(); hud.neu())
 	hud.kauf_gewuenscht.connect(func(k): _spiele("leben" if laden.kaufe(k) else "stoss", 1.2))
 	hud.nehmen_gewuenscht.connect(func(art, i):
 		var wie := laden.nimm(art, i)
@@ -261,6 +263,7 @@ func _lade_karte(name_: String, versatz: float, schmal: float) -> void:
 
 func starte_level(n: int) -> void:
 	if n > laden.level_frei(): return
+	_schliesse_fenster()
 	_jagd_aus(); modus = PARKOUR; zustand = FLUG; var l: Dictionary = Karten.LEVEL[n]; _raeume(); ueber = 0.0; _tunnel.visible = false; canyon.eile = false; film.leere()
 	_lade_karte(l.karte, l.versatz, l.get("schmal", Karten.KARTEN[l.karte].schmal)); kurs.baue(n, canyon)
 	strecke = 0; fang = 0; muenzen = 0; kraft_max = 1.0; kraft = 1.0; leben = 99; herzen = Parkour.HERZEN; ringe_ok = 0; ringe_weg = 0; pzeit = 0.0; geschafft = false; gelandet = false; am_boden = false; preisgeld = 0
@@ -288,7 +291,7 @@ func _unfall(text: String) -> void:
 	if zustand == FLUG: _zurueck_in = 0.75; tempo *= 0.35
 
 func _parkour_ende(gut: bool) -> void:
-	zustand = ENDE; geschafft = gut; ende_anteil = clampf((_s - 60.0) / (kurs.ziel - 60.0), 0.0, 1.0); schub_zeit = 0; wind = 0.0; naechster = {}
+	zustand = ENDE; geschafft = gut; ende_pzeit = pzeit; ende_anteil = clampf((_s - 60.0) / (kurs.ziel - 60.0), 0.0, 1.0); schub_zeit = 0; wind = 0.0; naechster = {}
 	if gut:
 		sterne_neu = [true, ringe_weg == 0, pzeit <= kurs.zielzeit()]; preisgeld = laden.parkour_ergebnis(kurs.nr, sterne_neu, pzeit)
 	flieger.oeffne_schirm(true); hud.neu(); _spiele("leben" if gut else "ende")
@@ -534,6 +537,7 @@ func _notification(was: int) -> void:
 		else: laden.speichere(); get_tree().quit()
 
 func starte() -> void:
+	_schliesse_fenster()
 	_jagd_aus(); zustand = FLUG; strecke = 0; fang = 0; muenzen = 0; kraft_max = laden.wirkung("kraft"); kraft = kraft_max; leben = int(laden.wirkung("schutz")); gelandet = false; am_boden = false; tore = 0; _tor_ab = 330.0 + katapult_weg(); _boden_frei = 0.0; _rekord_da = false; _rekord_alt = laden.rekord; katapult = laden.wirkung("start"); ladung = 0.3; kombo = 0; topf = 0; nah_zeit = 0; weg_zeit = 0; ringe = 0; bruecken = 0; rollen = 0; laengster = 0; schub_zeit = 0; _schutz = 1.5; _abschnitt = 0; _rolle = 0; _salto = 0
 	flieger.oeffne_schirm(false); lenkung.eiche(); _zurueck(); _h = 56.0; _vh = -8.0
 	hud.neu(); hud.ansage("GRAND CANYON", "Alle 1.000 m eine neue Welt"); _spiele("schub", 0.8)
@@ -562,6 +566,9 @@ func _process(dt: float) -> void:
 	Fluss.zeit = fmod(Fluss.zeit + dt, 3600.0); RenderingServer.global_shader_parameter_set("fluss_zeit", Fluss.zeit)
 	if zustand == SHOP: buehne.bewege(dt); return
 	if zustand == FILM: _zeige_film(dt); return
+	ende_zeit = ende_zeit + dt if zustand == ENDE else 0.0
+	if ende_zeit > 2.3 and not fenster and film.da(): _oeffne_fenster()
+	if fenster: _zeige_film(dt); return
 	if zustand == FLUG and ueber > 0: _im_tunnel(dt); return
 	if zustand == FLUG and _zurueck_in > 0:   # trudeln, dann an den Kontrollpunkt
 		_zurueck_in -= dt; _s += tempo * dt * 0.4; _h = maxf(canyon.boden(_s, _x) + 0.8, _h - 7.0 * dt); hud.blende = clampf(1.0 - _zurueck_in / 0.35, 0.0, 1.0); hud.blende_aus = true
@@ -986,6 +993,7 @@ func _fuelle_welt() -> void:
 # ---------------------------------------------------------------- Verfolgungsjagd
 const RING_PLUS := 3.0
 func starte_jagd() -> void:
+	_schliesse_fenster()
 	_shop_bild(false); modus = JAGD; zustand = FLUG; _raeume(); ueber = 0.0; _tunnel.visible = false; canyon.eile = false; film.leere(); welt = 0
 	strecke = 0; fang = 0; muenzen = 0; kraft_max = 1.0; kraft = 1.0; leben = 99; ringe_ok = 0; ringe_weg = 0; pzeit = 0.0; geschafft = false; gelandet = false; am_boden = false; katapult = 0.0; ladung = 0.4; kombo = 0; topf = 0; nah_zeit = 0; weg_zeit = 0; schub_zeit = 0; _boden_frei = 0.0; _phase = 0.0; _s = 60.0; _s_start = 60.0; _zurueck_in = 0.0; _rolle = 0; _salto = 0; vorsprung = VORSPRUNG_START; _ein = Vector2.ZERO; wind = 0.0
 	flieger.oeffne_schirm(false); lenkung.eiche(); _loslassen(); _lade_etappe(); canyon.aktualisiere(_s, true); hud.neu(); _beginne_etappe(); _setze(0.016); _kamera(1.0); _licht()
@@ -1060,7 +1068,20 @@ func _vorspann_kamera() -> void:
 # ---------------------------------------------------------------- Wiederholung
 func starte_film() -> void:
 	if not film.da(): return
-	zustand = FILM; _film_laedt = true; hud.blende = 1.0; hud.blende_aus = false; hud.neu()
+	zustand = FILM; hud.neu()
+	if fenster: _fenster_aus()   # läuft im Großformat einfach weiter
+	else: _film_laedt = true
+	if _film_laedt: hud.blende = 1.0; hud.blende_aus = false
+
+## Kleines Fenster auf dem Ergebnisbild: eigenes Bild derselben Welt, die große Ansicht ruht so lange
+func _oeffne_fenster() -> void:
+	fenster = true; _film_laedt = true; film.ende(); var q: Rect2 = hud.film_fenster(); var k: float = float(get_window().size.y) / hud._feld.size.y * (STUFEN[_stufe].skala if mobil() else 1.0)
+	fensterbild.size = Vector2i((q.size * k).clamp(Vector2(160, 90), Vector2(960, 540))); fensterbild.render_target_update_mode = SubViewport.UPDATE_ALWAYS; get_viewport().disable_3d = true
+	spiegelbild.render_target_update_mode = SubViewport.UPDATE_DISABLED; _mat_wasser.set_shader_parameter("spiegel_an", 0.0)
+func _fenster_aus() -> void: fenster = false; fensterbild.render_target_update_mode = SubViewport.UPDATE_DISABLED; get_viewport().disable_3d = false; _setze_stufe()
+func _schliesse_fenster() -> void:
+	ende_zeit = 0.0
+	if fenster: _fenster_aus(); beende_film()
 
 func _zeige_film(dt: float) -> void:
 	if _film_laedt:
@@ -1071,13 +1092,17 @@ func _zeige_film(dt: float) -> void:
 		if not canyon.bereit(_s, 4): return
 		_film_laedt = false; canyon.eile = false; hud.blende_aus = true
 	canyon.halte_ab = _s - 90.0
-	if not film.spiele(dt): beende_film(); return
+	if not film.spiele(dt):
+		if fenster: film.ende(); _film_laedt = true   # von vorn
+		else: beende_film()
+		return
 	canyon.aktualisiere(_s); _bewege_knall(dt * film_tempo)
 	if modus == JAGD: _setze_jaeger(dt * film_tempo)
 	_spiegle(); _wetter_blitz(dt)
+	if fenster: _fensterkamera.global_transform = kamera.global_transform; _fensterkamera.fov = kamera.fov * 0.86
 
 func beende_film() -> void:
-	film.ende(); zustand = ENDE; canyon.eile = false; canyon.halte_ab = INF; jaeger.visible = false; _raeume(); hud.blende_aus = true; schub_zeit = 0; _vx = 0.0; _vh = 0.0; _schutz = 0.0; flieger.oeffne_schirm(true); hud._seit = 5.0; hud.leuchte(Color(0.12, 0.06, 0.045)); _setze(0.016); _kamera(1.0)
+	film.ende(); _film_laedt = false; ende_zeit = 0.0; hud.hell(); zustand = ENDE; canyon.eile = false; canyon.halte_ab = INF; jaeger.visible = false; _raeume(); hud.blende_aus = true; schub_zeit = 0; _vx = 0.0; _vh = 0.0; _schutz = 0.0; flieger.oeffne_schirm(true); hud._seit = 5.0; hud.leuchte(Color(0.12, 0.06, 0.045)); _setze(0.016); _kamera(1.0)
 
 # ---------------------------------------------------------------- Bild
 func _kamera(dt: float) -> void:

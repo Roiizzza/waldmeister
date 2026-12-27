@@ -2786,6 +2786,22 @@
    "art": "neu",
    "text": "Im neuen Shop gibt es Helme, Anzüge, Rauch und Fallschirme mit Bild und drehbarer 3D-Vorschau.",
    "von": "Claude"
+  },
+  {
+   "datum": "2026-12-27",
+   "zeit": "01:06",
+   "spiel": "wingsuit-canyon",
+   "art": "besser",
+   "text": "Die Wiederholung läuft nach dem Flug von selbst in einem kleinen Fenster, Tippen zeigt sie groß.",
+   "von": "Claude"
+  },
+  {
+   "datum": "2026-12-27",
+   "zeit": "01:06",
+   "spiel": "wingsuit-canyon",
+   "art": "fix",
+   "text": "Die Zeit auf dem Parkour-Ergebnis ändert sich nicht mehr, wenn die Wiederholung läuft.",
+   "von": "Claude"
   }
  ]
 }

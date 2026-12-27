@@ -13,8 +13,8 @@ var zeit := 0.0; var lupe := false; var laeuft := false
 var _seit := 0.0; var _uhr := 0.0; var _i := 0; var _di := 0
 var _kam := 0; var _kam_zeit := 0.0; var _kam_ort := Vector3.ZERO; var _kam_seite := 1.0; var _folge := 0; var _blick := Vector3.ZERO; var _weich := Vector3.ZERO; var _lupe_zeit := 0.0
 
-func leere() -> void: bilder.clear(); dinge.clear(); _uhr = 0.0; _seit = 1.0
-func da() -> bool: return bilder.size() > 60
+func leere() -> void: bilder.clear(); dinge.clear(); laeuft = false; _uhr = 0.0; _seit = 1.0
+func da() -> bool: return bilder.size() > 20 and bilder[-1][T] - bilder[0][T] > 2.5
 
 func nimm(dt: float) -> void:
 	_uhr += dt; _seit += dt

@@ -16,7 +16,7 @@ Wingsuit-Flug durch den Grand Canyon, Hochformat, für Godot 4.5 oder neuer (Com
 
 **Shop:** Helme, Anzüge, Rauch und Fallschirme, rein fürs Aussehen. Preise und Sterne stehen in `SHOP` in `scripts/laden.gd`. Sterne werden nicht ausgegeben. Die Artikelbilder heißen `assets/bild_shop_<art>_<nummer>.jpg`.
 
-**Wiederholung:** `scripts/film.gd` zeichnet die letzten 50 Sekunden auf und spielt sie mit wechselnden Kameras ab.
+**Wiederholung:** `scripts/film.gd` zeichnet die letzten 50 Sekunden auf und spielt sie mit wechselnden Kameras ab. Sie läuft nach dem Flug von selbst in einem kleinen Fenster auf dem Ergebnisbild, Tippen zeigt sie groß.
 
 **Parkour:** Zehn Level auf zehn Karten (Grand Canyon, Nebelwald, Eisfjord, Großstadt, Vulkan, Kristallhöhle, Himmelsinseln, Tempel, Neonstadt, Sturmnacht). Jeder Ring zählt. Drei Herzen (`HERZEN` in `scripts/parkour.gd`), Kontrollpunkte, drei Sterne je Level. Das nächste Level öffnet sich erst, wenn das vorige geschafft ist. Upgrades wirken hier nicht, damit die Level für alle gleich schwer sind. Aufbau, Tempo und Reihenfolge der Hindernisse stehen in `LEVEL` in `scripts/karten.gd`, die Farben und das Gelände in `KARTEN`, das Licht in `LICHT`.
 

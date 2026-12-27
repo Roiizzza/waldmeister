@@ -44,7 +44,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	if blende_aus: blende = maxf(0.0, blende - dt * 3.0)
-	_titel_zeit += dt; _gekauft_zeit += dt; _blitz = maxf(0.0, _blitz - dt * 2.5); _leuchte.a = maxf(0.0, _leuchte.a - dt * 2.6); _shop_zeit += dt; _seit += dt
+	_titel_zeit += dt; _gekauft_zeit += dt; _blitz = maxf(0.0, _blitz - dt * 2.5); _leuchte.a = maxf(0.0, _leuchte.a - dt * 2.6); _shop_zeit += dt; _dicht = move_toward(_dicht, 1.0 if spiel.zustand == spiel.ENDE and spiel.film.da() and (spiel.ende_zeit > 1.8 or spiel.fenster) else 0.0, dt * 2.5); _seit += dt
 	for t in _texte: t[2] += dt
 	_texte = _texte.filter(func(t): return t[2] < 1.2)
 	_feld.queue_redraw()
@@ -146,7 +146,7 @@ func beruehrt(p: Vector2) -> bool:
 			elif _menue_karte(5).has_point(p): einstellungen = true
 		spiel.LEVELWAHL: _tippe_level(p)
 		spiel.ENDE:
-			if _seit > 0.8 and spiel.film.da() and _film_knopf().has_point(p): film_gewuenscht.emit()
+			if spiel.fenster and film_fenster().has_point(p): film_gewuenscht.emit()
 			elif _seit > 0.8 and spiel.modus == spiel.JAGD:
 				if _end_knopf(0).has_point(p): neustart_gewuenscht.emit()
 				elif _end_knopf(1).has_point(p): start_bild_gewuenscht.emit()
@@ -156,7 +156,7 @@ func beruehrt(p: Vector2) -> bool:
 				elif _end_knopf(1).has_point(p):
 					if weiter: neustart_gewuenscht.emit()
 					else: levelwahl_gewuenscht.emit()
-				elif weiter and absf(p.y - _film_knopf().position.y + 32) < 32: levelwahl_gewuenscht.emit()
+				elif weiter and absf(p.y - _end_knopf(0).position.y + 32) < 32: levelwahl_gewuenscht.emit()
 			elif _seit > 0.8:
 				if _end_knopf(0).has_point(p): werkstatt_gewuenscht.emit()
 				elif _end_knopf(1).has_point(p): start_gewuenscht.emit()
@@ -169,10 +169,27 @@ func _werkstatt_knopf() -> Rect2:
 	return Rect2(_feld.size.x * 0.5 - 170, _feld.size.y - _rand().y - 348.0, 340, 72)
 func _end_knopf(i: int) -> Rect2:
 	return Rect2(_feld.size.x * 0.5 - 200, _feld.size.y - _rand().y - 186.0 + i * 88, 400, 76)
-func _film_knopf() -> Rect2: return Rect2(_feld.size.x * 0.5 - 200, _feld.size.y - _rand().y - 270.0, 400, 72)
-func _zeichne_film_knopf() -> void:
+## Wiederholung im kleinen Fenster, zwischen Ergebnis und Knöpfen
+var _unten := 600.0; var _dicht := 0.0      ## Unterkante des Ergebnisses; wie weit der Hintergrund zugezogen ist
+func hell() -> void: _dicht = 0.0
+func film_fenster() -> Rect2:
+	var bis := _end_knopf(0).position.y - (66.0 if spiel.modus == spiel.PARKOUR and spiel.geschafft and spiel.kurs.nr < 9 else 18.0); var von := _unten + 18.0; var h := clampf(bis - von, 100.0, 262.0); var b := minf(h * 1.72, _feld.size.x - 48.0); h = b / 1.72
+	return Rect2(_feld.size.x * 0.5 - b * 0.5, (von + bis - h) * 0.5, b, h)
+func _zeichne_fenster() -> void:
 	if not spiel.film.da(): return
-	var q := _film_knopf(); _taste(q, "   WIEDERHOLUNG", false); var c := q.position + Vector2(62, q.size.y * 0.5); _feld.draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -14), c + Vector2(15, 0), c + Vector2(-9, 14)]), GOLD)
+	var q := film_fenster(); var a := smoothstep(0.55, 1.0, _dicht)
+	if a <= 0: return
+	_kasten(q.grow(4), Color(0.05, 0.03, 0.03, a), Color(KNOCHEN, 0.75 * a), 3, 10)
+	if spiel.fenster and not spiel._film_laedt: _feld.draw_texture_rect(spiel.fensterbild.get_texture(), q, false)
+	var p := q.position + Vector2(20, 24); _feld.draw_circle(p, 6, Color(1.0, 0.15, 0.08, a * (1.0 if fmod(_seit, 1.0) < 0.6 else 0.4)), true, -1, true); _t("ZEITLUPE" if spiel.film.lupe and spiel.fenster else "WIEDERHOLUNG", p + Vector2(14, 8), 22, Color(KNOCHEN, a))
+	if spiel.fenster and not spiel._film_laedt: _feld.draw_line(Vector2(q.position.x, q.end.y - 2), Vector2(q.position.x + q.size.x * spiel.film.anteil(), q.end.y - 2), GLUT, 4)
+	var c := q.end - Vector2(24, 26)   # Zeichen für „groß zeigen“
+	for d in [Vector2(1, -1), Vector2(-1, 1)]: _feld.draw_polyline(PackedVector2Array([c + d * 9 - Vector2(d.x * 9, 0), c + d * 9, c + d * 9 - Vector2(0, d.y * 9)]), Color(KNOCHEN, a), 3, true)
+
+## Ergebnis auf kurzen Bildschirmen etwas kleiner, damit das Fenster Platz hat
+func _ergebnis_anfang(g: Vector2) -> float:
+	var k := clampf(g.y / 1130.0, 0.74, 1.0); _feld.draw_set_transform(Vector2(g.x * 0.5 * (1.0 - k), 0), 0.0, Vector2(k, k)); return k
+func _ergebnis_ende(unten: float, k: float) -> void: _feld.draw_set_transform_matrix(Transform2D.IDENTITY); _unten = unten * k
 
 func _taste(q: Rect2, text: String, stark: bool, marke := 0) -> void:
 	var st := StyleBoxFlat.new(); st.bg_color = GLUT if stark else Color(NACHT, 0.72); st.set_corner_radius_all(int(q.size.y * 0.5))
@@ -378,8 +395,8 @@ func _zeichne_meldungen(g: Vector2, r: Vector2, m: float) -> void:
 		_knopf_ton(_ton_mitte())
 
 func _zeichne_endlos_ende(g: Vector2, r: Vector2, m: float) -> void:
-	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.66 * smoothstep(0.0, 0.6, _seit)))
-	var y := maxf(r.x + 90, g.y * 0.12); var e: Dictionary = spiel.ergebnis
+	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, maxf(0.66 * smoothstep(0.0, 0.6, _seit), _dicht)))
+	var k := _ergebnis_anfang(g); var y := maxf(r.x + 90, g.y * 0.12); var e: Dictionary = spiel.ergebnis
 	_t("GELANDET" if spiel.gelandet else "BODENKONTAKT" if spiel.am_boden else "NOTSCHIRM!", Vector2(m, y), 84, KNOCHEN, true)
 	_t(zahl(int(spiel.strecke)) + " m", Vector2(m, y + 98), 100, GLUT, true)
 	_t("Neue Bestweite!" if spiel.neuer_rekord else "Bestweite " + zahl(spiel.rekord) + " m", Vector2(m, y + 138), 31, GOLD if spiel.neuer_rekord else KNOCHEN, true, false)
@@ -392,7 +409,8 @@ func _zeichne_endlos_ende(g: Vector2, r: Vector2, m: float) -> void:
 		_t(z[i][0], Vector2(m - 190, yy), 29, Color(KNOCHEN, ein), false, false); var tx: String = ("+" if z[i][1] >= 0 else "−") + zahl(absi(z[i][1])); var tf := GOLD if z[i][1] >= 0 else GLUT; _t(tx, Vector2(m + 190 - _fett.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, yy), 30, Color(tf, ein))
 	var ys := y + 196 + z.size() * 42 + 48; var zaehl := smoothstep(0.0, 1.0, (_seit - 0.7) / 0.9)
 	_betrag(int(e.gesamt * zaehl), Vector2(m, ys), 74, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, ys + 38), 28, KNOCHEN, true, false)
-	if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0); _zeichne_film_knopf()
+	_ergebnis_ende(ys + 44, k); _zeichne_fenster()
+	if _seit > 0.8: var n: int = spiel.laden.anzahl_kaufbar(); _taste(_end_knopf(0), "WERKSTATT", n > 0, n); _taste(_end_knopf(1), "NOCHMAL SPRINGEN", n == 0)
 
 # ---------------------------------------------------------------- Hauptmenü
 ## 0 Endlosflug, 1 Parkour, 2 Jagd, 3 Werkstatt, 4 Shop, 5 Einstellungen (Zahnrad)
@@ -490,13 +508,14 @@ func _zeichne_jagd(g: Vector2, r: Vector2, m: float) -> void:
 	_zeichne_knoepfe(g, r, m)
 
 func _zeichne_jagd_ende(g: Vector2, r: Vector2, m: float) -> void:
-	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.66 * smoothstep(0.0, 0.6, _seit))); var y := maxf(r.x + 100, g.y * 0.14); var e: Dictionary = spiel.ergebnis
+	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, maxf(0.66 * smoothstep(0.0, 0.6, _seit), _dicht))); var k := _ergebnis_anfang(g); var y := maxf(r.x + 100, g.y * 0.14); var e: Dictionary = spiel.ergebnis
 	_t("ERWISCHT!", Vector2(m, y), 92, KNOCHEN, true); _t({lawine = "Von der Lawine verschluckt", lava = "Von der Lavawelle überrollt", drache = "Vom Drachen geschnappt"}[spiel.jaeger.art], Vector2(m, y + 42), 32, GOLD, true, false)
 	_t(zahl(int(spiel.strecke)) + " m", Vector2(m, y + 162), 110, GLUT, true); _t("Neuer Rekord!" if spiel.neuer_rekord else "Rekord %s m" % zahl(spiel.laden.jagd_rekord), Vector2(m, y + 204), 32, GOLD if spiel.neuer_rekord else KNOCHEN, true, false)
 	var z := [["Strecke", e.strecke], ["%d Ringe" % spiel.ringe_ok, e.ringe]]
 	for i in 2: var yy := y + 268 + i * 44; _t(z[i][0], Vector2(m - 190, yy), 30, KNOCHEN, false, false); var tx: String = "+" + zahl(z[i][1]); _t(tx, Vector2(m + 190 - _fett.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, yy), 30, GOLD)
 	_betrag(int(e.gesamt * smoothstep(0.0, 1.0, (_seit - 0.5) / 0.9)), Vector2(m, y + 400), 70, GOLD, true); _t("Kontostand " + zahl(spiel.laden.geld), Vector2(m, y + 440), 28, KNOCHEN, true, false)
-	if _seit > 0.8: _taste(_end_knopf(0), "NOCHMAL", true); _taste(_end_knopf(1), "HAUPTMENÜ", false); _zeichne_film_knopf()
+	_ergebnis_ende(y + 446, k); _zeichne_fenster()
+	if _seit > 0.8: _taste(_end_knopf(0), "NOCHMAL", true); _taste(_end_knopf(1), "HAUPTMENÜ", false)
 
 # ---------------------------------------------------------------- Wiederholung
 func _zeichne_film(g: Vector2, r: Vector2, m: float) -> void:
@@ -593,15 +612,16 @@ func _wegweiser(g: Vector2) -> void:
 	var z := p.clamp(rahmen.position, rahmen.end); var r := (p - z).normalized(); var q := r.orthogonal(); _feld.draw_colored_polygon(PackedVector2Array([z + r * 26, z - r * 10 + q * 20, z - r * 10 - q * 20]), Color(0.6, 1.0, 0.35, 0.95))
 
 func _zeichne_parkour_ende(g: Vector2, r: Vector2, m: float) -> void:
-	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, 0.66 * smoothstep(0.0, 0.6, _seit))); var y := maxf(r.x + 100, g.y * 0.14); var n: int = spiel.kurs.nr
+	_feld.draw_rect(Rect2(Vector2.ZERO, g), Color(NACHT, maxf(0.66 * smoothstep(0.0, 0.6, _seit), _dicht))); var k := _ergebnis_anfang(g); var y := maxf(r.x + 100, g.y * 0.14); var n: int = spiel.kurs.nr
 	_t("GESCHAFFT!" if spiel.geschafft else "KEINE HERZEN MEHR", Vector2(m, y), 88 if spiel.geschafft else 66, KNOCHEN, true); _t("Level %d: %s" % [n + 1, Karten.LEVEL[n].name], Vector2(m, y + 44), 32, GOLD, true, false)
 	if spiel.geschafft:
 		for i in 3: var auf := smoothstep(0.0, 1.0, (_seit - 0.35 - i * 0.3) / 0.25); var c := Vector2(m + (i - 1) * 124, y + 134 - (16 if i == 1 else 0)); _stern(c, 50, Color(NACHT, 0.6)); if spiel.sterne_neu[i]: _stern(c, 50 * auf, GOLD)
-		var z := [["Ziel erreicht", ""], ["Kein Ring verpasst", "%d/%d" % [spiel.ringe_ok, spiel.kurs.ringe]], ["Unter " + uhr(spiel.kurs.zielzeit()), uhr(spiel.pzeit)]]
+		var z := [["Ziel erreicht", ""], ["Kein Ring verpasst", "%d/%d" % [spiel.ringe_ok, spiel.kurs.ringe]], ["Unter " + uhr(spiel.kurs.zielzeit()), uhr(spiel.ende_pzeit)]]
 		for i in 3: var yy := y + 256 + i * 50; var f := KNOCHEN if spiel.sterne_neu[i] else Color(KNOCHEN, 0.5); _stern(Vector2(m - 186, yy - 10), 14, GOLD if spiel.sterne_neu[i] else Color(KNOCHEN, 0.25)); _t(z[i][0], Vector2(m - 158, yy), 31, f, false, false); _t(z[i][1], Vector2(m + 195 - _fett.get_string_size(z[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 31).x, yy), 31, f)
 		if spiel.preisgeld > 0: _betrag(spiel.preisgeld, Vector2(m, y + 460), 60, GOLD, true)
 		if n < 9: _t("Level %d ist jetzt frei" % (n + 2) if spiel.laden.sterne_in(n + 1) == 0 else "", Vector2(m, y + 505), 30, KNOCHEN, true, false)
 		else: _t("Du hast alle Level geschafft!", Vector2(m, y + 505), 32, GOLD, true)
 	else:
 		_t("%d %%" % int(spiel.ende_anteil * 100.0), Vector2(m, y + 190), 130, GLUT, true); _t("der Strecke geschafft", Vector2(m, y + 234), 32, KNOCHEN, true, false); _t(Karten.LEVEL[n].tipp, Vector2(m, y + 310), 34, KNOCHEN, true)
-	if _seit > 0.8: var weiter: bool = spiel.geschafft and n < 9; _taste(_end_knopf(0), "NÄCHSTES LEVEL" if weiter else "NOCHMAL", true); _taste(_end_knopf(1), "NOCHMAL" if weiter else "LEVELAUSWAHL", false); _t("Zur Levelauswahl" if weiter else "", Vector2(m, _film_knopf().position.y - 22), 30, Color(KNOCHEN, 0.85), true, false); _zeichne_film_knopf()
+	_ergebnis_ende((y + 514) if spiel.geschafft else (y + 322), k); _zeichne_fenster()
+	if _seit > 0.8: var weiter: bool = spiel.geschafft and n < 9; _taste(_end_knopf(0), "NÄCHSTES LEVEL" if weiter else "NOCHMAL", true); _taste(_end_knopf(1), "NOCHMAL" if weiter else "LEVELAUSWAHL", false); _t("Zur Levelauswahl" if weiter else "", Vector2(m, _end_knopf(0).position.y - 22), 30, Color(KNOCHEN, 0.85), true, false)
