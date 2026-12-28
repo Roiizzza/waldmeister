@@ -43,3 +43,7 @@ Die Startseite zeigt das Protokoll (filterbar nach Spiel, Art und Person) und de
 ## Canyon Race
 
 Rennen mit Buggy, Mountainbike, Wingsuit und Kajak. Web-Export aus Godot 4.5.1 (ohne Threads), Quelltext in `canyon-race/quelle/`, Spielstand in `canyon-race-stand.cfg`.
+
+## Flyboard Fjord
+
+`flyboard-fjord/` ist ein Godot-4.5.1-Web-Export (ohne Threads), Quelle in `flyboard-fjord/quelle/`. Jetski-Flyboard mit Rennen und Freestyle. Spielstand: `flyboard-fjord-stand.cfg`.
