@@ -56,7 +56,8 @@
   "colorado-rafting": "Colorado Rafting",
   "wingsuit-canyon": "Wingsuit Canyon",
   "canyon-race": "Canyon Race",
-  "flyboard-fjord": "Flyboard Fjord"
+  "flyboard-fjord": "Flyboard Fjord",
+  "steilhang-crew": "Steilhang Crew"
  },
  "eintraege": [
   {
@@ -2810,6 +2811,14 @@
    "spiel": "flyboard-fjord",
    "art": "neu",
    "text": "Neues Spiel: Jetski-Flyboard im Fjord mit Gashebel, Neigen, Rennen durch 12 Tore gegen drei Gegner und Freestyle mit Salto, Schraube und Delfinsprung.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-28",
+   "zeit": "09:29",
+   "spiel": "steilhang-crew",
+   "art": "neu",
+   "text": "Neues Holzfäller-Spiel: Fällen, Seilkran, Verladen, Holztruck, Hubschrauber und Sumpfbergung in einer Saison gegen drei Trupps",
    "von": "Roiizzza (mit Claude)"
   }
  ]

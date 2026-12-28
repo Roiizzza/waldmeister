@@ -47,3 +47,6 @@ Rennen mit Buggy, Mountainbike, Wingsuit und Kajak. Web-Export aus Godot 4.5.1 (
 ## Flyboard Fjord
 
 `flyboard-fjord/` ist ein Godot-4.5.1-Web-Export (ohne Threads), Quelle in `flyboard-fjord/quelle/`. Jetski-Flyboard mit Rennen und Freestyle. Spielstand: `flyboard-fjord-stand.cfg`.
+
+## Steilhang Crew
+Holzfäller-Spiel in Godot (Querformat): sechs Einsätze und eine Saison gegen drei Trupps. Ordner `steilhang-crew/`, Quellen in `steilhang-crew/quelle/`.
