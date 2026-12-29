@@ -30,6 +30,8 @@ var salto_v := 0.0
 var grab_zeit := 0.0
 var grab := false
 var grabs: Array = []
+var ziel_dreh := NAN     # Stellung, in die sich der Fahrer selbst dreht
+var ziel_salto := NAN
 var pipe_kurs := 0.0
 var pipe_flug := false
 var rail := {}
@@ -239,6 +241,8 @@ func _abheben(gesprungen: bool) -> void:
 	dreh_v = 0.0
 	salto = 0.0
 	salto_v = 0.0
+	ziel_dreh = NAN
+	ziel_salto = NAN
 	grab_zeit = 0.0
 	grabs = []
 	grab = false
@@ -275,15 +279,24 @@ func _flug(dt: float, e: Eingabe) -> void:
 		grabs.append(GRABS[grabs.size() % GRABS.size()])
 	if grab:
 		grab_zeit += dt
-	# Landehilfe, wenn man loslässt: dreht zur nächsten sauberen Stellung
-	if sx == 0.0:
-		var ziel := roundf(dreh / PI) * PI
-		if absf(dreh - ziel) < (0.85 if landehilfe else 0.3):
-			dreh = move_toward(dreh, ziel, (3.6 if landehilfe else 1.2) * dt)
-	if sy == 0.0:
-		var ziel2 := roundf(salto / TAU) * TAU
-		if absf(salto - ziel2) < (1.1 if landehilfe else 0.4):
-			salto = move_toward(salto, ziel2, (4.5 if landehilfe else 1.5) * dt)
+	# Stick losgelassen: der Fahrer dreht sich selbst in die Landestellung – wenn die Zeit reicht
+	var t := flugzeit() - 0.06 if sx == 0.0 or sy == 0.0 else 0.0
+	if sx != 0.0:
+		ziel_dreh = NAN
+	else:
+		if is_nan(ziel_dreh):
+			ziel_dreh = _landestellung(dreh, dreh_v, PI, 9.0, 0.3, t)
+		if not is_nan(ziel_dreh):
+			dreh = _hindrehen(dreh, ziel_dreh, dreh_v, 9.0, t, dt)
+			dreh_v = 0.0
+	if sy != 0.0:
+		ziel_salto = NAN
+	else:
+		if is_nan(ziel_salto):
+			ziel_salto = _landestellung(salto, salto_v, TAU, 8.5, 0.25, t)
+		if not is_nan(ziel_salto):
+			salto = _hindrehen(salto, ziel_salto, salto_v, 8.5, t, dt)
+			salto_v = 0.0
 	for r in p.rails:
 		if s >= r.s - 0.8 and s <= r.s + r.l - 1.0 and absf(x - r.x) < (1.2 if r.art == "box" else 0.95):
 			var rh: float = p.rail_hoehe(r, s)
@@ -312,6 +325,42 @@ func _flug(dt: float, e: Eingabe) -> void:
 			_crash("In die Spalte gestürzt!" if not p.spalten.is_empty() else "Gegen die Kante!")
 			return
 		_landen(b)
+
+## Sekunden bis zum Aufkommen (Flugbahn vorausgerechnet)
+func flugzeit() -> float:
+	var t := 0.0
+	var h := y
+	var v := vy
+	while t < 4.0:
+		t += 0.03
+		v -= G * 0.03
+		h += v * 0.03
+		if v < 0.0 and h <= p.boden(x + vx * t, s + vs * t):
+			break
+	return t
+
+## Welche saubere Stellung (Vielfaches von "schritt_w") ist noch zu schaffen?
+## Wer schon weit genug gedreht hat, dreht zu Ende, sonst geht es zurück. NAN = keine.
+func _landestellung(winkel: float, schwung: float, schritt_w: float, max_tempo: float, weiter_ab: float, t: float) -> float:
+	var naechste := roundf(winkel / schritt_w) * schritt_w
+	var richtung := signf(schwung) if absf(schwung) > 0.5 else signf(winkel - naechste)
+	if richtung == 0.0:
+		return naechste
+	var k := winkel / schritt_w
+	var zurueck := (floorf(k) if richtung > 0.0 else ceilf(k)) * schritt_w
+	var vor := zurueck + richtung * schritt_w
+	var ziele := [vor, zurueck] if absf(winkel - zurueck) > schritt_w * weiter_ab else [zurueck, vor]
+	if not landehilfe:
+		# ohne Landehilfe nur noch das letzte Stück
+		ziele = [naechste] if absf(winkel - naechste) <= 0.3 else []
+	for ziel in ziele:
+		if absf(ziel - winkel) <= max_tempo * maxf(t, 0.0):
+			return ziel
+	return NAN
+
+func _hindrehen(winkel: float, ziel: float, schwung: float, max_tempo: float, t: float, dt: float) -> float:
+	var noetig := absf(ziel - winkel) / maxf(t, dt)
+	return move_toward(winkel, ziel, clampf(maxf(noetig * 1.25, absf(schwung)), 5.0, max_tempo) * dt)
 
 ## Wie schief stünde man, wenn man jetzt landet? 0 = perfekt, ab 1 = Sturz
 func landung_fehler() -> float:
