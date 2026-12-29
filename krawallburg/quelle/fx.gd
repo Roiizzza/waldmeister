@@ -5,6 +5,7 @@ extends Node3D
 var sounds := {}
 var players: Array = []
 var muted := false
+var music: AudioStreamPlayer
 
 func _init() -> void:
 	sounds["jump"] = _tone([[300.0, 640.0, 0.14]], 0.0, 0.25)
@@ -23,6 +24,53 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
+	sounds["boing"] = _tone([[180.0, 720.0, 0.22]], 0.0, 0.4)
+	sounds["dive"] = _tone([[420.0, 180.0, 0.16]], 0.7, 0.25)
+	sounds["boost"] = _tone([[300.0, 1200.0, 0.35]], 0.25, 0.3)
+	sounds["berry"] = _tone([[988.0, 988.0, 0.06], [1319.0, 1319.0, 0.14]], 0.0, 0.28)
+	sounds["check"] = _tone([[660.0, 660.0, 0.08], [880.0, 880.0, 0.16]], 0.0, 0.22)
+	sounds["respawn"] = _tone([[200.0, 900.0, 0.3]], 0.0, 0.2)
+	music = AudioStreamPlayer.new()
+	music.stream = _music()
+	music.volume_db = -13.0
+	add_child(music)
+	music.play()
+
+func set_muted(m: bool) -> void:
+	muted = m
+	music.stream_paused = m
+
+# Eigene kleine Schleife: Bass auf den Schlägen, hüpfende Melodie, Schellen.
+func _music() -> AudioStreamWAV:
+	var rate := 16000
+	var step := int(rate * 0.214)
+	var mel := [72, 0, 76, 79, 0, 76, 74, 0, 77, 0, 81, 77, 74, 0, 71, 0, 72, 76, 79, 0, 84, 0, 79, 76, 81, 0, 79, 77, 76, 74, 72, 0]
+	var bass := [48, 48, 53, 53, 48, 48, 55, 55]
+	var data := PackedByteArray()
+	data.resize(step * mel.size() * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in mel.size():
+		var f := 440.0 * pow(2.0, (mel[i] - 69) / 12.0)
+		var fb := 440.0 * pow(2.0, (bass[i / 4] - 69 + (7 if i % 4 == 2 else 0)) / 12.0)
+		for j in step:
+			var t := float(j) / rate
+			var k := float(j) / step
+			var v := 0.0
+			if mel[i] > 0:
+				v += signf(sin(TAU * f * t)) * 0.09 * (1.0 - k) * minf(1.0, j / 60.0)
+			if i % 2 == 0:
+				v += asin(sin(TAU * fb * t)) * 0.22 * (1.0 - k * 0.8) * minf(1.0, j / 80.0)
+			else:
+				v += rng.randf_range(-1, 1) * 0.07 * pow(1.0 - k, 6.0)
+			data.encode_s16((i * step + j) * 2, int(clampf(v, -1, 1) * 30000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = step * mel.size()
+	return w
 
 func _tone(parts: Array, noise: float, vol: float) -> AudioStreamWAV:
 	var rate := 22050

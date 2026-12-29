@@ -85,15 +85,16 @@ static func shader(code: String) -> ShaderMaterial:
 	m.shader = _cache[code]
 	return m
 
-# Figuren: Vertexfarben, Fresnel-Randlicht und vorgetäuschtes Gegenlicht.
+# Figuren: Vertexfarben (facettiert), Fresnel-Randlicht und vorgetäuschtes Gegenlicht.
 const CHARACTER := """
 shader_type spatial;
+render_mode cull_disabled;
 void fragment() {
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	ALBEDO = c;
-	ROUGHNESS = 0.65;
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = vec3(1.0, 0.55, 0.25) * f * 0.55 + c * 0.08;
+	ROUGHNESS = 0.6;
+	float f = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
+	EMISSION = vec3(1.0, 0.6, 0.35) * f * 0.45 + c * 0.14;
 }
 """
 
@@ -122,11 +123,11 @@ void fragment() {
 	vec2 b = texture(noise_tex, wpos.xz * 0.11 - vec2(TIME * 0.02, TIME * 0.03)).rg;
 	vec2 d = (a + b - 1.0);
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	vec3 base = mix(vec3(0.01, 0.12, 0.14), vec3(0.03, 0.27, 0.27), a.r);
+	vec3 base = mix(vec3(0.0, 0.22, 0.36), vec3(0.02, 0.46, 0.55), a.r);
 	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + d * 0.05;
 	vec3 refl = mix(vec3(0.55, 0.35, 0.28), texture(reflection_tex, uv).rgb, use_reflection);
 	ALBEDO = base * (1.0 - f * 0.6);
-	EMISSION = refl * (0.12 + f * 0.55) + vec3(1.0, 0.75, 0.4) * smoothstep(0.34, 0.5, d.x * d.y * 4.0 + 0.1) * 0.5;
+	EMISSION = refl * (0.04 + f * 0.32) + base * 0.25 + vec3(1.0, 0.75, 0.4) * smoothstep(0.34, 0.5, d.x * d.y * 4.0 + 0.1) * 0.5;
 	ROUGHNESS = 0.12;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(d.x, 0.0, d.y, 0.0)).xyz * 0.5);
 }
@@ -195,7 +196,7 @@ void fragment() {
 	float ang = atan(s.y, s.x);
 	float rays = pow(0.5 + 0.5 * sin(ang * 17.0 + sin(ang * 7.0 + TIME * 0.3) * 2.0), 3.0);
 	c += vec3(1.0, 0.7, 0.35) * rays * smoothstep(1.3, 0.1, length(s)) * 0.13;
-	c *= 1.0 - edge * 0.38;
+	c *= 1.0 - edge * 0.26;
 	COLOR = vec4(c, 1.0);
 }
 """
@@ -242,3 +243,34 @@ static func leaf_texture(key: String, blades: bool) -> ImageTexture:
 						img.set_pixel(clampi(int(cx) + x, 0, 127), clampi(int(cy) + y, 0, 127), col)
 	_cache[key] = _tex(img)
 	return _cache[key]
+
+# Mesh-Merging: alle unbewegten Teile gleichen Materials zu Stücken zusammenfassen (weniger Draw Calls).
+static func merge_static(parent: Node3D, chunk := 45.0) -> void:
+	var groups := {}
+	for n in parent.get_children():
+		if not n is MeshInstance3D or n.has_meta("dyn") or n.get_child_count() > 0 or n.mesh.get_surface_count() != 1:
+			continue
+		var key := [n.material_override, n.mesh is PrimitiveMesh, int(floor(n.position.z / chunk)), n.cast_shadow]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(n)
+	for key in groups:
+		var list: Array = groups[key]
+		if list.size() < 2:
+			continue
+		var center := Vector3(0, 0, (key[2] + 0.5) * chunk)
+		var st := SurfaceTool.new()
+		for n in list:
+			var t: Transform3D = n.transform
+			t.origin -= center
+			st.append_from(n.mesh, 0, t)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = key[0]
+		mi.cast_shadow = key[3]
+		mi.position = center
+		mi.visibility_range_end = 165.0 if list[0].visibility_range_end > 0.0 else 0.0
+		parent.add_child(mi)
+		for n in list:
+			parent.remove_child(n)
+			n.free()

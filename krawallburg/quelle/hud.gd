@@ -18,7 +18,13 @@ var stick_id := -1
 var stick_from := Vector2.ZERO
 var stick := Vector2.ZERO
 var jump_pressed := false
+var jump_held := false
 var dive_pressed := false
+var jump_id := -1
+var look_id := -1
+var look := Vector2.ZERO      # seit dem letzten Bild gewischt
+var dots: Array = []          # [Fortschritt 0..1, Farbe, ist Spieler]
+var berries := 0
 var playing := false
 var touch_ui := false
 
@@ -45,7 +51,7 @@ func _ready() -> void:
 	root.add_child(pad)
 	top = _label(30)
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_top = 96
+	top.offset_top = 82
 	root.add_child(top)
 	big = _label(96)
 	big.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -57,9 +63,9 @@ func _ready() -> void:
 	bar.offset_right = -16
 	bar.offset_top = 16
 	root.add_child(bar)
-	quality_btn = button("Grafik: Hoch", func(): action.emit("quality"), 24)
+	quality_btn = button("Grafik: Hoch", func(): action.emit("quality"), 20)
 	bar.add_child(quality_btn)
-	sound_btn = button("Ton: An", func(): action.emit("sound"), 24)
+	sound_btn = button("Ton: An", func(): action.emit("sound"), 20)
 	bar.add_child(sound_btn)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -122,30 +128,48 @@ func row() -> HBoxContainer:
 
 func _buttons() -> Array:
 	var s := root.size
-	return [Vector2(s.x - 105, s.y - 135), Vector2(s.x - 245, s.y - 90)]
+	return [Vector2(s.x - 105, s.y - 140), Vector2(s.x - 250, s.y - 92)]
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		touch_ui = true
 		if e.pressed and playing:
 			var b := _buttons()
-			if e.position.distance_to(b[0]) < 90:
+			if e.position.distance_to(b[0]) < 95:
 				jump_pressed = true
-			elif e.position.distance_to(b[1]) < 66:
+				jump_held = true
+				jump_id = e.index
+			elif e.position.distance_to(b[1]) < 68:
 				dive_pressed = true
-			elif e.position.x < root.size.x * 0.65 and e.position.y > 180:
-				stick_id = e.index
-				stick_from = e.position
+			elif e.position.y > 220:
+				if e.position.x < root.size.x * 0.5:
+					stick_id = e.index
+					stick_from = e.position
+					stick = Vector2.ZERO
+				else:
+					look_id = e.index
+		elif not e.pressed:
+			if e.index == stick_id:
+				stick_id = -1
 				stick = Vector2.ZERO
-		elif not e.pressed and e.index == stick_id:
-			stick_id = -1
-			stick = Vector2.ZERO
-	elif e is InputEventScreenDrag and e.index == stick_id:
-		stick = ((e.position - stick_from) / 80.0).limit_length(1.0)
-	elif e is InputEventKey and e.pressed and not e.echo:
+			if e.index == jump_id:
+				jump_id = -1
+				jump_held = false
+			if e.index == look_id:
+				look_id = -1
+	elif e is InputEventScreenDrag:
+		if e.index == stick_id:
+			stick = ((e.position - stick_from) / 80.0).limit_length(1.0)
+		elif e.index == look_id or e.index == jump_id:
+			look += e.relative
+	elif e is InputEventMouseMotion and not touch_ui and e.button_mask != 0:
+		look += e.relative
+	elif e is InputEventKey and not e.echo:
 		if e.physical_keycode == KEY_SPACE:
-			jump_pressed = true
-		elif e.physical_keycode in [KEY_SHIFT, KEY_E]:
+			jump_held = e.pressed
+			if e.pressed:
+				jump_pressed = true
+		elif e.pressed and e.physical_keycode in [KEY_SHIFT, KEY_E]:
 			dive_pressed = true
 
 func move_input() -> Vector2:
@@ -160,23 +184,47 @@ func move_input() -> Vector2:
 		v.y += 1
 	return v.limit_length(1.0)
 
+func take_look() -> Vector2:
+	var l := look
+	look = Vector2.ZERO
+	return l
+
 func reset_touch() -> void:
 	stick_id = -1
+	look_id = -1
+	jump_id = -1
 	stick = Vector2.ZERO
+	look = Vector2.ZERO
 	jump_pressed = false
+	jump_held = false
 	dive_pressed = false
 
 func _draw_pad() -> void:
-	if not playing or not touch_ui:
+	if not playing:
 		return
 	var s := root.size
-	var c := stick_from if stick_id >= 0 else Vector2(130, s.y - 130)
-	pad.draw_circle(c, 80, Color(1, 1, 1, 0.14))
-	pad.draw_arc(c, 80, 0, TAU, 40, Color(1, 1, 1, 0.5), 4)
-	pad.draw_circle(c + stick * 80, 36, Color(1, 0.82, 0.35, 0.85))
-	var b := _buttons()
 	var font := ThemeDB.fallback_font
-	for d in [[b[0], 76.0, "SPRUNG", Color(0.9, 0.3, 0.25, 0.75)], [b[1], 54.0, "HECHT", Color(0.15, 0.55, 0.7, 0.75)]]:
+	# Streckenanzeige
+	var w := minf(s.x - 60.0, 620.0)
+	var x0 := (s.x - w) * 0.5
+	pad.draw_line(Vector2(x0, 198), Vector2(x0 + w, 198), Color(0.1, 0.05, 0.18, 0.6), 12)
+	for d in dots:
+		var p := Vector2(x0 + w * d[0], 198)
+		if d[2]:
+			pad.draw_circle(p, 13, Color.WHITE)
+		pad.draw_circle(p, 10 if d[2] else 6, d[1])
+	pad.draw_rect(Rect2(x0 + w - 3, 184, 6, 28), Color.WHITE)
+	pad.draw_circle(Vector2(36, 36), 13, Color(1.0, 0.8, 0.15))
+	pad.draw_string_outline(font, Vector2(56, 46), str(berries), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(0.12, 0.05, 0.16))
+	pad.draw_string(font, Vector2(56, 46), str(berries), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+	if not touch_ui:
+		return
+	var c := stick_from if stick_id >= 0 else Vector2(130, s.y - 135)
+	pad.draw_circle(c, 82, Color(1, 1, 1, 0.14))
+	pad.draw_arc(c, 82, 0, TAU, 40, Color(1, 1, 1, 0.5), 4)
+	pad.draw_circle(c + stick * 82, 38, Color(1, 0.82, 0.35, 0.85))
+	var b := _buttons()
+	for d in [[b[0], 80.0, "SPRUNG", Color(0.9, 0.3, 0.4, 0.75)], [b[1], 56.0, "HECHT", Color(0.15, 0.55, 0.75, 0.75)]]:
 		pad.draw_circle(d[0], d[1], d[3])
 		pad.draw_string(font, d[0] + Vector2(-d[1], 8), d[2], HORIZONTAL_ALIGNMENT_CENTER, d[1] * 2, 24)
 

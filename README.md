@@ -53,4 +53,4 @@ Holzfäller-Spiel in Godot (Querformat): sechs Einsätze und eine Saison gegen d
 
 ## Krawallburg
 
-`krawallburg/` ist ein Godot-4.8-Web-Export (Compatibility-Renderer, ohne Threads), Quelle in `krawallburg/quelle/`. Spielshow-Parcours gegen Bots, Online-Modus folgt später. Die Figur wird unter `krawallburg-figur.json` gespeichert.
+`krawallburg/` ist ein Godot-4.8-Web-Export (Compatibility-Renderer, ohne Threads), Quelle in `krawallburg/quelle/`. Große Low-Poly-Parcours mit Rüblingen: vier Ausscheidungsrunden gegen 19 Bots, Online-Modus folgt später. Die Figur wird unter `krawallburg-figur.json` gespeichert.
