@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Geisterelixier</title>
+<meta name="claude:search" content="Ein 3D-Sortierspiel in einer Alchemistenwerkstatt, gebaut mit Godot 4. Man tippt Trankflaschen mit freiem Pfeilweg an; auf Sockeln sammeln sie passende Elementgeister von einer kreisenden Messingrinne. Mit Kristallen, Eis- und Nebelflaschen, drei Werkzeugen, Gold und Kater. Bunte Werkstatt mit Lichterkette, Wimpeln und Abendlicht. Farbsortier- und Pfeilpuzzle, ähnlich Bus-Jam-Spielen.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:wght@700&family=Alegreya+Sans:wght@500;800&display=swap">
+<style>
+:root{--plum:#3a1c66;--deep:#170d22;--brass:#e0a35a;--milk:#fff3df;--teal:#0b7f93;--lime:#7fc93f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--milk);color-scheme:dark;font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;position:relative;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2{font:700 34px/1.05 Almendra,Georgia,serif;margin:0}
+button{font:800 16px/1.15 "Alegreya Sans",system-ui,sans-serif;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffe27a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+#top{position:absolute;top:0;left:50%;translate:-50% 0;width:min(100%,560px);display:flex;align-items:center;gap:8px;padding:8px 10px}
+#top>*{background:#3a1c66e6;border:2px solid var(--brass);border-radius:14px;height:46px}
+#lv{flex:1;display:grid;place-content:center;text-align:center;line-height:1.05}
+#lv b{font:700 20px/1 Almendra,Georgia,serif}#lv span{font-size:14px;color:#dcc5e6}
+#gold{display:flex;align-items:center;gap:6px;padding:0 12px;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+.ic{width:46px;display:grid;place-items:center;padding:0}.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.coin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a0,#f0a92c 60%,#b36a12);box-shadow:inset 0 0 0 2px #b36a1288;flex:none;display:inline-block}
+#say{position:absolute;left:50%;translate:-50% 0;bottom:98px;margin:0;background:var(--milk);color:#2a1838;border-radius:14px;padding:9px 15px;width:max-content;max-width:calc(100% - 28px);text-align:center;pointer-events:none;transition:opacity .2s;font-weight:500;line-height:1.25}
+#say.no{opacity:0}
+#combo{position:absolute;left:0;right:0;top:41%;text-align:center;font:700 46px/1 Almendra,Georgia,serif;color:#ffe27a;-webkit-text-stroke:7px #3a1450;paint-order:stroke fill;pointer-events:none;opacity:0}
+#combo.go{animation:co .95s ease-out}@keyframes co{0%{opacity:0;transform:scale(.4)}25%{opacity:1;transform:scale(1.15)}70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-34px)}}
+</style>
+<canvas id="canvas" tabindex="-1">Dein Browser kann das Spiel nicht darstellen.</canvas>
+<div id="top" hidden>
+  <button class="ic" id="menu" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 12h2M12 12h8M4 17h7M17 17h3"/><circle cx="16" cy="7" r="2.4"/><circle cx="9" cy="12" r="2.4"/><circle cx="14" cy="17" r="2.4"/></svg></button>
+  <div id="lv"><b id="ln">Rezept 1</b><span id="lb"></span></div>
+  <div id="gold" aria-label="Gold"><i class="coin"></i><span id="gn">0</span></div>
+</div>
+<p id="say" class="no" role="status"></p><div id="combo" aria-hidden="true"></div>
+
+<style>
+#bar{position:absolute;bottom:0;left:50%;translate:-50% 0;width:min(100%,560px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:6px 10px 12px}
+#bar button{position:relative;height:70px;border-radius:16px;border:2px solid var(--brass);background:var(--teal);box-shadow:inset 0 -6px #0003,0 3px 0 #0a0412;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;padding:0 2px 9px;font-size:14px}
+#bar button:active{translate:0 2px;box-shadow:inset 0 -3px #0003}
+#bar button.on{background:#ffe27a;color:#2a1838}
+#bar button:disabled{filter:saturate(.35) brightness(.7);cursor:default}
+#bar button:nth-child(2){background:#8a45d6}#bar button:nth-child(3){background:#d9480f}#bar button:nth-child(4){background:#c2257a}
+#bar svg{width:36px;height:36px}
+@media(max-width:430px){#bar button{font-size:13px}}
+#bar i{position:absolute;top:-7px;right:-5px;min-width:26px;height:26px;border-radius:13px;background:var(--lime);color:#17300a;border:2px solid var(--milk);font:800 14px/22px "Alegreya Sans",system-ui,sans-serif}
+</style>
+<div id="bar" hidden>
+  <button id="bw"><svg viewBox="0 0 36 36"><path d="M7 31 21 15" stroke="#8a4b8f" stroke-width="5" stroke-linecap="round"/><path d="m24 3 2.6 6 6.4.6-4.9 4.2 1.6 6.3L24 16.7 18.3 20l1.6-6.3L15 9.600l6.400-.6z" fill="#ffd34d" stroke="#a8650f" stroke-width="1.500" stroke-linejoin="round"/></svg>Zauberstab<i id="nw"></i></button>
+  <button id="bx" class="v"><svg viewBox="0 0 36 36"><path d="M4 9h28L21 21v8l-6 4V21z" fill="#bfe6ff" stroke="#37618f" stroke-width="1.800" stroke-linejoin="round"/><ellipse cx="18" cy="9" rx="14" ry="3.600" fill="#7cc4f0" stroke="#37618f" stroke-width="1.800"/></svg>Extra-Sockel<i id="nx"></i></button>
+  <button id="bu"><svg viewBox="0 0 36 36" fill="none" stroke="#ffcf7a" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19a11 11 0 1 0 3.500-8.500"/><path d="m6 5 4.500 6.500L18 9M19 13v7l4.500 2.500"/></svg>Zeitumkehr<i id="nu"></i></button>
+  <button id="bs" class="v"><svg viewBox="0 0 36 36"><path d="M12 9h12l-2 4c6 3 8 8 8 12 0 6-5 8-12 8S6 31 6 25c0-4 2-9 8-12z" fill="#c98a4b" stroke="#6b3d1a" stroke-width="1.800" stroke-linejoin="round"/><path d="M13 13h10" stroke="#ffe27a" stroke-width="2.600" stroke-linecap="round"/><circle cx="18" cy="23" r="5" fill="#ffd34d" stroke="#a8650f" stroke-width="1.500"/></svg>Laden</button>
+</div>
+
+<style>
+#dlg{position:absolute;inset:0;background:#0d0616b8;display:grid;place-items:center;padding:16px}
+#dlg section{width:min(100%,370px);max-height:100%;overflow:auto;background:#fbe9cc;color:#33183f;border-radius:20px;border:4px solid var(--brass);box-shadow:0 0 0 4px #5a2f1a,0 18px 40px #0009;padding:22px 20px 20px;text-align:center}
+#dlg p{margin:8px 0 16px}
+#dlg button{min-height:48px;border-radius:14px;background:#7a3fb5;color:#fff;padding:6px 14px}
+#dlg button:focus-visible{outline-color:#33183f}
+#dlg button:disabled{opacity:.45}
+#dlg .w{display:block;width:100%;margin-top:10px;font-size:18px}
+#dlg .alt{background:#e6cba4;color:#33183f}
+#dlg .row{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 0;border-top:2px solid #e6cba4}
+#dlg .row div{flex:1;line-height:1.25}#dlg .row div b{display:block;font-weight:800}
+#dlg .row button{flex:none;display:flex;align-items:center;gap:6px}
+#stars svg{width:62px;height:62px;margin:6px 1px 0}
+</style>
+<div id="dlg" role="dialog" aria-modal="true" aria-label="Fenster" hidden><section id="box"></section></div>
+
+<style>
+#load{position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,#55306f,#170d22 70%);display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;transition:opacity .5s}
+#load h1{font-size:52px}#load svg{width:170px;height:200px}
+#load p{margin:0;color:#e2cdeb;max-width:34ch}
+#liq{animation:sw 3s ease-in-out infinite alternate}@keyframes sw{to{transform:translateX(-24px)}}
+</style>
+<div id="load">
+  <svg viewBox="0 0 170 200" aria-hidden="true"><defs><clipPath id="cp"><path d="M68 40h34v40c30 10 50 34 50 62 0 34-28 50-67 50s-67-16-67-50c0-28 20-52 50-62z"/></clipPath></defs>
+  <path d="M68 40h34v40c30 10 50 34 50 62 0 34-28 50-67 50s-67-16-67-50c0-28 20-52 50-62z" fill="#e8dcff22"/><g clip-path="url(#cp)"><g id="lvl" transform="translate(0 190)"><path id="liq" d="M-10 0q15-9 30 0t30 0 30 0 30 0 30 0 30 0 30 0v190H-10z" fill="#ff8a2f"/></g></g>
+  <path d="M68 40h34v40c30 10 50 34 50 62 0 34-28 50-67 50s-67-16-67-50c0-28 20-52 50-62z" fill="none" stroke="#f3e6ff" stroke-width="5"/><path d="M36 138c2-18 12-30 26-37" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/><rect x="62" y="34" width="46" height="13" rx="5" fill="#e0a35a"/><path d="M71 34V14q14-7 28 0v20z" fill="#a4673a"/></svg>
+  <h1>Geisterelixier</h1><p id="lt">Der Kessel heizt vor …</p>
+</div>
+
+<script src="engine.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),load$=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const S=Object.assign({lv:1,max:1,gold:60,wand:2,extra:2,undo:3,snd:true,mus:true,q:null},load$('geisterelixier:save')||load$('geisterelixier')||{});
+const save=()=>{try{localStorage.setItem('geisterelixier:save',JSON.stringify(S))}catch{}};
+const cmd=s=>window.elxCmd?.(s);
+const PRICE={wand:120,extra:150,undo:50},NAME={wand:'Zauberstab',extra:'Extra-Sockel',undo:'Zeitumkehr'},INFO={wand:'Holt jede Flasche, auch eingeklemmt oder gefroren.',extra:'Öffnet den fünften Sockel in diesem Level.',undo:'Nimmt deinen letzten Zug zurück.'};
+let H={},used=0;
+
+/* ---------- Ton: alles live erzeugt ---------- */
+let ac,out,beat=0;
+function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();const d=ac.createDelay(1),f=ac.createGain(),w=ac.createGain();d.delayTime.value=.27;f.gain.value=.34;w.gain.value=.26;out.connect(ac.destination);out.connect(d);d.connect(f).connect(d);d.connect(w).connect(ac.destination);setInterval(music,430)}catch{return}}if(ac.state=='suspended')ac.resume()}
+addEventListener('pointerdown',audio,true);addEventListener('keydown',audio,true);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();cmd('pause:'+(document.hidden||!$('dlg').hidden?1:0))});
+function tone(f,t=0,d=.2,v=.08,type='sine',to){if(!ac||ac.state!='running')return;const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type=type;o.frequency.setValueAtTime(f,s);if(to)o.frequency.exponentialRampToValueAtTime(to,s+d);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(v,s+.008);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g).connect(out);o.start(s);o.stop(s+d+.03)}
+const glass=(f,v=.05,t=0)=>{tone(f,t,.5,v);tone(f*2.76,t,.25,v*.5);tone(f*5.4,t,.12,v*.3)};
+function noise(d,v,f){if(!ac||ac.state!='running')return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;g.gain.value=v;s.connect(q).connect(g).connect(out);s.start()}
+const P=[587,698,784,880,1047,1175,1397,1568];
+const FX={go:()=>{noise(.18,.16,900);tone(300,0,.16,.05,'triangle',620)},slide:()=>noise(.14,.12,600),no:()=>tone(170,0,.16,.1,'triangle',120),clink:()=>{glass(1900,.05);glass(2350,.03,.03)},crystal:()=>{noise(.3,.18,4200);[2100,2700,3300,2500].forEach((f,i)=>glass(f,.035,i*.05))},ice:()=>{noise(.25,.14,3000);glass(1500,.05)},pop:n=>tone(P[Math.min(7,n-1)]*.75,0,.11,.06,'sine',P[Math.min(7,n-1)]),land:()=>{glass(700,.05);tone(160,0,.1,.09,'triangle')},full:c=>{const k=2**(Math.min(c-1,7)/12);[587,880,1175].forEach((f,i)=>tone(f*k,i*.07,.35,.06));noise(.2,.05,5000)},undo:()=>tone(900,0,.5,.07,'triangle',220),open:()=>[392,587,784].forEach((f,i)=>tone(f,i*.08,.3,.06)),win:()=>[587,698,880,1175,1397,1760].forEach((f,i)=>{tone(f,i*.11,.6,.07);tone(f/2,i*.11,.5,.04,'triangle')}),lose:()=>[440,392,330,262].forEach((f,i)=>tone(f,i*.16,.4,.07,'triangle'))};
+const CH=[[147,[587,698,880,1047]],[117,[587,698,932,1175]],[175,[523,698,880,1047]],[131,[523,659,784,1047]]];
+function music(){if(!S.mus||document.hidden||!$('load').hidden)return;const[b,n]=CH[(beat>>4)%4],k=beat++%16;if(k==0||k==8)tone(b,0,2.6,.05,'triangle');if(k%2==0?Math.random()<.75:Math.random()<.25){const f=n[Math.random()*4|0]/(Math.random()<.4?2:1);tone(f,0,1.3,.02);tone(f*3,0,.3,.005)}}
+
+/* ---------- Anzeige ---------- */
+let st;function say(t,ms=2200){clearTimeout(st);$('say').textContent=t;$('say').classList.remove('no');st=setTimeout(()=>$('say').classList.add('no'),ms)}
+function hud(){$('ln').textContent='Rezept '+(H.lv||S.lv);$('lb').textContent=H.left==1?'noch 1 Flasche':`noch ${H.left??0} Flaschen`;$('gn').textContent=S.gold.toLocaleString('de-DE');for(const[k,i]of[['wand','nw'],['extra','nx'],['undo','nu']])$(i).textContent=S[k]||'+';$('bw').classList.toggle('on',!!H.mode);$('bx').disabled=!H.extra;$('bu').disabled=!H.undo}
+function open(html,bind){$('box').innerHTML=html;$('dlg').hidden=false;cmd('pause:1');for(const k in bind)$(k).onclick=bind[k];$('box').querySelector('button:not(:disabled)')?.focus({preventScroll:true})}
+function close(){$('dlg').hidden=true;cmd('pause:0')}
+function play(n){close();$('say').classList.add('no');S.lv=n;S.max=Math.max(S.max,n);used=0;save();cmd('start:'+n)}
+const coin='<i class="coin"></i>';
+function shop(back){open(`<h2>Zauberladen</h2><p>Du hast ${S.gold.toLocaleString('de-DE')} Gold. Neues verdienst du mit jedem Rezept.</p>${Object.keys(PRICE).map(k=>`<div class="row"><div><b>${NAME[k]}, ${S[k]} da</b>${INFO[k]}</div><button id="k${k}" ${S.gold<PRICE[k]?'disabled':''} aria-label="${NAME[k]} für ${PRICE[k]} Gold kaufen">${coin}${PRICE[k]}</button></div>`).join('')}<button class="w alt" id="x">Zurück</button>`,{kwand:()=>buy('wand',back),kextra:()=>buy('extra',back),kundo:()=>buy('undo',back),x:back||close})}
+function buy(k,back){S.gold-=PRICE[k];S[k]++;save();hud();glass(1300);shop(back)}
+function use(k){if(S[k]<1)return shop();if(k=='wand'){if(!H.mode)say('Wähle eine beliebige Flasche.',4000);cmd('wand:'+(H.mode?0:1));return}S[k]--;used++;save();cmd(k);hud()}
+function stuck(){const go=k=>()=>{S[k]--;used++;save();close();cmd(k);hud()};
+  open(`<h2>Alle Sockel voll</h2><p>Auf der Rinne kreist kein passender Geist mehr. Das Glasrohr zeigt, welche als Nächstes kommen.</p>${H.extra?`<button class="w" id="a" ${S.extra?'':'disabled'}>Extra-Sockel öffnen (${S.extra})</button>`:''}<button class="w" id="b" ${S.undo?'':'disabled'}>Zeit umkehren (${S.undo})</button><button class="w alt" id="c">Zum Laden</button><button class="w alt" id="d">Neu brauen</button>`,{...(H.extra&&{a:go('extra')}),b:go('undo'),c:()=>shop(stuck),d:()=>play(H.lv)})}
+const star=on=>`<svg viewBox="0 0 24 24"><path d="m12 2 3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z" fill="${on?'#ffc72e':'#e6cba4'}" stroke="${on?'#a8650f':'#c9a878'}" stroke-width="1.300" stroke-linejoin="round"/></svg>`;
+function win(e){const s=Math.max(1,3-used),g=30+s*10+Math.max(0,e.combo-1)*5;S.gold+=g;S.max=Math.max(S.max,e.lv+1);S.lv=e.lv+1;save();hud();
+  setTimeout(()=>open(`<h2>Rezept gelungen!</h2><div id="stars" aria-label="${s} von 3 Sternen">${[1,2,3].map(i=>star(i<=s)).join('')}</div><p>${e.n} Elixiere gebraut, beste Serie: ${e.combo}.<br><b>+${g} Gold</b></p><button class="w" id="a">Weiter zu Rezept ${e.lv+1}</button><button class="w alt" id="b">Noch mal</button>`,{a:()=>play(e.lv+1),b:()=>play(e.lv)}),1500)}
+function menu(){const t=(id,n,i,on,a='An',b='Aus')=>`<div class="row"><div><b>${n}</b>${i}</div><button id="${id}">${on?a:b}</button></div>`;
+  open(`<h2>Einstellungen</h2><p></p>${t('a','Klänge','Glas, Blubbern, Magie',S.snd)}${t('b','Musik','Leise Spieluhr',S.mus)}${t('c','Grafik','Schnell schont Akku und ältere Handys',H.q!==false,'Hoch','Schnell')}<div class="row"><div><b>Rezept ${H.lv}</b>von ${S.max} freigeschalteten</div><button id="p" aria-label="Vorheriges Rezept" ${H.lv<2?'disabled':''}>◀</button><button id="n" aria-label="Nächstes Rezept" ${H.lv>=S.max?'disabled':''}>▶</button></div><button class="w" id="x">Weiterspielen</button><button class="w alt" id="r">Dieses Rezept neu starten</button>`,
+  {a:()=>{S.snd=!S.snd;save();menu()},b:()=>{S.mus=!S.mus;save();menu()},c:()=>{H.q=H.q===false;S.q=H.q;save();cmd('quality:'+(H.q?1:0)+':fix');menu()},p:()=>play(H.lv-1),n:()=>play(H.lv+1),r:()=>play(H.lv),x:close})}
+$('menu').onclick=menu;$('bs').onclick=()=>shop();$('bw').onclick=()=>use('wand');$('bx').onclick=()=>use('extra');$('bu').onclick=()=>use('undo');
+addEventListener('keydown',e=>{if(e.key=='Escape'&&$('x')&&!$('dlg').hidden)$('x').click()});
+
+/* ---------- Nachrichten aus Godot ---------- */
+window.elxEvent=j=>{const e=JSON.parse(j);switch(e.t){
+  case'ready':setTimeout(()=>{if(S.q!==null)cmd('quality:'+(S.q?1:0)+':fix');cmd('start:'+S.lv);$('top').hidden=$('bar').hidden=false;$('load').style.opacity=0;setTimeout(()=>$('load').hidden=true,500)},60);break;
+  case'hud':H={...H,...e};hud();break;case'snd':if(S.snd)FX[e.k]?.(e.v);break;case'say':say(e.v);break;case'tip':say(e.v,8000);break;
+  case'used':S.wand--;used++;save();hud();break;case'wantextra':use('extra');break;case'quality':H.q=e.v;break;
+  case'combo':{const c=$('combo');c.textContent=e.v+'er-Serie!';c.classList.remove('go');void c.offsetWidth;c.classList.add('go');break}
+  case'win':win(e);break;case'stuck':setTimeout(stuck,500)}};
+
+/* ---------- Laden mit echtem Fortschritt ---------- */
+const bar=k=>{$('lvl').setAttribute('transform',`translate(0 ${190-125*k})`);$('lt').textContent=k<1?`Zutaten werden geholt: ${Math.round(k*100)} %`:'Der Kessel heizt vor …'};
+const PARTS=/*PARTS*/[],TOTAL=/*TOTAL*/0;
+async function boot(){
+  let got=0;const get=async f=>{const r=await fetch(f);if(!r.ok)throw Error(f+' '+r.status);const rd=r.body.getReader(),c=[];for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);got+=value.length;bar(Math.min(1,got/TOTAL))}return new Blob(c)};
+  const[pck,...w]=await Promise.all(PARTS.map(get));bar(1);
+  const txt=async b=>{const s=await b.text();return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+  const un=(await Promise.all([pck,...w].map(txt)));
+  const wasm=new Response(new Blob(un.slice(1)).stream().pipeThrough(new DecompressionStream('gzip'))),wb=await wasm.arrayBuffer();
+  const real=window.fetch;window.fetch=(u,o)=>String(u?.url||u).endsWith('game.wasm')?Promise.resolve(new Response(wb,{headers:{'Content-Type':'application/wasm'}})):real(u,o);
+  const en=new Engine({args:[],canvasResizePolicy:2,executable:'game',focusCanvas:false,gdextensionLibs:[],canvas:$('canvas'),onPrintError:(...a)=>console.warn(...a)});
+  await en.init('game');en.preloadFile&&await en.preloadFile(un[0].buffer,'game.pck');await en.start({args:['--main-pack','game.pck'],canvas:$('canvas'),canvasResizePolicy:2,focusCanvas:false});window.fetch=real}
+boot().catch(e=>{console.error(e);$('lt').textContent=typeof DecompressionStream=='undefined'||!document.createElement('canvas').getContext('webgl2')?'Dieser Browser ist zu alt für das Spiel. Es braucht WebGL 2, etwa Safari ab 16.4 oder ein aktuelles Chrome.':'Das Laden hat nicht geklappt ('+(e.message||e)+'). Bitte lade die Seite neu.'});
+}
+</script>
+</body>
+</html>

@@ -59,7 +59,8 @@
   "flyboard-fjord": "Flyboard Fjord",
   "steilhang-crew": "Steilhang Crew",
   "krawallburg": "Krawallburg",
-  "pulverrausch": "Pulverrausch"
+  "pulverrausch": "Pulverrausch",
+  "geisterelixier": "Geisterelixier"
  },
  "eintraege": [
   {
@@ -2902,6 +2903,14 @@
    "art": "besser",
    "text": "Lässt du in der Luft den Stick los, richtet sich der Fahrer selbst zur Landung aus, wenn die Flugzeit reicht.",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "23:38",
+   "spiel": "geisterelixier",
+   "art": "neu",
+   "text": "Neues Sortierpuzzle in der Alchemistenwerkstatt: Flaschen in Pfeilrichtung losschicken, mit Elementgeistern füllen, dazu Kristalle, Eis- und Nebelflaschen, drei Werkzeuge und ein Laden für erspieltes Gold.",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
-}
+}

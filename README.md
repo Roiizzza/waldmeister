@@ -58,3 +58,7 @@ Holzfäller-Spiel in Godot (Querformat): sechs Einsätze und eine Saison gegen d
 ## Pulverrausch
 
 Snowboard-Rennen in Godot (Querformat): vier Pisten gegen drei Gegner mit Funpark, Tricks, Rails, Gletscherspalten, Lawine und Aufträgen. Ordner `pulverrausch/`, Quellen in `pulverrausch/quelle/`.
+
+## Geisterelixier
+
+Sortierpuzzle in Godot 4.5 (Hochformat): Trankflaschen in Pfeilrichtung losschicken und mit Elementgeistern füllen. Ordner `geisterelixier/`, Quellen in `geisterelixier/quelle/`. Spielstand: `geisterelixier:save`.
