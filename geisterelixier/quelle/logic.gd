@@ -6,14 +6,19 @@ const DIR := [Vector2i(0,-1), Vector2i(1,0), Vector2i(0,1), Vector2i(-1,0)]
 
 static func conf(n: int) -> Dictionary:
 	return {
-		count = mini(8 + int((n - 1) * 4.6), 50),
-		els = 3 if n < 3 else 4 if n < 5 else 5 if n < 8 else 6,
-		mix = 0.8 if n < 2 else minf(2.5 + n * 0.8, 13.0),
-		max = 40 if n < 3 else maxi(23, 40 - (n - 2) * 3),
-		stones = 0 if n < 4 else mini(1 + n / 4, 5),
-		crystals = 0 if n < 3 else mini(n / 2, 5),
-		ice = 0.0 if n < 5 else minf(0.05 + n * 0.008, 0.16),
-		mist = 0.0 if n < 7 else minf(0.06 + n * 0.01, 0.25)}
+		count = mini(10 + int((n - 1) * 6.0), 54),
+		els = 3 if n < 2 else 4 if n < 3 else 5 if n < 5 else 6,
+		mix = 1.5 if n < 2 else minf(4.0 + n * 1.4, 16.0),
+		max = 34 if n < 2 else maxi(17, 34 - (n - 1) * 3),
+		stones = 0 if n < 3 else mini(1 + n / 4, 5),
+		crystals = 0 if n < 2 else mini(1 + n / 2, 5),
+		ice = 0.0 if n < 3 else minf(0.07 + n * 0.012, 0.22),
+		mist = 0.0 if n < 5 else minf(0.08 + n * 0.015, 0.32)}
+
+## Jedes fünfte Rezept ab 10 ist eine Meisterprüfung.
+static func master(n: int) -> bool: return n >= 10 and n % 5 == 0
+## Je Level die Variante, die zur Schwierigkeitskurve passt (gesucht mit test/kurve.gd).
+const VAR := [0, 0, 0, 23, 25, 31, 14, 18, 8, 3, 13, 10, 4, 5, 28, 38, 3, 10, 5, 8, 9, 32, 30, 42, 28, 32, 44, 12, 7, 6, 6, 2, 2, 10, 18, 4, 11, 16, 30, 2, 21, 19, 16, 24, 28, 36, 8, 2, 0, 32, 6, 17, 2, 19, 4, 10, 0, 4, 0, 26, 5, 41, 32, 38, 1, 0, 10, 3, 14, 24, 18, 31, 6, 5, 11, 38, 44, 15, 2, 2, 1, 15, 33, 11, 4, 10, 4, 14, 41, 17, 37, 6, 10, 35, 5, 1, 14, 7, 10, 0, 39, 28, 4, 35, 42, 4, 0, 12, 2, 32, 17, 9, 0, 32, 12, 4, 0, 9, 42, 1]
 
 ## Entfernung bis zum Hindernis; hit = -1 heißt freie Bahn.
 static func scan(grid: Array, p: Vector2i, d: int) -> Dictionary:
@@ -42,8 +47,9 @@ static func cell_ok(kind: int, x: int, y: int) -> bool:
 		4: return not (ax > 3 and ay < 1)
 	return true
 
-static func build(n: int) -> Dictionary:
-	var c := conf(n); var r := RandomNumberGenerator.new(); r.seed = n * 7919 + 41
+static func build(n: int, va := -1) -> Dictionary:
+	if va < 0: va = VAR[n - 1] if n <= VAR.size() else 0
+	var c := conf(n); var r := RandomNumberGenerator.new(); r.seed = n * 7919 + 41 + va * 104729
 	var kind := n % 5; var cells := []
 	for y in N: for x in N:
 		if cell_ok(kind, x, y): cells.append([Vector2(x - 3.5, y - 3.5).length() + r.randf() * 2.2, Vector2i(x, y)])

@@ -2911,6 +2911,22 @@
    "art": "neu",
    "text": "Neues Sortierpuzzle in der Alchemistenwerkstatt: Flaschen in Pfeilrichtung losschicken, mit Elementgeistern füllen, dazu Kristalle, Eis- und Nebelflaschen, drei Werkzeuge und ein Laden für erspieltes Gold.",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "23:56",
+   "spiel": "geisterelixier",
+   "art": "besser",
+   "text": "Deutlich schwieriger: mehr Flaschen, weniger Geister auf der Rinne, und Kristalle, Eis und Nebel kommen früher; blindes Tippen reicht ab Rezept 6 nicht mehr.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "23:56",
+   "spiel": "geisterelixier",
+   "art": "neu",
+   "text": "Meisterprüfungen: Ab Rezept 10 ist jedes fünfte Rezept besonders knifflig und bringt doppeltes Gold.",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
 }

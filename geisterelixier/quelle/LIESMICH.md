@@ -4,6 +4,8 @@ Godot 4.5, Renderer „Compatibility“, Web-Export ohne Threads.
 
     python3 web/bauen.py                                       # exportieren und in den Spielordner packen
     godot --headless --path . -s res://test/simtest.gd         # 120 Level: lösbar? wie schwer?
+    godot --headless --path . -s res://test/schwere.gd         # Gewinnquoten je Level
+    A=1 B=120 godot --headless --path . -s res://test/kurve.gd # Varianten für die Schwierigkeitskurve suchen (VAR in logic.gd)
     godot --path . --fixed-fps 60 res://test/shotplay.tscn     # spielt Level ganz durch, prüft Zeitumkehr und Sackgasse
     godot --path . --disable-vsync res://test/perf.tscn        # Bildzeit je Grafikeinstellung (LV=14)
 

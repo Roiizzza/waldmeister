@@ -1,8 +1,10 @@
 extends Node
 func _ready():
 	var m = load("res://main.tscn").instantiate(); add_child(m); m.auto_q = false; RenderingServer.render_loop_enabled = false
-	for n in [1, 6, 12, 20, 33]:
-		m.start(n); var k := 0; var un := 0; var fr := 0
+	for n in [1, 6, 10, 15, 20, 33]:
+		m.start(n); for i in 8: await get_tree().process_frame
+		if m.amm.visible_instance_count != m.bots.size(): print("FEHLER: Pfeile fehlen in Level ", n)
+		var k := 0; var un := 0; var fr := 0
 		while not m.over and fr < 30000:
 			fr += 1; await get_tree().process_frame
 			if fr % 9: continue

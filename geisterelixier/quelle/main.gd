@@ -61,7 +61,7 @@ func materials() -> void:
 func bottle_mm(cap: int, n: int, par: Node) -> MultiMesh:
 	var x := MultiMesh.new(); x.transform_format = MultiMesh.TRANSFORM_3D; x.use_colors = true; x.use_custom_data = true; x.mesh = meshes[cap]; x.instance_count = n
 	for i in n: x.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); x.set_instance_color(i, Color.WHITE)
-	var I := MultiMeshInstance3D.new(); I.multimesh = x; I.material_override = shm("bottle", {top = TOPS[cap] + 0.02, base = PackedColorArray(COL), deep = PackedColorArray(DEEP)}); I.custom_aabb = AABB(Vector3(-12, -2, -9), Vector3(24, 14, 24)); I.cast_shadow = 1 if n == 52 else 0; par.add_child(I); return x
+	var I := MultiMeshInstance3D.new(); I.multimesh = x; I.material_override = shm("bottle", {top = TOPS[cap] + 0.02, base = PackedColorArray(COL), deep = PackedColorArray(DEEP)}); I.custom_aabb = AABB(Vector3(-12, -2, -9), Vector3(24, 14, 24)); I.cast_shadow = 1 if n == 64 else 0; par.add_child(I); return x
 func build_meshes() -> void:
 	var G := Color(0, 0, 1); var K := Color(0.62, 0.4, 0.22); var K2 := Color(0.4, 0.24, 0.13); var M := Color(1, 0.72, 0.32)
 	var neck := func(y: float, r: float) -> Array: return [[r, y, G], [r, y + 0.07, G], [r + 0.035, y + 0.075, M], [r + 0.035, y + 0.115, M], [r, y + 0.12, M], [r - 0.015, y + 0.12, K2], [r + 0.005, y + 0.2, K], [r - 0.02, y + 0.225, K], [0.0, y + 0.23, K]]
@@ -112,8 +112,8 @@ func build_meshes() -> void:
 			var n2: Vector3 = bs * Vector3(cos(t2), 0.8, sin(t2)).normalized(); g.tri([q[0] + bs * (P[0] * 1.12 + U), q[0] + bs * (P[1] * 1.12 + U), q[0] + bs * Vector3(0, q[2], 0)], [n2, n2, n2], W.slice(0, 3))
 	crystal_mesh = g.mesh()
 	g = Geo.new(); g.box(Vector3(0, 0.2, 0), Vector3(0.92, 0.4, 0.92), Color(0.62, 0.56, 0.72), 0.07); g.box(Vector3(0, 0.47, 0), Vector3(0.66, 0.16, 0.66), Color(0.7, 0.63, 0.8), 0.05); stone_mesh = g.bake_uv(0.33).mesh()
-	for cap in [4, 6, 8]: bmm[cap] = bottle_mm(cap, 52, self)
-	amm = MultiMesh.new(); amm.transform_format = MultiMesh.TRANSFORM_3D; amm.use_colors = true; amm.mesh = arrow_mesh; amm.instance_count = 52
+	for cap in [4, 6, 8]: bmm[cap] = bottle_mm(cap, 64, self)
+	amm = MultiMesh.new(); amm.transform_format = MultiMesh.TRANSFORM_3D; amm.use_colors = true; amm.mesh = arrow_mesh; amm.instance_count = 64
 	var AI := MultiMeshInstance3D.new(); AI.multimesh = amm; AI.material_override = arrow_m; AI.cast_shadow = 0; AI.custom_aabb = AABB(Vector3(-9, -2, -9), Vector3(18, 14, 24)); add_child(AI)
 	for e in 6: var bf := PackedFloat32Array(); bf.resize(90 * 12); bufs.append(bf)
 	var qm := QuadMesh.new(); qm.size = Vector2.ONE * 0.13; part_mesh = qm
@@ -292,7 +292,7 @@ func start(n: int) -> void:
 		grid[p.y * 8 + p.x] = 1; var m := MeshInstance3D.new(); m.mesh = stone_mesh; m.material_override = stone_m; m.position = cell(p); level_root.add_child(m)
 	for p in L.crystals: grid[p.y * 8 + p.x] = 2; add_crystal(p)
 	var none := Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO); var nk := {4: 0, 6: 0, 8: 0}; intro = 1.4
-	for i in 52: amm.set_instance_transform(i, none); for c in bmm: bmm[c].set_instance_transform(i, none)
+	for i in 64: amm.set_instance_transform(i, none); for c in bmm: bmm[c].set_instance_transform(i, none)
 	for i in L.order.size():
 		var o = L.order[i]; var b: Dictionary = o.duplicate(); b.i = i; b.st = "board"; b.got = 0; b.lit = 0; b.fill = 1.0; b.t = 0.0; b.wob = 0.0; b.sq = 0.0; b.hot = 0.0; b.path = null; grid[b.p.y * 8 + b.p.x] = 10 + i
 		var nd := Node3D.new(); nd.position = cell(b.p); level_root.add_child(nd); b.node = nd; var mi := Node3D.new(); nd.add_child(mi); b.mesh = mi; b.k = nk[b.cap]; nk[b.cap] += 1; b.dirty = true
@@ -305,9 +305,10 @@ func start(n: int) -> void:
 	var tip := ""
 	match n:
 		1: tip = "Tippe eine Flasche an, deren Pfeil freie Bahn hat. Auf dem Sockel sammelt sie Geister ihrer Farbe."
-		3: tip = "Neu: Kristalle. Sie zerspringen, wenn direkt daneben eine Flasche losfährt."
-		5: tip = "Neu: Eisflaschen. Die Zahl zeigt, wie viele Flaschen vorher losfahren müssen."
-		7: tip = "Neu: Nebelflaschen. Ihr Element siehst du erst, wenn ihr Weg frei ist."
+		2: tip = "Neu: Kristalle. Sie zerspringen, wenn direkt daneben eine Flasche losfährt."
+		3: tip = "Neu: Eisflaschen. Die Zahl zeigt, wie viele Flaschen vorher losfahren müssen."
+		5: tip = "Neu: Nebelflaschen. Ihr Element siehst du erst, wenn ihr Weg frei ist."
+	if Logic.master(n): tip = "Meisterprüfung! Besonders knifflig, dafür gibt es doppeltes Gold."
 	if tip: say({t = "tip", v = tip})
 func cell(p: Vector2i) -> Vector3: return Vector3(p.x - 3.5, 0, p.y + 0.5)
 func add_crystal(p: Vector2i) -> void:
@@ -327,7 +328,7 @@ func reveal(quiet := false) -> void:
 		paint(b)
 func hud() -> void:
 	var left := bots.filter(func(b): return b.st == "board" or b.st == "bump").size()
-	say({t = "hud", lv = lv, left = left, total = bots.size(), mode = mode, undo = hist.size() > 0, extra = not peds[4].open, over = over})
+	say({t = "hud", master = Logic.master(lv), lv = lv, left = left, total = bots.size(), mode = mode, undo = hist.size() > 0, extra = not peds[4].open, over = over})
 
 func free_ped():
 	for p in peds: if p.open and p.b == null: return p
@@ -399,7 +400,7 @@ func step(dt: float) -> void:
 	if bots.all(func(b): return b.st == "gone"):
 		over = true; blur = 0.8; post_m.set_shader_parameter("tint", Color(1.3, 1.1, 0.7)); cat.joy = 3.0; snd("win")
 		for i in 6: get_tree().create_timer(i * 0.16).timeout.connect(func(): burst(Vector3(randf_range(-3, 3), 1.5, randf_range(-1, 6)), COL[i], 34, 5.0))
-		say({t = "win", lv = lv, n = bots.size(), combo = best_combo}); hud(); return
+		say({t = "win", master = Logic.master(lv), lv = lv, n = bots.size(), combo = best_combo}); hud(); return
 	var op := peds.filter(func(p): return p.open)
 	if op.all(func(p): return p.b != null and p.b.st == "park" and p.b.got < p.b.cap and not ring.has(p.b.el)) and shots.is_empty() and (queue.is_empty() or filled >= L.max): stuck += dt
 	else: stuck = 0
@@ -478,7 +479,7 @@ func draw() -> void:
 			bmm[b.cap].set_instance_transform(b.k, tr * b.mesh.transform if b.st != "gone" else Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); amm.set_instance_transform(b.i, tr * b.at if still else Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); b.dirty = false
 		if b.st == "gone" or b.st == "up": continue
 		var p: Vector3 = b.node.position; var g := 0.012 if b.st != "park" and b.st != "full" else p.y + 0.012; var s := clampf(1.0 - (p.y - g) * 0.3, 0.2, 1); blob.multimesh.set_instance_transform(m, Transform3D(Basis().scaled(Vector3.ONE * s * (0.85 + b.cap * 0.03)), Vector3(p.x, g, p.z + 0.04))); m += 1
-		if lv < 3 and idle > 2.2 and b.st == "board" and ring.has(b.el) and hint == null and Logic.scan(grid, b.p, b.d).hit < 0: hint = b
+		if lv < 2 and idle > 2.2 and b.st == "board" and ring.has(b.el) and hint == null and Logic.scan(grid, b.p, b.d).hit < 0: hint = b
 	blob.multimesh.visible_instance_count = m; hint_ring.visible = hint != null and not over and free_ped() != null
 	if hint_ring.visible: hint_ring.position = cell(hint.p); hint_ring.scale = Vector3.ONE * (1 + 0.08 * sin(time * 6))
 	count.text = str(queue.size())
