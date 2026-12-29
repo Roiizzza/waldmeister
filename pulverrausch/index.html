@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c1830">
+<title>Pulverrausch</title>
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{background:#0c1830;color:#f2f7ff;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#canvas{display:block}#canvas:focus{outline:none}
+#laden{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:14px;padding:0 28px calc(56px + env(safe-area-inset-bottom));box-sizing:border-box;background:linear-gradient(#0c183000 50%,#0c1830ee),url(start.jpg) center/cover #0c1830;font:600 18px/1.4 system-ui,sans-serif;text-align:center}
+#bahn{width:min(320px,80%);height:8px;border-radius:4px;background:#ffffff3d;overflow:hidden}
+#balken{height:100%;width:0;background:#ff7a1f;border-radius:4px}
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas">Dein Browser unterstützt dieses Spiel leider nicht.</canvas>
+<div id="laden" role="status"><div id="text">Pulverrausch wird geladen …</div><div id="bahn"><div id="balken"></div></div></div>
+<noscript>Bitte JavaScript einschalten, um zu spielen.</noscript>
+<div id="quer">📱↻<br>Bitte Handy quer halten</div>
+<style>#quer{display:none;position:fixed;inset:0;z-index:9;background:#0c1830;font:700 24px/1.8 system-ui,sans-serif;align-items:center;justify-content:center;text-align:center}
+@media (orientation:portrait) and (pointer:coarse){#quer{display:flex}}</style>
+<script>addEventListener('touchend',function(){if(/Android/.test(navigator.userAgent)&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(function(){return screen.orientation.lock('landscape')}).catch(function(){})},true);</script>
+<script src="index.js"></script>
+<script>
+(function(){
+const engine=new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3297944,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}),l=document.getElementById('laden'),t=document.getElementById('text'),b=document.getElementById('balken');
+function fehler(m){t.textContent=m;document.getElementById('bahn').style.display='none'}
+const fehlt=Engine.getMissingFeatures({threads:false});
+if(fehlt.length){fehler('Dein Browser kann das Spiel nicht starten: '+fehlt.join(', '));return}
+engine.startGame({onProgress:function(a,g){if(g>0){b.style.width=Math.min(100,100*a/g)+'%';if(a>=g)t.textContent='Die Pisten werden präpariert …'}}})
+ .then(function(){l.remove()},function(e){console.error(e);fehler('Das Spiel konnte nicht starten. Bitte lade die Seite neu.')});
+})();
+</script>
+</body>
+</html>
+

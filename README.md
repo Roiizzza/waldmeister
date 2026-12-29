@@ -54,3 +54,7 @@ Holzfäller-Spiel in Godot (Querformat): sechs Einsätze und eine Saison gegen d
 ## Krawallburg
 
 `krawallburg/` ist ein Godot-4.8-Web-Export (Compatibility-Renderer, ohne Threads), Quelle in `krawallburg/quelle/`. Große Low-Poly-Parcours mit Rüblingen: vier Ausscheidungsrunden gegen 19 Bots, Online-Modus folgt später. Die Figur wird unter `krawallburg-figur.json` gespeichert.
+
+## Pulverrausch
+
+Snowboard-Action in Godot (Querformat): vier Pisten mit Funpark, Tricks, Rails, Gletscherspalten und Lawine. Ordner `pulverrausch/`, Quellen in `pulverrausch/quelle/`.

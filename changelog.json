@@ -58,7 +58,8 @@
   "canyon-race": "Canyon Race",
   "flyboard-fjord": "Flyboard Fjord",
   "steilhang-crew": "Steilhang Crew",
-  "krawallburg": "Krawallburg"
+  "krawallburg": "Krawallburg",
+  "pulverrausch": "Pulverrausch"
  },
  "eintraege": [
   {
@@ -2836,6 +2837,14 @@
    "spiel": "krawallburg",
    "art": "besser",
    "text": "Riesig ausgebaut: neue Low-Poly-Rüblinge, vier lange Parcours mit vielen neuen Hindernissen, 20 Teilnehmer, drehbare Kamera, neue Sprung- und Hechtphysik, Goldbeeren, Hüte und Musik.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "12:49",
+   "spiel": "pulverrausch",
+   "art": "neu",
+   "text": "Neues Snowboard-Spiel mit Funpark, Tricks, Rails, Halfpipe, Gletscherspalten und Lawinen-Abfahrt.",
    "von": "Roiizzza (mit Claude)"
   }
  ]
