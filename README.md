@@ -50,3 +50,7 @@ Rennen mit Buggy, Mountainbike, Wingsuit und Kajak. Web-Export aus Godot 4.5.1 (
 
 ## Steilhang Crew
 Holzfäller-Spiel in Godot (Querformat): sechs Einsätze und eine Saison gegen drei Trupps. Ordner `steilhang-crew/`, Quellen in `steilhang-crew/quelle/`.
+
+## Krawallburg
+
+`krawallburg/` ist ein Godot-4.8-Web-Export (Compatibility-Renderer, ohne Threads), Quelle in `krawallburg/quelle/`. Spielshow-Parcours gegen Bots, Online-Modus folgt später. Die Figur wird unter `krawallburg-figur.json` gespeichert.

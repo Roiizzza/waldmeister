@@ -1,0 +1,2 @@
+
+Engine: Godot 4.8 (MIT-Lizenz), https://godotengine.org/license

@@ -57,7 +57,8 @@
   "wingsuit-canyon": "Wingsuit Canyon",
   "canyon-race": "Canyon Race",
   "flyboard-fjord": "Flyboard Fjord",
-  "steilhang-crew": "Steilhang Crew"
+  "steilhang-crew": "Steilhang Crew",
+  "krawallburg": "Krawallburg"
  },
  "eintraege": [
   {
@@ -2819,6 +2820,14 @@
    "spiel": "steilhang-crew",
    "art": "neu",
    "text": "Neues Holzfäller-Spiel: Fällen, Seilkran, Verladen, Holztruck, Hubschrauber und Sumpfbergung in einer Saison gegen drei Trupps",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "08:36",
+   "spiel": "krawallburg",
+   "art": "neu",
+   "text": "Neues Spiel: Spielshow-Parcours mit eigener Figur und fünf Ausscheidungsrunden gegen elf Bots, von der Papiertür bis zum Sturm auf die Krone.",
    "von": "Roiizzza (mit Claude)"
   }
  ]
