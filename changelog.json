@@ -2846,6 +2846,54 @@
    "art": "neu",
    "text": "Neues Snowboard-Spiel mit Funpark, Tricks, Rails, Halfpipe, Gletscherspalten und Lawinen-Abfahrt.",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "15:03",
+   "spiel": "pulverrausch",
+   "art": "besser",
+   "text": "Neue Fahrphysik: Carven über den Kantenwinkel, Kicker mit Landehang, weiche und harte Landungen.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "15:03",
+   "spiel": "pulverrausch",
+   "art": "neu",
+   "text": "Rennen gegen drei Gegner mit Platzbonus, Startampel und Raketenstart.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "15:03",
+   "spiel": "pulverrausch",
+   "art": "neu",
+   "text": "Drei Aufträge mit Sternen je Piste.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "15:03",
+   "spiel": "pulverrausch",
+   "art": "neu",
+   "text": "Landering zeigt in der Luft, ob die Landung klappt; perfekter Absprung, Knapp-Bonus, mehrere Grabs.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "15:03",
+   "spiel": "pulverrausch",
+   "art": "besser",
+   "text": "Mehr Grafik: Schneefahnen, Spuren, Schal, Sessellift, Hütten, Zuschauer, Polarlicht, Tempoeffekte und Zeitlupe.",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-29",
+   "zeit": "15:03",
+   "spiel": "pulverrausch",
+   "art": "fix",
+   "text": "Kein Hochschleudern mehr am Start, und Gletscherspalten muss man jetzt wirklich überspringen.",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
 }

@@ -6,7 +6,7 @@ extends RefCounted
 
 const DATEN := [
 	{"id": "park", "name": "Funpark Sonnenhang", "text": "Kicker, Rails, Boxen und eine Halfpipe.", "schwer": 2,
-		"laenge": 1100.0, "breite": 17.0, "neigung": 0.27, "zeit": 34.0, "punkte": [10000, 15000, 21000]},
+		"laenge": 1100.0, "breite": 17.0, "neigung": 0.27, "zeit": 34.0, "punkte": [11000, 15000, 20000]},
 	{"id": "wald", "name": "Wolfsforst", "text": "Enge Schneise durch Bäume, Felsen und Stämme.", "schwer": 3,
 		"laenge": 1300.0, "breite": 11.0, "neigung": 0.31, "zeit": 32.0, "punkte": [3000, 7000, 14000]},
 	{"id": "eis", "name": "Gletscherbruch", "text": "Spalten überspringen, Blankeis, keine Fehler.", "schwer": 4,
@@ -50,7 +50,8 @@ func _init(nummer: int) -> void:
 			_lawine()
 
 func _kicker(s: float, x: float, w: float, l: float, h: float) -> void:
-	kicker.append({"s": s, "x": x, "w": w, "l": l, "h": h})
+	# Tisch hinter der Kante, danach ein Landehang: wer zu kurz springt, landet hart
+	kicker.append({"s": s, "x": x, "w": w, "l": l, "h": h, "tisch": h * 1.6, "land": h * 5.0})
 	# Münzen entlang der Flugbahn
 	for i in 4:
 		muenzen.append({"s": s + 4.0 + i * 4.5, "x": x, "y": h + 1.4 + sin(PI * (i + 0.5) / 4.0) * 1.6, "weg": false})
@@ -177,11 +178,22 @@ func grund(s: float) -> float:
 func boden(x: float, s: float) -> float:
 	var y := grund(s)
 	for k in kicker:
-		var t: float = (s - k.s) / k.l
-		if t > 0.0 and t <= 1.0:
-			var seit: float = absf(x - k.x) - k.w / 2.0
-			if seit < 1.5:
-				y += k.h * pow(t, 1.7) * (1.0 - smoothstep(0.0, 1.5, seit))
+		var rel: float = s - k.s
+		if rel <= 0.0 or rel > k.l + k.get("tisch", 0.0) + k.get("land", 0.0):
+			continue
+		var seit: float = absf(x - k.x) - k.w / 2.0
+		if seit >= 1.5:
+			continue
+		var hoehe := 0.0
+		if rel <= k.l:
+			hoehe = k.h * pow(rel / k.l, 1.7)
+		elif k.has("tisch"):
+			var d: float = rel - k.l
+			if d <= k.tisch:
+				hoehe = k.h * 0.45
+			else:
+				hoehe = k.h * 0.45 * (1.0 - smoothstep(0.0, 1.0, (d - k.tisch) / k.land))
+		y += hoehe * (1.0 - smoothstep(0.0, 1.5, seit))
 	for c in spalten:
 		if s > c.s and s < c.s + c.l:
 			return grund(s) - 16.0
@@ -195,6 +207,13 @@ func boden(x: float, s: float) -> float:
 
 func in_pipe(s: float) -> bool:
 	return pipe.x >= 0.0 and s > pipe.x - 4.0 and s < pipe.y + 4.0
+
+## Haben wir gerade eine Spalte hinter uns gelassen?
+func spalte_hinter(s: float) -> bool:
+	for c in spalten:
+		if s >= c.s + c.l and s < c.s + c.l + 30.0:
+			return true
+	return false
 
 func in_spalte(s: float) -> bool:
 	for c in spalten:

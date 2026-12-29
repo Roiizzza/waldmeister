@@ -4,6 +4,7 @@ uniform vec3 horizont : source_color = vec3(0.86, 0.58, 0.42);
 uniform vec3 mittel : source_color = vec3(0.46, 0.58, 0.80);
 uniform vec3 zenit : source_color = vec3(0.16, 0.34, 0.64);
 uniform vec3 glut : source_color = vec3(1.0, 0.80, 0.50);
+uniform float polarlicht = 0.0;
 uniform sampler2D wolken : repeat_enable, filter_linear_mipmap;
 
 void sky() {
@@ -23,6 +24,13 @@ void sky() {
 		f = mix(f, wf, w * 0.85);
 	} else {
 		f = mix(f, vec3(0.10, 0.17, 0.22), clamp(-d.y * 12.0, 0.0, 1.0));
+	}
+	if (polarlicht > 0.0 && d.y > 0.03) {
+		float a = atan(d.x, -d.z);
+		float welle = texture(wolken, vec2(a * 0.35 + TIME * 0.006, d.y * 0.15)).r;
+		float band = exp(-pow((d.y - 0.22 - welle * 0.3) * 9.0, 2.0));
+		float strahl = 0.5 + 0.5 * sin(a * 38.0 + welle * 14.0 + TIME * 0.7);
+		f += mix(vec3(0.1, 1.0, 0.55), vec3(0.5, 0.25, 1.0), smoothstep(0.2, 0.5, d.y)) * band * (0.25 + strahl * 0.45) * polarlicht;
 	}
 	COLOR = f;
 }

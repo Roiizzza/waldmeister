@@ -57,4 +57,4 @@ Holzfäller-Spiel in Godot (Querformat): sechs Einsätze und eine Saison gegen d
 
 ## Pulverrausch
 
-Snowboard-Action in Godot (Querformat): vier Pisten mit Funpark, Tricks, Rails, Gletscherspalten und Lawine. Ordner `pulverrausch/`, Quellen in `pulverrausch/quelle/`.
+Snowboard-Rennen in Godot (Querformat): vier Pisten gegen drei Gegner mit Funpark, Tricks, Rails, Gletscherspalten, Lawine und Aufträgen. Ordner `pulverrausch/`, Quellen in `pulverrausch/quelle/`.

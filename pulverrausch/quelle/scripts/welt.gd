@@ -14,6 +14,10 @@ var hoch := true
 var muenzen: Array = []
 var sonne_richtung := Vector3.FORWARD
 var himmel_oben: Environment
+var sonne: DirectionalLight3D
+var sessel: Array = []     # [Knoten, Start-S]
+var himmel_stoff: ShaderMaterial
+var t := 0.0
 
 func baue(piste: Piste, fein: bool) -> void:
 	p = piste
@@ -24,20 +28,26 @@ func baue(piste: Piste, fein: bool) -> void:
 	_wald_und_felsen()
 	_einbauten()
 	_berge()
+	_lift()
+	_huetten_und_fans()
+	_sichtweiten(self)
 
 func _licht() -> void:
 	var st: Dictionary = STIMMUNG[p.d.id]
 	sonne_richtung = Vector3(0.45, st.hoehe, -0.8).normalized()
-	var sonne := DirectionalLight3D.new()
+	sonne = DirectionalLight3D.new()
 	sonne.light_color = st.sonne
 	sonne.light_energy = st.kraft
 	sonne.shadow_enabled = hoch
-	sonne.directional_shadow_max_distance = 60.0
+	sonne.directional_shadow_max_distance = 40.0
+	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sonne)
 	# Schattenlicht von schräg hinten, damit man die Formen liest
 	sonne.look_at_from_position(Vector3.ZERO, -Vector3(0.65, maxf(0.35, st.hoehe), 0.4).normalized(), Vector3.UP)
 	var himmel := ShaderMaterial.new()
 	himmel.shader = preload("res://shader/himmel.gdshader")
+	himmel_stoff = himmel
+	himmel.set_shader_parameter("polarlicht", 1.0 if p.d.id == "lawine" else 0.0)
 	himmel.set_shader_parameter("sonne", sonne_richtung)
 	var hf: Array = st.himmel
 	for i in 4:
@@ -67,6 +77,7 @@ func _licht() -> void:
 	u.glow_bloom = 0.04
 	u.glow_hdr_threshold = 0.95
 	u.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	himmel_oben = u
 	var we := WorldEnvironment.new()
 	we.environment = u
 	add_child(we)
@@ -100,6 +111,8 @@ func _gelaende() -> void:
 			kanten.append_array([c.s - 0.02, c.s + 0.05, c.s + c.l - 0.05, c.s + c.l + 0.02])
 		for k in p.kicker:
 			kanten.append_array([k.s + k.l, k.s + k.l + 0.06])
+			if k.has("tisch"):
+				kanten.append_array([k.s + k.l + k.tisch, k.s + k.l + k.tisch + k.land])
 		for k in kanten:
 			if k > s0 and k < ss[-1]:
 				ss.append(k)
@@ -268,3 +281,108 @@ func _berge() -> void:
 	berge.material_override = m
 	berge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(berge)
+
+func sparmodus() -> void:
+	hoch = false
+	sonne.shadow_enabled = false
+	himmel_oben.glow_enabled = false
+
+## Sessellift neben der Piste
+func _lift() -> void:
+	var x := p.breite + 17.0
+	var stahl := Bau.stahl()
+	var lack := Bau.lack(Color(0.85, 0.15, 0.2))
+	var s := 20.0
+	while s < p.laenge + 40.0:
+		var n := Bau.knoten(self)
+		var y := p.grund(s)
+		var fuss := p.boden(x, s)
+		Bau.rohr(n, Vector3(x, fuss - 1.0, -s), Vector3(x, y + 13.0, -s), 0.35, stahl, 8)
+		Bau.kiste(n, Vector3(5.0, 0.3, 0.4), stahl, Vector3(x, y + 13.0, -s))
+		for q in [-2.2, 2.2]:
+			Bau.rohr(n, Vector3(x + q, y + 13.0, -s), Vector3(x + q, p.grund(s + 70.0) + 13.0, -(s + 70.0)), 0.04, Bau.dunkel(), 4)
+		Bau.verschmelze(n)
+		s += 70.0
+	s = 30.0
+	while s < p.laenge + 30.0:
+		var c := Bau.knoten(self)
+		Bau.rohr(c, Vector3(0, 0, 0), Vector3(0, -2.6, 0), 0.05, stahl, 4)
+		Bau.kiste(c, Vector3(0.5, 0.12, 1.8), lack, Vector3(0, -2.7, 0))
+		Bau.kiste(c, Vector3(0.1, 0.8, 1.8), lack, Vector3(0.25, -2.3, 0))
+		Bau.verschmelze(c)
+		sessel.append([c, s])
+		s += 46.0
+
+func _huetten_und_fans() -> void:
+	var z := RandomNumberGenerator.new()
+	z.seed = 31 + p.nr
+	var holz := Bau.muster(Color(0.42, 0.24, 0.13), "bretter", 1.5, 0.9)
+	var schnee := Bau.muster(Color(0.93, 0.95, 1.0), "stoff", 2.0, 0.8, 0.0, false)
+	var fenster := Modelle.leuchtend(Color(1.0, 0.72, 0.3), 2.2)
+	var s := 90.0
+	while s < p.laenge:
+		var x := -(p.breite + 11.0)
+		var n := Bau.knoten(self, Vector3(x, p.boden(x, s) - 0.4, -s))
+		n.rotation.y = z.randf_range(-0.3, 0.3)
+		Bau.kiste(n, Vector3(4.0, 3.0, 5.0), holz, Vector3(0, 1.5, 0))
+		for q in [-1.0, 1.0]:
+			Bau.kiste(n, Vector3(3.0, 0.28, 5.8), schnee, Vector3(q * 1.2, 3.55, 0), Vector3(0, 0, -q * 0.55))
+			Bau.kiste(n, Vector3(0.08, 0.9, 0.9), fenster, Vector3(2.02, 1.7, q * 1.4))
+		Bau.kiste(n, Vector3(0.6, 1.4, 0.6), holz, Vector3(-1.0, 4.2, 1.2))
+		Bau.verschmelze(n)
+		s += 310.0
+	# Zuschauer an den Kickern
+	var netz := CapsuleMesh.new()
+	netz.radius = 0.24
+	netz.height = 1.5
+	netz.radial_segments = 6
+	netz.rings = 2
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shader/fans.gdshader")
+	netz.material = m
+	var orte := []
+	var stellen := [14.0, p.laenge - 6.0]
+	for k in p.kicker:
+		if k.w < p.breite * 1.5:
+			stellen.append(k.s + k.l + 4.0)
+	for ss in stellen:
+		for i in (26 if p.d.id == "park" else 10):
+			var seite := -1.0 if i % 2 == 0 else 1.0
+			var x := seite * (p.breite + 1.4 + z.randf() * 2.6)
+			var zs: float = ss + z.randf_range(-7.0, 7.0)
+			orte.append(Vector3(x, p.boden(x, zs) + 0.7, -zs))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = netz
+	mm.instance_count = orte.size()
+	for i in orte.size():
+		mm.set_instance_transform(i, Transform3D(Basis(), orte[i]))
+		mm.set_instance_color(i, Color.from_hsv(z.randf(), 0.75, 0.9))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+func _process(dt: float) -> void:
+	t += dt
+	var x := p.breite + 17.0
+	var ende := p.laenge + 40.0
+	for c in sessel:
+		var s := fposmod(c[1] + t * 3.0, ende - 30.0) + 30.0
+		# Seil hängt gerade zwischen den Masten
+		var a := 20.0 + floorf((s - 20.0) / 70.0) * 70.0
+		var y := lerpf(p.grund(a), p.grund(a + 70.0), (s - a) / 70.0) + 13.0
+		c[0].position = Vector3(x - 2.2, y, -s)
+
+## Kleinteile werden nur in der Nähe gezeichnet – spart auf dem Handy viel
+func _sichtweiten(n: Node) -> void:
+	for c in n.get_children():
+		if c == berge:
+			continue
+		if c is GeometryInstance3D:
+			var groesse: float = c.get_aabb().size.length()
+			c.visibility_range_end = 95.0 if groesse < 6.0 else (170.0 if groesse < 30.0 else 340.0)
+			if groesse < 3.0:
+				c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sichtweiten(c)

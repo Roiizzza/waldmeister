@@ -54,19 +54,25 @@ func _input(e: InputEvent) -> void:
 			if knoepfe[n].has_point(p):
 				knopf.emit(n)
 				return
-		if spiel.zustand != "fahrt":
+		if spiel.zustand != "fahrt" and spiel.zustand != "start":
 			return
 		for i in 3:
 			var t := tasten_ort(i)
 			if p.distance_to(t[0]) < t[1] + 20.0:
 				finger[e.index] = i
 				return
-		if p.x < size.x * 0.5 and stick_finger < 0:
+		if p.x < size.x * 0.55 and stick_finger < 0:
 			stick_finger = e.index
 			stick_mitte = p
 	elif e is InputEventScreenDrag and e.index == stick_finger:
-		var d := (make_input_local(e).position as Vector2 - stick_mitte) / 85.0
-		stick = Vector2(d.x, -d.y).limit_length(1.0)
+		var ort: Vector2 = make_input_local(e).position
+		var d: Vector2 = (ort - stick_mitte) / 80.0
+		if d.length() > 1.25:
+			stick_mitte = ort - d.normalized() * 100.0
+			d = d.normalized() * 1.25
+		var roh := Vector2(d.x, -d.y).limit_length(1.0)
+		var laenge := clampf((roh.length() - 0.1) / 0.9, 0.0, 1.0)
+		stick = roh.normalized() * pow(laenge, 1.25)
 
 func eingabe() -> Eingabe:
 	var e := Eingabe.new()
@@ -131,16 +137,17 @@ func _draw() -> void:
 			taste("hilfe", "SO GEHT'S", Rect2(w / 2 - 190, h * 0.67 + 104, 380, 56), false, 24)
 			taste("ton", "Ton: " + ("An" if spiel.ton.an else "Aus"), Rect2(w - 180, 20, 160, 52), false, 20)
 			taste("grafik", "Grafik: " + ("Hoch" if spiel.hoch else "Schnell"), Rect2(20, 20, 210, 52), false, 20)
+			taste("landehilfe", "Landehilfe: " + ("An" if spiel.hilfe else "Aus (Punkte x1,3)"), Rect2(20, 84, 300, 52), false, 20)
 		"hilfe":
 			flaeche(Rect2(w * 0.07, 24, w * 0.86, h - 48), Color(0.03, 0.06, 0.16, 0.93), 22)
 			var zeilen := [["SO GEHT'S", 42],
-				["Stick: lenken · nach unten bremsen · nach oben in die Hocke", 27],
-				["SPRUNG halten lädt, loslassen springt. An Kanten lädt es doppelt gut.", 25],
-				["In der Luft: Stick quer = Drehung · hoch/runter = Salto · GRAB halten", 25],
-				["Vor der Landung Grab loslassen und gerade ausrichten, sonst Sturz!", 25],
-				["Auf Rails: mit dem Stick die Balance halten.", 25],
-				["Tricks kurz nacheinander = Kombo bis x8. Tricks füllen den BOOST.", 25],
-				["3 Stürze sind erlaubt. Checkpoints geben Zeit.", 25],
+				["Stick links/rechts: Brett auf die Kante, Carven · unten: Bremsen · oben: Hocke", 25],
+				["SPRUNG halten und loslassen. Genau an der Kante: PERFEKTER ABSPRUNG", 25],
+				["In der Luft: Stick quer = Drehung · hoch/runter = Salto · GRAB mehrmals tippen", 25],
+				["Der Ring zeigt die Landung: grün gut, rot Sturz. Grab vorher loslassen!", 25],
+				["Auf Rails Balance halten · GRAB = Boardslide", 25],
+				["Weite Kicker: auf dem Landehang aufkommen, nicht auf dem Tisch", 25],
+				["Knapp an Hindernissen vorbei gibt Punkte und BOOST", 25],
 				["PC: WASD · Leertaste · E = Grab · Q = Boost · Esc = Pause", 19]]
 			var y := 68.0
 			for z in zeilen:
@@ -167,24 +174,46 @@ func _draw() -> void:
 				medaille(Vector2(cx, r.position.y + 270), spiel.medaillen[i], 17)
 				text("Rekord: %d" % spiel.bester[i], Vector2(cx, r.position.y + 320), 23, GOLD, bw - 20)
 				text("Gold ab %d" % d.punkte[2], Vector2(cx, r.position.y + 354), 19, Color(0.75, 0.82, 1.0), bw - 20)
+				for k in 3:
+					stern(Vector2(cx - 40 + k * 40, r.position.y + 398), 16, spiel.sterne[i] & (1 << k) != 0)
 				var los := Rect2(r.position.x + 12, r.end.y - 84, bw - 24, 70)
 				if spiel.offen(i):
 					taste("piste:%d" % i, "FAHREN", los, true, 30)
 				else:
 					flaeche(los, Color(1, 1, 1, 0.09))
 					_umbruch("Erst die Piste davor schaffen", cx, los.position.y + 24, bw - 40, 18)
+		"start":
+			var liste: Array = spiel.AUFTRAEGE[spiel.piste.d.id]
+			flaeche(Rect2(w / 2 - 300, 24, 600, 250), Color(0.03, 0.06, 0.16, 0.86), 22)
+			text(spiel.piste.d.name, Vector2(w / 2, 64), 40, GOLD, 570)
+			for k in 3:
+				var y := 128.0 + k * 50.0
+				stern(Vector2(w / 2 - 250, y), 17, spiel.sterne[spiel.nr] & (1 << k) != 0)
+				text(liste[k][0], Vector2(w / 2 + 16, y), 29, Color.WHITE, 470)
+			var z := ceili(spiel.countdown)
+			if z <= 3 and z > 0:
+				text(str(z), Vector2(w / 2, h * 0.6), 150 + int(60.0 * fposmod(spiel.countdown, 1.0)), GOLD)
+			text("SPRUNG bei der 0 drücken = Raketenstart", Vector2(w / 2, h - 36), 24, Color.WHITE, w - 700)
+			_bedienung()
 		"ergebnis":
 			var f: Fahrer = spiel.f
-			flaeche(Rect2(w / 2 - 330, 30, 660, h - 60), Color(0.03, 0.06, 0.16, 0.92), 22)
-			text("GESCHAFFT!" if f.erfolg else "NICHT GESCHAFFT", Vector2(w / 2, 90), 54, GOLD if f.erfolg else PINK, 620)
-			text(f.grund_, Vector2(w / 2, 150), 28, Color.WHITE, 620)
-			medaille(Vector2(w / 2, 240), f.medaille(), 34)
-			text("%d Punkte" % f.punkte, Vector2(w / 2, 340), 58)
-			text("Münzen %d/%d  ·  %d s" % [f.gesammelt, f.p.muenzen.size(), int(f.zeit)], Vector2(w / 2, 400), 26)
+			flaeche(Rect2(w / 2 - 390, 18, 780, h - 36), Color(0.03, 0.06, 0.16, 0.92), 22)
+			text(("PLATZ %d" % f.platz) if f.erfolg else "NICHT GESCHAFFT", Vector2(w / 2, 68), 54, GOLD if f.erfolg else PINK, 740)
+			text(f.grund_, Vector2(w / 2, 122), 25, Color.WHITE, 740)
+			medaille(Vector2(w / 2, 182), f.medaille(), 28)
+			text("%d Punkte" % f.punkte, Vector2(w / 2, 258), 56)
+			var extra := "Platzbonus +%d  ·  " % spiel.PLATZ_BONUS[f.platz - 1] if f.erfolg else ""
+			text(extra + "Münzen %d/%d  ·  %d s" % [f.gesammelt, f.p.muenzen.size(), int(f.zeit)], Vector2(w / 2, 310), 23, Color.WHITE, 740)
+			var liste: Array = spiel.AUFTRAEGE[spiel.piste.d.id]
+			for k in 3:
+				var y := 366.0 + k * 46.0
+				var da: bool = spiel.sterne[spiel.nr] & (1 << k) != 0
+				stern(Vector2(w / 2 - 230, y), 16, da)
+				text(liste[k][0], Vector2(w / 2 + 16, y), 26, Color.WHITE if da else Color(0.65, 0.72, 0.9), 440)
 			if spiel.neu_rekord:
-				text("NEUER REKORD!", Vector2(w / 2, 450), 34, GOLD)
-			taste("nochmal", "NOCHMAL", Rect2(w / 2 - 300, h - 140, 290, 80), true, 34)
-			taste("wahl", "PISTEN", Rect2(w / 2 + 10, h - 140, 290, 80), false, 34)
+				text("NEUER REKORD!", Vector2(w / 2, 512), 34, GOLD)
+			taste("nochmal", "NOCHMAL", Rect2(w / 2 - 300, h - 130, 290, 80), true, 34)
+			taste("wahl", "PISTEN", Rect2(w / 2 + 10, h - 130, 290, 80), false, 34)
 		"fahrt", "pause":
 			_fahrt(w, h)
 
@@ -221,6 +250,17 @@ func _fahrt(w: float, h: float) -> void:
 		draw_circle(Vector2(34 + i * 34, 80), 12, PINK if i < f.leben else Color(1, 1, 1, 0.2))
 	if f.kombo > 0:
 		text("+%d  x%d" % [f.kombo, f.mult], Vector2(112, 124), 30, Color.WHITE, 200)
+	text("%d." % f.platz, Vector2(w - 170, 44), 52, GOLD if f.platz == 1 else Color.WHITE)
+	text("von 4", Vector2(w - 170, 82), 18, Color(0.8, 0.86, 1.0))
+	for r in spiel.rivalen:
+		var rx: float = x0 + breit * clampf(r.f.s / f.p.laenge, 0, 1)
+		draw_circle(Vector2(rx, 24), 7, spiel.GEGNER[spiel.rivalen.find(r)].jacke)
+	if f.mult_t > 0.0 and f.kombo > 0:
+		flaeche(Rect2(24, 146, maxf(8.0, 180.0 * f.mult_t / 3.0), 8), GOLD, 4)
+	if f.luft and f.grab and spiel.restflug < 0.5:
+		text("GRAB LOSLASSEN!", Vector2(w / 2, h * 0.68), 46, PINK)
+	if f.switch_:
+		text("SWITCH", Vector2(112, 176), 22, Color(0.5, 0.95, 1.0))
 	taste("pause", "II", Rect2(w - 76, 14, 60, 50), false, 22)
 	for c in f.p.spalten:
 		var bis: float = c.s - f.s
@@ -240,6 +280,21 @@ func _fahrt(w: float, h: float) -> void:
 		draw_rect(Rect2(bx + 110, h * 0.72, 120, 22), Color(0.3, 0.95, 0.5, 0.45))
 		flaeche(Rect2(w / 2 - 9 + f.balance * 160.0, h * 0.72 - 8, 18, 38), Color.WHITE, 6)
 		text("BALANCE", Vector2(w / 2, h * 0.72 + 44), 22)
+	_bedienung()
+	if spiel.zustand == "pause":
+		_pause(w, h)
+
+func stern(m: Vector2, r: float, voll: bool) -> void:
+	var pkt := PackedVector2Array()
+	for i in 10:
+		var a := -PI / 2.0 + i * PI / 5.0
+		pkt.append(m + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+	draw_colored_polygon(pkt, GOLD if voll else Color(1, 1, 1, 0.18))
+
+func _bedienung() -> void:
+	var w := size.x
+	var h := size.y
+	var f: Fahrer = spiel.f
 	var sm := stick_mitte if stick_finger >= 0 else Vector2(150, h - 160)
 	draw_circle(sm, 96, Color(0.04, 0.08, 0.2, 0.3))
 	draw_arc(sm, 96, 0, TAU, 48, Color(1, 1, 1, 0.55), 3.0, true)
@@ -255,7 +310,9 @@ func _fahrt(w: float, h: float) -> void:
 		if i == 2:
 			draw_arc(t[0], t[1] - 7.0, -PI / 2, -PI / 2 + TAU * f.boost, 48, Color(0.2, 0.95, 0.85), 9.0, true)
 		text(TASTEN[i], t[0], 28 if i == 0 else 22, Color.WHITE, t[1] * 1.7)
-	if spiel.zustand == "pause":
+
+
+func _pause(w: float, h: float) -> void:
 		knoepfe.clear()
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.08, 0.65))
 		text("PAUSE", Vector2(w / 2, h * 0.22), 66)

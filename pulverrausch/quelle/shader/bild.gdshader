@@ -6,6 +6,9 @@ uniform vec2 sonne_uv = vec2(0.5, 0.2);
 uniform float strahlen = 0.0;
 uniform float wasser = 0.0;
 
+uniform float linien = 0.0;
+uniform float blitz = 0.0;
+uniform float frost = 0.0;
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 weg = uv - vec2(0.5, 0.52);
@@ -39,4 +42,14 @@ void fragment() {
 	f *= 1.0 - 0.32 * smoothstep(0.35, 0.85, length(weg));
 	f = mix(f, vec3(0.02, 0.22, 0.28), wasser * 0.6);
 	COLOR = vec4(f, 1.0);
+	// Tempostreifen, Sturz-Blitz und Frost am Rand
+	vec2 mm = SCREEN_UV - vec2(0.5, 0.52);
+	float rand = smoothstep(0.22, 0.62, length(mm * vec2(1.0, 1.15)));
+	float w = atan(mm.y, mm.x) * 34.0;
+	float zelle = floor(w);
+	float zufall = fract(sin(zelle * 91.7 + floor(TIME * 18.0) * 37.1) * 4375.5);
+	float strich = step(0.78, zufall) * smoothstep(0.5, 0.1, abs(fract(w) - 0.5));
+	COLOR.rgb += vec3(0.85, 0.93, 1.0) * strich * rand * linien * 0.38;
+	COLOR.rgb = mix(COLOR.rgb, vec3(0.95, 0.1, 0.12), blitz * rand * 0.8);
+	COLOR.rgb = mix(COLOR.rgb, vec3(0.82, 0.92, 1.0), frost * rand * (0.6 + 0.4 * zufall));
 }

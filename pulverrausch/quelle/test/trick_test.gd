@@ -22,7 +22,7 @@ func _process(_d: float) -> bool:
 						# ein 360er mit kurzem Grab, wenn genug Luft unter dem Brett ist
 						var h: float = f.y - f.p.grund(f.s)
 						hoechste = maxf(hoechste, h)
-						if h > 1.3 and f.vy > 1.0 and absf(f.dreh) < 0.1:
+						if h > 0.9 and f.vy > 1.0 and absf(f.dreh) < 0.1:
 							_drehen = true
 						if _drehen:
 							e.stick.x = 1.0 if f.dreh < TAU - 1.1 else 0.0

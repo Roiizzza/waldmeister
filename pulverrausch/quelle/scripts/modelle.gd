@@ -17,7 +17,7 @@ static func leuchtend(farbe: Color, kraft := 2.0) -> StandardMaterial3D:
 
 ## Snowboarder. Ursprung = Boardmitte. Das Brett liegt längs zur Fahrtrichtung (-Z),
 ## der Körper steht seitlich darauf (Blick nach +X).
-static func fahrer(eltern: Node3D) -> Dictionary:
+static func fahrer(eltern: Node3D, farbe_jacke := Color(0.95, 0.16, 0.34), farbe_akzent := Color(0.1, 0.85, 0.75)) -> Dictionary:
 	var n := Bau.knoten(eltern)
 	var board := Bau.knoten(n)
 	var deck := Bau.stoff(Color(0.08, 0.08, 0.1), 0.3, 0.3)
@@ -27,12 +27,12 @@ static func fahrer(eltern: Node3D) -> Dictionary:
 		Bau.kiste(board, Vector3(0.34, 0.04, 0.2), deck, Vector3(0, 0.075, s * 0.7), Vector3(-s * 0.38, 0, 0), 0.018)
 		Bau.teil(board, Bau.zylinder(0.17, 0.04, 16), deck, Vector3(0, 0.11, s * 0.79), Vector3(-s * 0.38, 0, 0))
 		Bau.kiste(board, Vector3(0.3, 0.012, 0.42), schillern(0.2 + s * 0.15), Vector3(0, 0.068, s * 0.27), Vector3.ZERO, 0.004)
-	var jacke := Bau.stoff(Color(0.95, 0.16, 0.34), 0.7)
+	var jacke := Bau.stoff(farbe_jacke, 0.7)
 	var hose := Bau.stoff(Color(0.07, 0.15, 0.24), 0.85)
 	var stiefel := Bau.stoff(Color(0.05, 0.05, 0.06), 0.5)
 	var haut := Bau.muster(Color(0.75, 0.52, 0.4), "stoff", 3.0, 0.65, 0.0, false)
 	var handschuh := Bau.stoff(Color(0.1, 0.1, 0.11), 0.8)
-	var akzent := Bau.stoff(Color(0.1, 0.85, 0.75), 0.6)
+	var akzent := Bau.stoff(farbe_akzent, 0.6)
 	# Körper dreht sich zur Fahrtrichtung: quer zum Brett, Brust nach +X
 	var koerper := Bau.knoten(n)
 	var beine := []
@@ -77,6 +77,7 @@ static func fahrer(eltern: Node3D) -> Dictionary:
 	Bau.verschmelze(kopf)
 	Bau.verschmelze(rumpf)
 	Bau.verschmelze(board)
+	Bau.verschmelze(n)
 	return {"knoten": n, "board": board, "koerper": koerper, "rumpf": rumpf, "kopf": kopf, "beine": beine, "knie": knie, "arme": arme, "ellbogen": ellbogen}
 
 ## Haltung: hocke 0..1, grab 0..1, neigung = in die Kurve legen, zeit für Flattern
@@ -129,13 +130,13 @@ static func bogen(eltern: Node3D, p: Piste, s: float, text: String, farbe: Color
 	var w := p.breite + 0.5
 	var lack := Bau.lack(farbe)
 	for x in [-w, w]:
-		Bau.rohr(n, Vector3(x, p.boden(x, s) - p.grund(s) - 0.5, 0), Vector3(x, 8.2, 0), 0.3, lack)
-		Bau.ball(n, 0.35, leuchtend(farbe.lightened(0.3), 3.0), Vector3(x, 8.4, 0))
-	Bau.kiste(n, Vector3(w * 2.0, 1.1, 0.25), lack, Vector3(0, 7.5, 0))
+		Bau.rohr(n, Vector3(x, p.boden(x, s) - p.grund(s) - 0.5, 0), Vector3(x, 10.6, 0), 0.3, lack)
+		Bau.ball(n, 0.35, leuchtend(farbe.lightened(0.3), 3.0), Vector3(x, 10.8, 0))
+	Bau.kiste(n, Vector3(w * 2.0, 1.1, 0.25), lack, Vector3(0, 10.0, 0))
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = 120
 	l.pixel_size = 0.0075
 	l.outline_size = 30
-	l.position = Vector3(0, 7.5, 0.16)
+	l.position = Vector3(0, 10.0, 0.16)
 	n.add_child(l)
