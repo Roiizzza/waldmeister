@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 // Die geworfene Lippe: ein Wasservorhang, der vom Kamm in einer Wurfparabel fällt
 #include "res://shader/gemeinsam.gdshaderinc"
+#include "res://shader/effekte.gdshaderinc"
 uniform vec3 flach : source_color = vec3(0.0, 0.62, 0.6);
 uniform vec3 tief : source_color = vec3(0.0, 0.16, 0.27);
 uniform vec3 schaumfarbe : source_color = vec3(0.93, 0.97, 1.0);
@@ -49,11 +50,13 @@ void fragment() {
 	vec3 f = mix(tief, flach, clamp(durch + wurf * 0.35 - (1.0 - t1) * 0.3, 0.0, 1.0));
 	f = mix(f, himmel(r, TIME), clamp(fresnel, 0.0, 0.38));
 	f += sonnenfarbe * pow(max(dot(r, s), 0.0), 120.0) * 0.6;
+	// Licht fällt durch die Lippe: Kaustik an der Decke der Tube
+	f += flach * kaustik(vec2(welt.x, wurf * 7.0 - uhr * 1.5), uhr) * (0.35 + 0.65 * durch) * 0.7 * fein;
 	float rx = welt.x - xp;
 	float menge = clamp(smoothstep(0.7, 1.05, wurf) * 0.8 + smoothstep(4.0, 14.0, -rx) + 0.03, 0.0, 1.0);
 	float schaum = smoothstep(1.02 - menge, 1.3 - menge, t1 * 0.5 + t2 * 0.5 + menge * 0.2);
 	schaum = max(schaum, smoothstep(0.7, 0.86, t2) * 0.35);
 	f = mix(f, schaumfarbe * (0.6 + 0.28 * t2), schaum);
-	f = mix(f, horizont, smoothstep(90.0, 520.0, length(welt - CAMERA_POSITION_WORLD)));
+	f = dunst(f, welt, CAMERA_POSITION_WORLD, TIME);
 	ALBEDO = f;
 }

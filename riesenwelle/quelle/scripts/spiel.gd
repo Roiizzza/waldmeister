@@ -15,6 +15,7 @@ var f: Surfer
 var welt: Node3D
 var modell: Dictionary
 var meer: MeshInstance3D
+var meerstoff_: ShaderMaterial
 var lippe: MeshInstance3D
 var stoffe: Array = []       # alle Stoffe, die die Wellenwerte brauchen
 var kamera: Camera3D
@@ -140,6 +141,12 @@ func lade(i: int) -> void:
 	sonnenlicht.light_energy = 1.25
 	welt.add_child(sonnenlicht)
 	sonnenlicht.look_at_from_position(Vector3.ZERO, -Vector3(-0.3, 0.7, 0.55).normalized(), Vector3.UP)
+	# weiche Schatten auf Brett und Körper
+	sonnenlicht.shadow_enabled = hoch
+	sonnenlicht.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sonnenlicht.directional_shadow_max_distance = 30.0
+	sonnenlicht.shadow_blur = 1.5
+	sonnenlicht.shadow_bias = 0.04
 	var sky := Sky.new()
 	sky.sky_material = _stoff("res://shader/himmel.gdshader", st)
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -151,9 +158,9 @@ func lade(i: int) -> void:
 	umgebung.ambient_light_color = st.umgebung
 	umgebung.ambient_light_energy = 0.8
 	umgebung.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	umgebung.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	umgebung.tonemap_exposure = 0.92
-	umgebung.tonemap_white = 1.6
+	umgebung.tonemap_mode = Environment.TONE_MAPPER_ACES
+	umgebung.tonemap_exposure = 0.85
+	umgebung.tonemap_white = 6.0
 	umgebung.glow_enabled = hoch
 	umgebung.glow_intensity = 0.6
 	umgebung.glow_bloom = 0.05
@@ -170,6 +177,8 @@ func lade(i: int) -> void:
 	meer = MeshInstance3D.new()
 	meer.mesh = _meernetz()
 	meer.material_override = meerstoff
+	meer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	meerstoff_ = meerstoff
 	meer.custom_aabb = AABB(Vector3(-900, -40, -900), Vector3(1800, 100, 1800))
 	welt.add_child(meer)
 	var lippenstoff := _stoff("res://shader/lippe.gdshader", st)
@@ -178,10 +187,18 @@ func lade(i: int) -> void:
 	lippe = MeshInstance3D.new()
 	lippe.mesh = _lippennetz()
 	lippe.material_override = lippenstoff
+	lippe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lippe.custom_aabb = AABB(Vector3(-60, -10, -30), Vector3(120, 60, 90))
 	welt.add_child(lippe)
 
 	modell = Modelle.fahrer(welt, Color(0.95, 0.3, 0.1), Color(0.05, 0.8, 0.75))
+	# Randlicht in Sonnenfarbe auf allen Teilen des Surfers
+	var rand_ := ShaderMaterial.new()
+	rand_.shader = preload("res://shader/rand.gdshader")
+	rand_.set_shader_parameter("farbe", st.farbe)
+	rand_.set_shader_parameter("kraft", 0.5 if welle.d.id == "sturm" else 0.7)
+	for teil in modell.knoten.find_children("*", "MeshInstance3D", true, false):
+		teil.material_overlay = rand_
 	_gischt(st)
 	spur = ImmediateMesh.new()
 	var mi := MeshInstance3D.new()
@@ -545,6 +562,7 @@ func _messe_leistung(dt: float) -> void:
 			hoch = false
 			meer.mesh = _meernetz()
 			umgebung.glow_enabled = false
+			sonnenlicht.shadow_enabled = false
 			get_viewport().scaling_3d_scale = 0.65
 			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 			hud.melde("Grafik auf Schnell gestellt", 2.0)
@@ -577,6 +595,7 @@ func _bild_update(dt: float) -> void:
 		m.set_shader_parameter("tempo", welle.d.tempo)
 		m.set_shader_parameter("duenung", welle.d.duenung)
 		m.set_shader_parameter("blitzlicht", blitz)
+		m.set_shader_parameter("fein", 1.0 if hoch else 0.0)
 	var schritt := maxf(1.0, welle.hoehe / 8.0) * (1.0 if hoch else 1.5)
 	meer.position.x = floorf(f.x / schritt) * schritt
 	lippe.position.x = welle.xp
@@ -605,6 +624,15 @@ func _bild_update(dt: float) -> void:
 	var balance := sin(zeit * 2.3) * 0.12 - f.kante * 0.25
 	Modelle.pose(modell, clampf(hocke, 0.0, 1.0), grab_anteil, balance, zeit)
 
+	# Schatten, Spiegelbild und Verdeckung im Wasser folgen dem Surfer
+	var bt: Transform3D = n.transform
+	var kugeln := PackedVector4Array()
+	for k in [[Vector3(0, 0.05, -0.7), 0.3], [Vector3(0, 0.05, 0.7), 0.3], [Vector3(0, 0.05, 0.0), 0.42], [Vector3(0, 0.75, 0.0), 0.38], [Vector3(0, 1.35, 0.0), 0.24]]:
+		var pos: Vector3 = bt * (k[0] as Vector3)
+		kugeln.append(Vector4(pos.x, pos.y, pos.z, k[1]))
+	meerstoff_.set_shader_parameter("figur", kugeln)
+	meerstoff_.set_shader_parameter("brett_ort", ort)
+	meerstoff_.set_shader_parameter("kontakt", 0.0 if f.luft or f.sturz > 0.0 else 1.0)
 	_gischt_update(h, ort, rx, vor, dt)
 	_spur_update(dt, ort, vor)
 	_dinge_update()

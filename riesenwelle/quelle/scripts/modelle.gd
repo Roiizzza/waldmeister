@@ -9,10 +9,11 @@ static func schillern(versatz: float) -> ShaderMaterial:
 
 static func leuchtend(farbe: Color, kraft := 2.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = farbe
+	# über 1, damit der Bloom die Lichter erfasst
+	m.albedo_color = Color(farbe.r * minf(kraft, 1.35), farbe.g * minf(kraft, 1.35), farbe.b * minf(kraft, 1.35))
 	m.emission_enabled = true
 	m.emission = farbe
-	m.emission_energy_multiplier = minf(kraft, 1.0)
+	m.emission_energy_multiplier = 1.0
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 

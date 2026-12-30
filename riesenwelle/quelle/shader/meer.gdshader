@@ -1,6 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 #include "res://shader/gemeinsam.gdshaderinc"
+#include "res://shader/effekte.gdshaderinc"
+// Surfer als Kugeln (xyz = Ort, w = Radius): für Schatten und Spiegelbild im Wasser
+uniform vec4 figur[5];
+uniform vec3 brett_ort;
+uniform float kontakt = 1.0;
 uniform sampler2D kraeusel : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tief : source_color = vec3(0.0, 0.09, 0.19);
 uniform vec3 flach : source_color = vec3(0.0, 0.55, 0.55);
@@ -19,6 +24,19 @@ void vertex() {
 	nor = normalize(vec3(flaeche(p.x - EPS, p.z) - flaeche(p.x + EPS, p.z), 2.0 * EPS, flaeche(p.x, p.z - EPS) - flaeche(p.x, p.z + EPS)));
 	VERTEX.y = y;
 	welt = vec3(p.x, y, p.z);
+}
+
+// Wie stark trifft ein Strahl von p in Richtung d auf den Surfer?
+float verdeckt(vec3 p, vec3 d, float weich) {
+	float v = 0.0;
+	for (int i = 0; i < 5; i++) {
+		vec3 c = figur[i].xyz - p;
+		float t = max(dot(c, d), 0.0);
+		float ab_ = length(c - d * t);
+		float rand_ = figur[i].w + t * weich;
+		v = max(v, (1.0 - smoothstep(figur[i].w * 0.5, rand_ + 0.12, ab_)) * step(0.05, t) / (1.0 + t * 0.06));
+	}
+	return v;
 }
 
 void fragment() {
@@ -47,8 +65,26 @@ void fragment() {
 	koerper += flach * clamp(welt.y / hoehe, 0.0, 0.3) * 0.25;
 	koerper *= 0.75 + 0.35 * clamp(dot(n, s) + 0.3, 0.0, 1.0);
 	vec3 f = mix(koerper, spiegel, clamp(fresnel, 0.0, 0.85));
-	float glanz = pow(max(dot(r, s), 0.0), 380.0) * 5.0 + pow(max(dot(r, s), 0.0), 40.0) * 0.22;
-	f += sonnenfarbe * glanz * nah;
+	// Böenfelder (prozedurales Rauschen) als Rauheitskarte
+	float rau = smoothstep(0.38, 0.68, texture(rauschen, q * 0.012 + vec2(0.0, uhr * 0.004)).r);
+	float schaerfe = mix(620.0, 60.0, rau);
+	float glanz = pow(max(dot(r, s), 0.0), schaerfe) * mix(7.0, 1.3, rau) + pow(max(dot(r, s), 0.0), 40.0) * 0.18;
+	f *= 1.0 - 0.13 * rau;
+	// Kaustik im durchscheinenden Wasser der Wellenwand
+	f += flach * kaustik(vec2(welt.x, welt.y * 2.2 + welt.z), uhr) * duenn * 0.55 * nah * fein;
+	// Spiegelbild des Surfers, vom Kräuseln verzerrt
+	vec3 rs = reflect(-v, normalize(mix(nor, n, 0.35)));
+	float spiegelbild = verdeckt(welt, rs, 0.04) * fein;
+	f = mix(f, vec3(0.03, 0.05, 0.08), spiegelbild * 0.4);
+	// weicher Schatten von der tiefen Sonne
+	float schatten = verdeckt(welt, s, 0.07);
+	// Umgebungsverdeckung: unter dem Brett, im Wellental und unter der Lippe
+	float nahbrett = exp(-dot(welt - brett_ort, welt - brett_ort) * 1.3) * kontakt;
+	float tal = exp(-quad((welt.z - h * 1.5) / (h * 0.55))) * (1.0 - schulter(welt.x - xp));
+	float wurf_b = brechen(welt.x - xp) * (1.0 - smoothstep(10.0, 19.0, xp - welt.x));
+	float dach = wurf_b * smoothstep(-0.2 * h, 0.2 * h, welt.z) * (1.0 - smoothstep(0.7, 1.15, welt.z / max(h * 1.35 * wurf_b, 0.1)));
+	f *= 1.0 - clamp(schatten * 0.45 + nahbrett * 0.45 + tal * 0.16 + dach * 0.24, 0.0, 0.7);
+	f += sonnenfarbe * glanz * nah * (1.0 - schatten) * (1.0 - dach * 0.6);
 
 	// Schaum
 	float rx = welt.x - xp;
@@ -64,10 +100,11 @@ void fragment() {
 	float menge = clamp(walze * 1.5 + einschlag * 1.2 + kamm * 0.9, 0.0, 1.0);
 	float schaum = smoothstep(1.0 - menge, 1.25 - menge, t1 * 0.55 + t3 * 0.45 + menge * 0.18) * step(0.02, menge);
 	schaum = clamp(schaum + streifen * smoothstep(0.35, 0.65, t3) + kronen * t3, 0.0, 1.0);
-	vec3 sf = schaumfarbe * (0.62 + 0.3 * clamp(dot(nor, s), 0.0, 1.0) + 0.22 * t3);
+	vec3 kf = texture(kraeusel, q * 0.21 + vec2(uhr * 0.03, 0.0)).xyz * 2.0 - 1.0;
+	vec3 nf = normalize(nor + vec3(kf.x, 0.0, kf.y) * 1.3);
+	vec3 sf = schaumfarbe * (0.56 + 0.4 * clamp(dot(nf, s), 0.0, 1.0) + 0.22 * t3) * (1.0 - schatten * 0.4);
 	f = mix(f, sf, schaum);
 
-	// Dunst zum Horizont
-	f = mix(f, horizont, smoothstep(90.0, 520.0, dist));
+	f = dunst(f, welt, CAMERA_POSITION_WORLD, TIME);
 	ALBEDO = f;
 }
