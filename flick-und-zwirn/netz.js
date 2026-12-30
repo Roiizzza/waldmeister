@@ -119,15 +119,6 @@
     if (peer) { const p = peer; peer = null; p.destroy(); }
   }
 
-  addEventListener('DOMContentLoaded', () => {
-    const d = document.createElement('div');
-    d.textContent = 'Dreh dein Handy quer, dann ist alles größer.';
-    d.style.cssText = 'display:none;position:fixed;left:8%;right:8%;bottom:26%;z-index:10;text-align:center;pointer-events:none;font:600 18px system-ui,sans-serif;color:#fff6e6';
-    document.body.appendChild(d);
-    const m = matchMedia('(orientation: portrait)'), f = () => { d.style.display = m.matches ? 'block' : 'none'; };
-    m.addEventListener('change', f); f();
-  });
-
   window.FZ = {
     host: akt.host, frage: akt.frage, beitreten, schluss,
     send(s) { if (conn && conn.open) conn.send(s); },

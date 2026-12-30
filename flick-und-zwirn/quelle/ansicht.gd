@@ -25,6 +25,28 @@ var tueren := {}      # Zelle -> [Node, offen]
 var zeit := 0.0
 var ziele: Array[MeshInstance3D] = []
 var pfeil: Node3D
+var faeden := {}          # Objektnummer -> Faden
+var zeichen_knoten: Array[Node3D] = []
+var schweif: Array[Vector3] = []
+var schweif_alt: Array[Vector3] = []
+var schweif_netz := ImmediateMesh.new()
+var staub: Array[CPUParticles3D] = []
+var vorschau := Node3D.new()
+var vorschau_nr := -2
+var rund := Node3D.new()
+var allein := false       # Schaubild: nur die eigene Figur zeigen
+static var _stoffe := {}
+
+static func stoff(c: Color, m: int, rand := 1.0) -> ShaderMaterial:
+	var key := "%s_%d_%s" % [c.to_html(), m, rand]
+	if _stoffe.has(key): return _stoffe[key]
+	var s := ShaderMaterial.new()
+	s.shader = preload("res://stoff.gdshader")
+	s.set_shader_parameter("farbe", c)
+	s.set_shader_parameter("muster", m)
+	s.set_shader_parameter("rand_an", rand)
+	_stoffe[key] = s
+	return s
 
 func p3(c: int, y := 0.0) -> Vector3: return Vector3(c % sim.w + 0.5, y, c / sim.w + 0.5)
 
@@ -33,7 +55,10 @@ func _init(s: Sim, rolle: int) -> void:
 	r = rolle
 	var welt := s.nr / 3
 	F = FARBEN[welt]
-	if s.lv.get("era", false) and r == 0: F = GESTERN
+	var muster := welt
+	if s.lv.get("era", false) and r == 0:
+		F = GESTERN
+		muster = 5
 	var boden1: Array[Vector3] = []
 	var boden2: Array[Vector3] = []
 	var wand1: Array[Vector3] = []
@@ -42,21 +67,34 @@ func _init(s: Sim, rolle: int) -> void:
 		var b: String = s.base[r][c]
 		var x := c % s.w
 		var y := c / s.w
-		if b == "#": (wand1 if hash(c * 7 + s.nr) % 3 else wand2).append(p3(c, 0.15))
+		if b == "#": (wand1 if hash(c * 7 + s.nr) % 3 else wand2).append(p3(c, -0.35))
 		elif b in [".", "Z", "x", "-", "n", "="]: 
-			if b != "=": (boden1 if (x + y) % 2 else boden2).append(p3(c, -0.2))
+			if b != "=": (boden1 if (x + y) % 2 else boden2).append(p3(c, -0.7))
 		if b == "n": _tunnel(c)
 		elif b == "=": _spalt(c)
 		elif b == "Z":
 			ziele.append(Formen.neu(self, Formen.box(Vector3(0.86, 0.06, 0.86), 0.03), Formen.mat(Color(F.akzent), 0.5), p3(c, 0.01)))
-	_viele(boden1, Formen.box(Vector3(1, 0.4, 1), 0.05), Color(F.boden))
-	_viele(boden2, Formen.box(Vector3(1, 0.4, 1), 0.05), Color(F.boden2))
-	_viele(wand1, Formen.box(Vector3(1, 1.1, 1), 0.1), Color(F.wand))
-	_viele(wand2, Formen.box(Vector3(1, 1.1, 1), 0.1), Color(F.wand2))
+	_viele(boden1, Formen.box(Vector3(1, 1.4, 1), 0.04), stoff(Color(F.boden), muster))
+	_viele(boden2, Formen.box(Vector3(1, 1.4, 1), 0.04), stoff(Color(F.boden2), muster))
+	_viele(wand1, Formen.box(Vector3(1, 2.2, 1), 0.12), stoff(Color(F.wand), muster, 0.6))
+	_viele(wand2, Formen.box(Vector3(1, 2.2, 1), 0.12), stoff(Color(F.wand2), muster, 0.6))
+	var grund := PlaneMesh.new()
+	grund.size = Vector2(60, 60)
+	Formen.neu(self, grund, stoff(Color(F.tief), muster, 0.4), Vector3(s.w / 2.0, -1.45, s.h / 2.0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s.nr * 31 + 5
 	for p in wand1 + wand2:
-		if rng.randf() < 0.24: _deko(welt, p + Vector3(0, 0.55, 0), rng)
+		if rng.randf() < 0.24: _deko(welt, p + Vector3(0, 1.1, 0), rng)
+	add_child(rund)
+	# große Dinge auf dem Tisch rund um das Level
+	for i in 26:
+		var o := Vector3(rng.randf_range(-7, s.w + 7), -1.45, rng.randf_range(-6, s.h + 6))
+		if o.x > -1.2 and o.x < s.w + 1.2 and o.z > -1.2 and o.z < s.h + 1.2: continue
+		var d := Node3D.new()
+		d.position = o
+		d.scale = Vector3.ONE * rng.randf_range(2.0, 3.4)
+		rund.add_child(d)
+		_deko_in(d, welt, rng)
 	for o in s.objs:
 		for c in o.cells[r]:
 			match o.k:
@@ -66,9 +104,19 @@ func _init(s: Sim, rolle: int) -> void:
 				"soil": Formen.neu(self, Formen.box(Vector3(0.8, 0.12, 0.8), 0.05), Formen.mat(Color("7a4e34")), p3(c, 0.03))
 				"key":
 					Formen.neu(self, Formen.box(Vector3(0.84, 0.7, 0.84), 0.1), Formen.mat(Color("e9eef5")), p3(c, 0.3))
-					Formen.zeichen(self, o.a[0], 0.28, Formen.mat(Color(TFARBE[o.a[0]]), 0.5), p3(c, 0.67))
+					var zk := Node3D.new()
+					zk.position = p3(c, 0.67)
+					add_child(zk)
+					zeichen_knoten.append(zk)
+					Formen.zeichen(zk, o.a[0], 0.28, Formen.mat(Color(TFARBE[o.a[0]]), 0.5), Vector3.ZERO)
 	add_child(dyn)
 	add_child(fallen)
+	add_child(vorschau)
+	for i in s.objs.size():
+		if s.objs[i].k == "thread":
+			var fa := Faden.new(p3(s.objs[i].cells[0][0], 0.05), p3(s.objs[i].cells[0][1], 0.05))
+			add_child(fa)
+			faeden[i] = fa
 	for c in s.n:
 		if s.base[r][c] == "x":
 			var f := Node3D.new()
@@ -97,13 +145,37 @@ func _init(s: Sim, rolle: int) -> void:
 	ring.scale.y = 0.2
 	ring.position.y = 0.04
 	figuren[r].add_child(ring)
+	for i in 2:
+		var q := CPUParticles3D.new()
+		q.mesh = Formen.kugel(0.07)
+		q.material_override = Formen.mat(Color(F.boden).lightened(0.35))
+		q.amount = 10
+		q.lifetime = 0.5
+		q.local_coords = false
+		q.direction = Vector3.UP
+		q.spread = 60
+		q.initial_velocity_min = 0.3
+		q.initial_velocity_max = 0.9
+		q.gravity = Vector3.ZERO
+		var kurve := Curve.new()
+		kurve.add_point(Vector2(0, 1))
+		kurve.add_point(Vector2(1, 0))
+		q.scale_amount_curve = kurve
+		q.emitting = false
+		add_child(q)
+		staub.append(q)
+	var sn := MeshInstance3D.new()
+	sn.mesh = schweif_netz
+	sn.material_override = Formen.mat(Color("ffd25e"), 0.15)
+	sn.extra_cull_margin = 50
+	add_child(sn)
 	pfeil = Node3D.new()
 	add_child(pfeil)
 	Formen.neu(pfeil, Formen.zyl(0.0, 0.4, 4, 0.28), Formen.mat(Color("fff04d"), 0.9), Vector3(0, 0, 0))
 	Formen.neu(pfeil, Formen.box(Vector3(0.18, 0.35, 0.18), 0.04), Formen.mat(Color("fff04d"), 0.9), Vector3(0, 0.35, 0))
 	pfeil.visible = false
 
-func _viele(ps: Array[Vector3], m: Mesh, farbe: Color) -> void:
+func _viele(ps: Array[Vector3], m: Mesh, farbe: Material) -> void:
 	if ps.is_empty(): return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -112,7 +184,7 @@ func _viele(ps: Array[Vector3], m: Mesh, farbe: Color) -> void:
 	for i in ps.size(): mm.set_instance_transform(i, Transform3D(Basis(), ps[i]))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	n.material_override = Formen.mat(farbe)
+	n.material_override = farbe
 	add_child(n)
 
 func _deko(welt: int, p: Vector3, rng: RandomNumberGenerator) -> void:
@@ -120,6 +192,9 @@ func _deko(welt: int, p: Vector3, rng: RandomNumberGenerator) -> void:
 	d.position = p + Vector3(rng.randf_range(-0.1, 0.1), 0, rng.randf_range(-0.1, 0.1))
 	d.rotation.y = rng.randf() * TAU
 	add_child(d)
+	_deko_in(d, welt, rng)
+
+func _deko_in(d: Node3D, welt: int, rng: RandomNumberGenerator) -> void:
 	var bunt := Color.from_hsv(rng.randf(), 0.5, 0.95)
 	match welt:
 		0:
@@ -174,28 +249,17 @@ func _neu_dyn() -> void:
 		var o := sim.objs[i]
 		var neu: bool = o.slot >= 0 and not alt_st.is_empty() and alt_st[o.slot] != s[o.slot]
 		match o.k:
-			"thread":
-				if s[o.slot] > 0:
-					var a := p3(o.cells[0][0], 0.02)
-					var b := p3(o.cells[0][1], 0.02)
-					var fest: bool = s[o.slot] == 2
-					for q in [-0.36, 0.36]: _seil(a + Vector3(0, 0, q), b + Vector3(0, 0, q), 0.09, Color("ffd25e") if not fest else Color("ff8a4c"))
-					for c in o.on:
-						for q in 3:
-							var k := Formen.neu(dyn, Formen.box(Vector3(0.13, 0.07, 0.8), 0.03), Formen.mat(Color("fff0c2") if not fest else Color("ffc48f")), p3(c, 0.0) + Vector3((q - 1) * 0.33, 0, 0))
-							if neu and s[o.slot] == 1: _pop(k)
-					if fest:
-						for c in o.cells[0]:
-							var nadel := Formen.neu(dyn, Formen.zyl(0.03, 0.8, 8), Formen.mat(Color("dfe6f2"), 0.2, 0.2), p3(c, 0.35) + Vector3(0, 0, -0.3), Vector3(0, 0, 0.3))
-							Formen.neu(nadel, Formen.kugel(0.09), Formen.mat(Color("ef6b57")), Vector3(0, 0.42, 0))
+			"thread": faeden[i].setze(s[o.slot], alt_st.is_empty())
 			"spool":
 				for c in o.cells[r]:
 					var an: bool = s[sim.objs[sim.by[o.a[0]]].slot] > 0
 					Formen.neu(dyn, Formen.zyl(0.34, 0.1), Formen.mat(Color("d9a566")), p3(c, 0.05))
-					Formen.neu(dyn, Formen.zyl(0.16 if an else 0.27, 0.5), Formen.mat(Color("ffd25e")), p3(c, 0.32))
+					var rolle := Formen.neu(dyn, Formen.zyl(0.16 if an else 0.27, 0.5), Formen.mat(Color("ffd25e")), p3(c, 0.32))
+					for q in 5: Formen.neu(rolle, Formen.zyl(0.17 if an else 0.285, 0.04), Formen.mat(Color("e0a63a")), Vector3(0, -0.2 + q * 0.1, 0), Vector3(0.06, 0, 0))
 					Formen.neu(dyn, Formen.zyl(0.34, 0.1), Formen.mat(Color("d9a566")), p3(c, 0.6))
 			"cord":
 				for c in o.cells[r]:
+					if neu: funken(p3(c, 0.5), Color("d3557a"), 26)
 					if s[o.slot] == 0:
 						for q in 4: Formen.neu(dyn, Formen.zyl(0.1, 1.05, 10), Formen.mat(Color("b8405e") if q % 2 else Color("d3557a")), p3(c, 0.5) + Vector3(0, 0, -0.36 + q * 0.24))
 						Formen.neu(dyn, Formen.box(Vector3(0.28, 0.12, 1), 0.05), Formen.mat(Color("ffd25e")), p3(c, 0.6))
@@ -216,6 +280,7 @@ func _neu_dyn() -> void:
 					for c in o.cells[0]:
 						if s[o.slot] == 1:
 							var k := Formen.neu(dyn, Formen.zyl(0.03, 0.4, 8), Formen.mat(Color("5c9a55")), p3(c, 0.28))
+							if neu: funken(p3(c, 0.2), Color("7cc36a"), 14)
 							for q in [-1, 1]: Formen.neu(k, Formen.kugel(0.12), Formen.mat(Color("7cc36a")), Vector3(q * 0.12, 0.2, 0))
 							if neu: _pop(k)
 				else: _pflanze(o, s, neu)
@@ -260,10 +325,68 @@ func _neu_dyn() -> void:
 			Formen.neu(dyn, Formen.box(Vector3(0.9, 0.05, 0.9), 0.02), Formen.mat(Color("f7f1e3")), p3(c, 0.015))
 			Formen.neu(dyn, Formen.box(Vector3(0.7, 0.16, 0.7), 0.05), Formen.mat(farbe, 0.8 if an else 0.1), p3(c, 0.0 if an else 0.07))
 			if sim.size_slot >= 0: Formen.neu(dyn, Formen.kugel(0.13), Formen.mat(Color("3b3a55")), p3(c, 0.1 if an else 0.17))
+	var hebel := -1
+	for i in sim.objs.size():
+		var o := sim.objs[i]
+		if o.k == "lever" and not alt_st.is_empty() and alt_st[o.slot] != s[o.slot]: hebel = o.cells[r][0]
 	for c in sim.zone:
 		var hell := sim.lit(c, s)
-		Formen.neu(dyn, Formen.box(Vector3(1, 0.4, 1), 0.03), Formen.mat(Color("ffe08a"), 0.55) if hell else Formen.mat(Color("2a2552")), p3(c, -0.2))
-		if hell: Formen.neu(dyn, Formen.box(Vector3(1, 1.5, 1), 0.01), _strahl(), p3(c, 0.75)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var f := Formen.neu(dyn, Formen.box(Vector3(0.98, 1.4, 0.98), 0.05), Formen.mat(Color("ffdf80"), 0.5) if hell else Formen.mat(Color("2f2a5c")), p3(c, -0.7))
+		var strahl: MeshInstance3D = null
+		if hell:
+			strahl = Formen.neu(dyn, Formen.box(Vector3(1, 1.5, 1), 0.01), _strahl(), p3(c, 0.75))
+			strahl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else: Formen.neu(f, Formen.kugel(0.05), Formen.mat(Color("7a73c9"), 0.4), Vector3(0.25 * (1 if c % 2 else -1), 0.7, 0.2))
+		if hebel >= 0 and hell != sim.lit(c, alt_st):
+			var warte := p3(c).distance_to(p3(hebel)) * 0.045
+			f.position.y = -1.3
+			var tw := f.create_tween()
+			tw.tween_interval(warte)
+			tw.tween_property(f, "position:y", -0.7, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if strahl:
+				strahl.scale = Vector3(1, 0.01, 1)
+				var t2 := strahl.create_tween()
+				t2.tween_interval(warte)
+				t2.tween_property(strahl, "scale:y", 1.0, 0.4)
+
+# Partikelstoß
+func funken(p: Vector3, farbe: Color, n: int) -> void:
+	var q := CPUParticles3D.new()
+	q.mesh = Formen.box(Vector3(0.1, 0.1, 0.1), 0.03)
+	q.material_override = Formen.mat(farbe, 0.2)
+	q.one_shot = true
+	q.explosiveness = 0.95
+	q.amount = n
+	q.lifetime = 0.8
+	q.direction = Vector3.UP
+	q.spread = 70
+	q.initial_velocity_min = 1.8
+	q.initial_velocity_max = 3.8
+	q.gravity = Vector3(0, -9, 0)
+	q.scale_amount_min = 0.5
+	q.scale_amount_max = 1.2
+	q.position = p
+	add_child(q)
+	q.emitting = true
+	q.finished.connect(q.queue_free)
+
+# Zeigt vor dem Benutzen, welche Felder sich ändern würden
+func zeig_vorschau(i: int, t: Array) -> void:
+	var key := hash([i, sim.st])
+	if key == vorschau_nr: return
+	vorschau_nr = key
+	for k in vorschau.get_children(): k.queue_free()
+	if t.is_empty(): return
+	var m := Formen.mat(Color("fff04d"), 0.9)
+	var felder := []
+	for c in sim.zone: if sim.lit(c, sim.st) != sim.lit(c, t): felder.append(c)
+	if sim.objs[i].k == "spool": felder = sim.objs[sim.by[sim.objs[i].a[0]]].on
+	for c in felder:
+		for e in [Vector3(-0.42, 0, 0), Vector3(0.42, 0, 0), Vector3(0, 0, -0.42), Vector3(0, 0, 0.42)]:
+			Formen.neu(vorschau, Formen.box(Vector3(0.05 if e.x else 0.5, 0.04, 0.5 if e.x else 0.05), 0.015), m, p3(c, 0.05) + e)
+
+func dreh(w: float) -> void:
+	for k in zeichen_knoten: k.rotation.y = w
 
 var alt_tuer := {}
 static var _sm: ShaderMaterial
@@ -314,10 +437,67 @@ func zeichne(pos: Array, blick: Array, tempo: Array, m: int, dt: float) -> void:
 		alt_seq = sq
 	for i in 2:
 		var g := 1.0 if sim.size_slot < 0 else (1.35 if sim.big(i, sim.st) else 0.55)
-		figuren[i].bewege(Vector3(pos[i].x, 0, pos[i].y), blick[i], tempo[i], g, dt)
+		var ort3 := Vector3(pos[i].x, 0, pos[i].y)
+		for k in faeden:
+			var c := int(pos[i].y) * sim.w + int(pos[i].x)
+			if c in sim.objs[k].on and faeden[k].visible:
+				ort3.y = 0.02 - faeden[k].tiefe(faeden[k].ort(ort3), 0.16)
+		figuren[i].bewege(ort3, blick[i], tempo[i], g, dt)
+		staub[i].position = ort3 + Vector3(0, 0.06, 0)
+		staub[i].emitting = tempo[i] > 0.4 and ort3.y > -0.01
+		figuren[i].visible = not allein or i == r
+	for k in faeden:
+		var l := Vector4(-9, 0, -9, 0)
+		for i in 2:
+			if (int(pos[i].y) * sim.w + int(pos[i].x)) in sim.objs[k].on:
+				l[i * 2] = faeden[k].ort(Vector3(pos[i].x, 0, pos[i].y))
+				l[i * 2 + 1] = 0.16
+		faeden[k].frame(dt, l)
+	vorschau.visible = fmod(zeit, 0.7) < 0.45
+	if not allein or r == 0: _schweif(dt)
 	if stern:
 		stern.rotation.y = zeit * 2.2
 		stern.position.y = 0.5 + sin(zeit * 3) * 0.07
 	for z in ziele: z.position.y = 0.01 + sin(zeit * 3 + z.position.x) * 0.02
 	pfeil.position.y = 1.7 + sin(zeit * 5) * 0.15
 	pfeil.rotation.y = zeit * 2
+
+# Loser Faden, den Zwirn hinter sich herzieht
+func _schweif(dt: float) -> void:
+	var f := figuren[0]
+	var anker := f.position + Vector3(0, 0.95 * f.gr, 0) - Vector3(sin(f.rotation.y), 0, cos(f.rotation.y)) * 0.2 * f.gr
+	if schweif.is_empty() or schweif[0].distance_to(anker) > 2:
+		schweif.clear()
+		for i in 11: schweif.append(anker + Vector3(0, -0.08 * i, -0.02 * i))
+		schweif_alt = schweif.duplicate()
+	var l := 0.115 * maxf(f.gr, 0.6)
+	const DT := 1.0 / 60
+	for n in clampi(roundi(dt / DT), 1, 4):
+		for i in range(1, 11):
+			var v := (schweif[i] - schweif_alt[i]) * 0.93
+			schweif_alt[i] = schweif[i]
+			schweif[i] += v.limit_length(0.12) + Vector3(sin(zeit * 2 + i) * 0.05, -12, 0) * DT * DT
+		schweif[0] = anker
+		for k in 4:
+			for i in range(1, 11):
+				var d := schweif[i] - schweif[i - 1]
+				var weg := d * (1 - l / maxf(d.length(), 0.001))
+				if i == 1: schweif[i] -= weg
+				else:
+					schweif[i] -= weg * 0.5
+					schweif[i - 1] += weg * 0.5
+				schweif[i].y = maxf(schweif[i].y, f.position.y + 0.04)
+	schweif_netz.clear_surfaces()
+	schweif_netz.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		var a := schweif[i]
+		var b := schweif[i + 1]
+		var vor := (b - a).normalized()
+		var q := vor.cross(Vector3(0.3, 1, 0.2)).normalized() * 0.032
+		var o := q.cross(vor).normalized() * 0.032
+		for e in [[q, o], [o, -q], [-q, -o], [-o, q]]:
+			schweif_netz.surface_set_normal((e[0] + e[1]).normalized())
+			for p in [a + e[0], b + e[0], b + e[1], a + e[0], b + e[1], a + e[1]]: schweif_netz.surface_add_vertex(p)
+	schweif_netz.surface_end()
+
+func rand_deko(an: bool) -> void: rund.visible = an

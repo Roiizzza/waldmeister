@@ -25,9 +25,9 @@ var crates: Array[int] = []
 var plates: Array[int] = []
 var by := {}
 
-func setup(num: int, folge := []) -> void:
+func setup(num: int, folge := [], eigen := {}) -> void:
 	nr = num
-	lv = Levels.ALLE[num]
+	lv = Levels.ALLE[num] if eigen.is_empty() else eigen
 	var maps := [lv.map, lv.get("map2", lv.map)]
 	h = maps[0].size()
 	w = (maps[0][0] as String).length()

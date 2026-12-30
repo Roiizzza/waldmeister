@@ -13,6 +13,7 @@ var hinweis: Dictionary = {}
 var dran := 0.0      # Sekunden, die der Mensch schon dran ist
 var funk := 1.0
 var haengt := 0.0
+var nur_plan := false   # Berater: plant fuer den Menschen, laeuft aber nicht
 
 func _init(spiel: Node, rolle: int) -> void:
 	g = spiel
@@ -20,11 +21,12 @@ func _init(spiel: Node, rolle: int) -> void:
 
 func _merk() -> String:
 	var ot := 1 - r
+	if nur_plan and planer.sim: return planer._key(g.zelle(0), g.zelle(1), g.sim.st)
 	return "%d_%s" % [planer._pk(ot, g.zelle(ot), g.sim.st) if planer.sim else -1, g.sim.st]
 
 func neu_planen() -> void:
 	planer = Planer.new()
-	planer.begin(g.sim, g.zelle(0), g.zelle(1), r)
+	planer.begin(g.sim, g.zelle(0), g.zelle(1), 0 if nur_plan else r)
 	merk = _merk()
 	laeuft = true
 	plan = []
@@ -33,7 +35,7 @@ func tick(dt: float) -> Vector2:
 	var sim: Sim = g.sim
 	warte = maxf(0, warte - dt)
 	funk -= dt
-	if funk <= 0: _funken()
+	if funk <= 0 and not nur_plan: _funken()
 	if laeuft:
 		planer.work(2500)
 		if not planer.done: return Vector2.ZERO
@@ -53,6 +55,7 @@ func tick(dt: float) -> Vector2:
 			haengt = 0
 			merk = ""
 		return Vector2.ZERO
+	if nur_plan: return Vector2.ZERO
 	var s: Dictionary = plan[0]
 	if s.r != r:
 		dran += dt

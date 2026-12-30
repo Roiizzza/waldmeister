@@ -5,9 +5,9 @@ var sim: Sim
 var ansicht: Ansicht
 var anzeige: Anzeige
 var kamera := Camera3D.new()
-var licht := DirectionalLight3D.new()
-var umgebung := Environment.new()
-var stand := {"weit": 0, "knopf": {}, "rolle": 0, "ton": true}
+var licht: DirectionalLight3D
+var umgebung: Environment
+var stand := {"weit": 0, "knopf": {}, "rolle": 0, "ton": true, "hilfe": true}
 var ich := 0
 var ton_an := true
 var modus := ""            # "", "ki", "host", "gast"
@@ -37,7 +37,13 @@ var toene := {}
 var musik := AudioStreamPlayer.new()
 var musik_nr := -1
 var spieler: Array[AudioStreamPlayer] = []
-var weg_seit := 0.0
+var hoch := true             # Hochformat: Kamera schaut entlang des Levels nach oben
+var kam_ort := 0.0
+var kam_flug := 0.0
+var kam_wackel := 0.0
+var tempo_v := Vector2.ZERO  # weiches Anlaufen und Abbremsen
+var berater: KI              # plant im Onlinespiel die Schritt-fuer-Schritt-Hilfe
+var stillstand := 0.0
 
 func _ready() -> void:
 	randomize()
@@ -51,24 +57,13 @@ func _ready() -> void:
 		if d.get("knopf") is Dictionary: stand.knopf = d.knopf
 		stand.rolle = clampi(int(d.get("rolle", 0)), 0, 1)
 		stand.ton = bool(d.get("ton", true))
+		stand.hilfe = bool(d.get("hilfe", true))
 	ich = stand.rolle
 	ton_an = stand.ton
-	var we := WorldEnvironment.new()
-	umgebung.background_mode = Environment.BG_COLOR
-	umgebung.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	umgebung.ambient_light_color = Color("dfe3ff")
-	umgebung.ambient_light_energy = 0.55
-	umgebung.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	we.environment = umgebung
-	add_child(we)
-	licht.rotation_degrees = Vector3(-58, 34, 0)
-	licht.shadow_enabled = true
-	licht.light_color = Color("fff1dc")
-	licht.shadow_opacity = 0.6
-	licht.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	licht.directional_shadow_max_distance = 60
-	add_child(licht)
-	kamera.fov = 28
+	var li := Spiellicht.setze(self, Color.BLACK, false)
+	umgebung = li[0]
+	licht = li[1]
+	kamera.fov = 30
 	add_child(kamera)
 	add_child(musik)
 	musik.volume_db = -15
@@ -77,12 +72,13 @@ func _ready() -> void:
 		add_child(p)
 		p.volume_db = -7
 		spieler.append(p)
-	for n in ["an", "faden", "knopf", "sieg", "aua", "funk", "wachs", "klick", "schub"]: toene[n] = load("res://ton/%s.wav" % n)
+	for n in ["an", "faden", "knopf", "sieg", "aua", "funk", "wachs", "klick", "schub", "schritt"]: toene[n] = load("res://ton/%s.wav" % n)
 	anzeige = Anzeige.new(self)
 	add_child(anzeige)
-	get_viewport().size_changed.connect(_kamera)
-	_level(0, [])
-	laeuft = false
+	get_viewport().size_changed.connect(_groesse)
+	schau_level()
+	_groesse()
+	anzeige.ordne(hoch)
 	anzeige.start_menue()
 	var args := OS.get_cmdline_user_args()
 	if fz and str(fz.param("auto")) == "1" or "auto" in args:
@@ -91,6 +87,10 @@ func _ready() -> void:
 	if fz and str(fz.raum()) != "":
 		modus = "gast"
 		fz.beitreten(str(fz.raum()))
+	if fz and str(fz.param("level")) != "": # Direktsprung zum Ausprobieren
+		modus = "ki"
+		ich = clampi(int(str(fz.param("rolle"))), 0, 1)
+		waehle(clampi(int(str(fz.param("level"))), 0, Levels.ALLE.size() - 1))
 	for a in args:
 		if a.begins_with("level="):
 			auto_an = true
@@ -100,11 +100,12 @@ func _ready() -> void:
 			waehle(int(a.substr(6)))
 
 # --- Ton ---
-func ton(n: String) -> void:
+func ton(n: String, laut := -7.0) -> void:
 	if not ton_an: return
 	for p in spieler:
 		if not p.playing:
 			p.stream = toene[n]
+			p.volume_db = laut
 			p.play()
 			return
 
@@ -133,6 +134,10 @@ func sichere() -> void:
 		if f: f.store_string(s)
 
 # --- Menue und Ablauf ---
+func schau_level() -> void: # Hintergrund fürs Startmenü
+	_level(0, [])
+	laeuft = false
+
 func mit_ki() -> void:
 	modus = "ki"
 	anzeige.level_menue()
@@ -153,6 +158,7 @@ func raus() -> void:
 	laeuft = false
 	gewonnen = false
 	ich = stand.rolle
+	schau_level()
 	anzeige.start_menue()
 
 func zum_menue() -> void:
@@ -207,29 +213,71 @@ func _level(n: int, folge: Array) -> void:
 	fallen_zeit = 0
 	ki = KI.new(self, 1 - ich) if modus == "ki" else null
 	auto = KI.new(self, ich) if auto_an else null
-	umgebung.background_color = Color(ansicht.F.tief)
+	berater = null
+	if modus in ["host", "gast"]:
+		berater = KI.new(self, ich)
+		berater.nur_plan = true
+	tempo_v = Vector2.ZERO
+	stillstand = 0
+	umgebung.background_color = Color(ansicht.F.tief).darkened(0.45)
 	var dunkel := n / 3 == 1
 	licht.light_energy = 0.26 if dunkel else 0.42
 	umgebung.ambient_light_energy = 0.28 if dunkel else 0.3
 	_musik(n / 3)
-	_kamera()
 	anzeige.banner.visible = false
+	for r in 2: blick[r] = _von_schirm(Vector2(0, 1))
+	ansicht.fallen.visible = ich == 1
+	kam_flug = 1.0
+	_ausrichten()
+	_kamera(0)
+	if modus == "" : return
+	anzeige._karte_weg()
 	anzeige.im_spiel(n)
-	var t: String = sim.lv.tip[ich]
-	if n % 3 == 0: t = Levels.WELTEN[n / 3].tip + "\n" + t
-	anzeige.sag(t, 11)
+	if n % 3 == 0 and stand.hilfe and not auto_an: anzeige.erklaere(n / 3, func(): kam_flug = 1.0)
 
-func _kamera() -> void:
+func _groesse() -> void:
+	var g := Vector2(get_window().size)
+	hoch = g.y >= g.x
+	var soll := Vector2i(720, 1280) if hoch else Vector2i(1280, 720)
+	if get_window().content_scale_size != soll: get_window().content_scale_size = soll
+	_ausrichten()
+	anzeige.ordne(hoch)
+
+func _ausrichten() -> void:
+	if ansicht: ansicht.dreh(-PI / 2 if hoch else 0.0)
+	licht.rotation_degrees.y = 34 - (90 if hoch else 0)
+
+# Bildschirmrichtung (y nach unten) in Weltrichtung umrechnen
+func _von_schirm(v: Vector2) -> Vector2: return Vector2(-v.y, v.x) if hoch else v
+
+func _kamera(dt: float) -> void:
 	if sim == null: return
 	var g := get_viewport().get_visible_rect().size
-	var asp := g.x / maxf(1, g.y)
-	var f := tan(deg_to_rad(kamera.fov / 2))
-	var neig := deg_to_rad(60)
-	var hoch := sim.h * sin(neig) + 1.6
-	var dist := maxf(hoch / 2 / f, (sim.w + 1.6) / 2 / (f * asp)) + sim.h * 0.12
-	var m := Vector3(sim.w / 2.0, 0, sim.h / 2.0 - 0.1)
-	kamera.position = m + Vector3(0, sin(neig), cos(neig)) * dist
-	kamera.look_at(m)
+	var tv := tan(deg_to_rad(kamera.fov / 2))
+	var th := tv * g.x / maxf(1, g.y)
+	var neig := deg_to_rad(63 if hoch else 60)
+	var quer: float = sim.h if hoch else sim.w
+	var tief: float = sim.w if hoch else sim.h
+	var nah := minf(tief / 2, 6.0) * cos(neig)
+	var dist := (maxf(quer, 6.6) / 2 - 0.15) / th + nah
+	if not hoch: dist = maxf(dist, (tief / 2 + 0.6) * sin(neig) / (tv * 0.8))
+	var sicht := dist * tv / sin(neig)
+	var unten := tief / 2 - sicht * (0.62 if hoch else 0.9)
+	var oben := tief / 2 - sicht * (0.60 if hoch else 0.72)
+	var ort := func(p: Vector2) -> float: return p.x - sim.w / 2.0 if hoch else sim.h / 2.0 - p.y
+	var ziel_ort: float = (oben - unten) / 2
+	if unten + oben > 0:
+		ziel_ort = clampf(ort.call(pos[ich]) * 0.8 + ort.call(pos[1 - ich]) * 0.2, -unten, oben)
+	if not laeuft and modus == "": ziel_ort = -unten * 0.4
+	if anzeige.karte_welt < 0: kam_flug = maxf(0, kam_flug - dt / 2.2)
+	if dt == 0: kam_ort = maxf(oben, ziel_ort)
+	elif kam_flug > 0.75 and modus != "": kam_ort = lerpf(kam_ort, maxf(oben, ziel_ort), 1 - exp(-dt * 6))
+	else: kam_ort = lerpf(kam_ort, ziel_ort, 1 - exp(-dt * (2.6 if kam_flug > 0 else 5.0)))
+	kam_wackel = maxf(0, kam_wackel - dt * 3)
+	var m := Vector3(sim.w / 2.0, 0, sim.h / 2.0) + (Vector3(kam_ort, 0, 0) if hoch else Vector3(0, 0, -kam_ort))
+	m += Vector3(sin(zeit * 71), 0, cos(zeit * 83)) * kam_wackel * 0.12
+	var weg := Vector3(-cos(neig), sin(neig), 0) if hoch else Vector3(0, sin(neig), cos(neig))
+	kamera.look_at_from_position(m + weg * dist, m)
 
 func _mitte(c: int) -> Vector2: return Vector2(c % sim.w + 0.5, c / sim.w + 0.5)
 func zelle(r: int) -> int: return int(floor(pos[r].y)) * sim.w + int(floor(pos[r].x))
@@ -248,7 +296,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _wunsch() -> Vector2:
 	var v := anzeige.stick
 	var k := Vector2(int(_taste(KEY_D, KEY_RIGHT)) - int(_taste(KEY_A, KEY_LEFT)), int(_taste(KEY_S, KEY_DOWN)) - int(_taste(KEY_W, KEY_UP)))
-	return k.normalized() if k != Vector2.ZERO else v
+	return _von_schirm(k.normalized() if k != Vector2.ZERO else v)
 
 func _taste(a: Key, b: Key) -> bool: return Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b)
 
@@ -267,21 +315,21 @@ func _nah(r: int) -> int:
 
 func _tat_text() -> String:
 	var i := _nah(ich)
-	if i >= 0:
-		match sim.objs[i].k:
-			"spool": return "Faden\nspannen"
-			"thread": return "Festheften"
-			"cord": return "Aufschneiden"
-			"lever": return "Hebel"
-			"soil": return "Pflanzen" if sim.st[sim.objs[i].slot] == 0 else "Ausgraben"
-			"damm": return "Schleuse\nschließen"
-			"key": return "Drücken"
+	if i >= 0: return Worte.tat(sim, i).replace(" ", "\n")
 	if sim.size_slot >= 0: return "Größe\ntauschen"
 	if sim.lv.get("funk", false) and (ich == 1 or sim.seq_slot >= 0 and sim.st[sim.seq_slot] < sim.seq.size()): return "Funken"
 	return ""
 
+# Steht hier etwas, das nur der andere kann?
+func _nur_er() -> String:
+	for i in sim.objs.size():
+		if sim.objs[i].k in ["plate", "door", "crate"] or sim.use(1 - ich, i, sim.st).is_empty() or not sim.use(ich, i, sim.st).is_empty(): continue
+		for c in sim.objs[i].cells[ich]:
+			if pos[ich].distance_to(_mitte(c)) < 1.2: return "Das kann\nnur %s" % Worte.NAME[1 - ich]
+	return ""
+
 func tat() -> void:
-	if not laeuft: return
+	if not laeuft or anzeige.karte_welt >= 0 or not anzeige.spiel.visible: return
 	var i := _nah(ich)
 	if i >= 0: benutze(ich, i)
 	elif sim.size_slot >= 0: tausche(ich)
@@ -337,21 +385,39 @@ func _tipp_fertig() -> void:
 		anzeige.sag("So geht es nicht mehr weiter. Startet das Level neu.", 6)
 		return
 	var s: Dictionary = p.plan[0]
-	var o: Dictionary = sim.objs[s.i] if s.has("i") else {}
+	var wer: String = "" if s.r == ich else "%s ist dran. " % Worte.NAME[s.r]
+	anzeige.sag(wer + Worte.schritt(sim, s, ich), 7)
+	_pfeil(s)
+	tipp_zeit = 7
+
+func _pfeil(s: Dictionary) -> void:
 	var c: int = s.c
-	var text := "Hierher"
+	var geheim := false
 	if s.t == "use":
-		text = {"spool": "Faden spannen", "thread": "Faden festheften", "cord": "Kordel aufschneiden", "lever": "Hebel ziehen", "soil": "Beet benutzen", "damm": "Schleuse schließen", "key": "Zeichen drücken"}[o.k]
-		if o.k == "key" and ich == 1: text = "Frag Zwirn nach dem Zeichen"
-		elif o.cells[s.r].size() > 0: c = o.cells[s.r][0]
-		for q in o.cells[s.r]: if absi(q - int(s.c)) in [0, 1, sim.w]: c = q
-	elif s.t == "swap": text = "Größe tauschen"
-	elif s.t == "push": text = "Kiste schieben"
-	anzeige.sag(("Du bist dran: " if s.r == ich else "%s ist dran: " % ["Zwirn", "Flick"][s.r]) + text + ".", 6)
+		var o := sim.objs[s.i]
+		geheim = o.k == "key" and ich == 1
+		for q in o.cells[ich]: if absi(q - int(s.c)) in [0, 1, sim.w]: c = q
+	elif s.t == "push": c = s.c + s.d.y * sim.w + s.d.x
 	var m := _mitte(c)
-	ansicht.pfeil.position = Vector3(m.x, 1.7, m.y)
-	ansicht.pfeil.visible = not (o.get("k", "") == "key" and ich == 1)
-	tipp_zeit = 6
+	ansicht.pfeil.position.x = m.x
+	ansicht.pfeil.position.z = m.y
+	ansicht.pfeil.visible = not geheim and s.t != "swap"
+
+# Schritt-fuer-Schritt-Hilfe im ersten Level jeder Welt
+func _hilfe(dt: float) -> void:
+	if berater: berater.tick(dt)
+	var fuehre: bool = stand.hilfe and sim.nr % 3 == 0
+	var k: KI = ki if modus == "ki" else berater
+	if fuehre and k and not k.plan.is_empty():
+		var s: Dictionary = k.plan[0]
+		anzeige.zeig_aufgabe(s.r, Worte.schritt(sim, s, ich))
+		if tipp_zeit <= 0:
+			if s.r == ich: _pfeil(s)
+			else: ansicht.pfeil.visible = false
+		return
+	if tipp_zeit <= 0: ansicht.pfeil.visible = false
+	if fuehre and k: return
+	anzeige.zeig_aufgabe(-1, sim.lv.tip[ich] if zeit < 12 else "")
 
 # --- Bewegung ---
 func _frei(r: int, p: Vector2, rad: float, m: int) -> bool:
@@ -366,6 +432,11 @@ func _frei(r: int, p: Vector2, rad: float, m: int) -> bool:
 			var drin: bool = absf(alt.x - k.x) < 0.5 + rad and absf(alt.y - k.y) < 0.5 + rad
 			if not drin or p.distance_squared_to(k) <= alt.distance_squared_to(k): return false
 	return true
+
+func _weich(dt: float) -> Vector2:
+	var w := _wunsch() if anzeige.karte_welt < 0 and anzeige.spiel.visible else Vector2.ZERO
+	tempo_v = tempo_v.move_toward(w, dt * (9.0 if w != Vector2.ZERO else 13.0))
+	return tempo_v
 
 func _laufe(r: int, v: Vector2, dt: float) -> void:
 	tempo[r] = v.length()
@@ -418,17 +489,21 @@ func _grund(r: int) -> void:
 func _zurueck(r: int, c: int) -> void:
 	pos[r] = _mitte(c)
 	ansicht.figuren[r].huepf = 1.0
+	ansicht.funken(Vector3(pos[r].x, 0.3, pos[r].y), Color("fff6e6"), 16)
+	if r == ich: kam_wackel = 1.0
+	tempo_v = Vector2.ZERO
 	ton("aua")
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_netz(dt)
 	if sim == null: return
-	if laeuft:
+	var pause: bool = modus == "ki" and (anzeige.karte_welt >= 0 or not anzeige.spiel.visible)
+	if laeuft and not pause:
 		zeit += dt
 		var er := 1 - ich
 		maske = sim.pressed(sim.st, zelle(0), zelle(1))
-		_laufe(ich, _chaos(dt) if chaos and zeit < 20 else (auto.tick(dt) if auto else _wunsch()), dt)
+		_laufe(ich, _chaos(dt) if chaos and zeit < 20 else (auto.tick(dt) if auto else _weich(dt)), dt)
 		_grund(ich)
 		if modus == "ki":
 			_laufe(er, ki.tick(dt), dt)
@@ -445,7 +520,7 @@ func _process(dt: float) -> void:
 			tipp_planer.work(3000)
 			if tipp_planer.done: _tipp_fertig()
 		tipp_zeit -= dt
-		if tipp_zeit <= 0: ansicht.pfeil.visible = false
+		_hilfe(dt)
 		fallen_zeit -= dt
 		for r in 2: blase[r] -= dt
 		ansicht.fallen.visible = ich == 1 or fallen_zeit > 0
@@ -453,24 +528,33 @@ func _process(dt: float) -> void:
 			_stern()
 			if modus in ["host", "gast"]: _sende({"t": "stern"})
 		var tt := _tat_text()
+		var nur := _nur_er() if _nah(ich) < 0 else ""
+		if nur != "": tt = nur
 		anzeige.knopf_tat.text = tt
+		anzeige.knopf_tat.disabled = nur != "" and sim.size_slot < 0
 		anzeige.knopf_tat.visible = tt != ""
+		var nah := _nah(ich)
+		ansicht.zeig_vorschau(nah, sim.use(ich, nah, sim.st) if nah >= 0 else [])
+		if ansicht.figuren[ich].schritt: ton("schritt", -20.0)
 		if modus != "gast" and sim.base[0][zelle(0)] == "Z" and sim.base[1][zelle(1)] == "Z": _sieg()
-	elif modus == "":
-		kamera.position.x = sim.w / 2.0 + sin(Time.get_ticks_msec() / 4000.0) * 1.2
-	ansicht.zeichne(pos, blick, tempo if laeuft else [0.0, 0.0], maske, dt)
+	else: tempo = [0.0, 0.0]
+	_kamera(dt)
+	ansicht.zeichne(pos, blick, tempo, maske, dt)
 	if auto_an: _pruefstand()
 
 func _stern() -> void:
 	stern = true
 	ansicht.stern.visible = false
+	ansicht.funken(ansicht.stern.position, Color("ffcc33"), 30)
 	ton("knopf")
 
 func _sieg() -> void:
 	if gewonnen: return
 	gewonnen = true
 	laeuft = false
-	for f in ansicht.figuren: f.huepf = 1.0
+	for f in ansicht.figuren:
+		f.huepf = 1.0
+		ansicht.funken(f.position + Vector3(0, 1, 0), Color("ffd25e"), 30)
 	ton("sieg")
 	if stern: stand.knopf[str(sim.nr)] = true
 	stand.weit = maxi(int(stand.weit), mini(sim.nr + 1, Levels.ALLE.size() - 1))
@@ -529,6 +613,7 @@ func _post(m: Dictionary) -> void:
 			modus = ""
 			laeuft = false
 			ich = stand.rolle
+			schau_level()
 			anzeige.start_menue()
 		"s": if modus == "gast": _stand_vom_host(m)
 		"p": if modus == "host" and m.get("l") is float and int(m.l) == lauf: _ort(m)

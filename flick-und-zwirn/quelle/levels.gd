@@ -2,11 +2,27 @@ class_name Levels
 # Kartenzeichen: # Wand, Punkt Boden, Leerzeichen Abgrund, A Start Zwirn, B Start Flick,
 # Z Ziel, * Goldknopf, o Lichtzone, = Spalt (nur gross), n Tunnel (nur klein), x Falle, C Kiste
 const WELTEN := [
-	{"name": "Nähkästchen", "tip": "Zwirn spannt Fäden, Flick heftet sie fest und schneidet Kordeln auf."},
-	{"name": "Lampenkeller", "tip": "Flick läuft nur im Licht, Zwirn nur im Schatten."},
-	{"name": "Puppenhaus", "tip": "Ihr teilt euch eine Größe: Wächst einer, schrumpft der andere."},
-	{"name": "Uhrengarten", "tip": "Zwirn lebt gestern, Flick heute. Was gestern wächst, ist heute groß."},
-	{"name": "Funkturm", "tip": "Flick sieht die Fallen, Zwirn kennt die Zeichen. Redet miteinander!"},
+	{"name": "Nähkästchen", "tip": "Über den Abgrund führt nur ein Faden.",
+	"kann": ["spannt an der Garnrolle Fäden über Abgründe. Es hält immer nur ein loser Faden.", "heftet Fäden für immer fest und schneidet Kordeln auf."]},
+	{"name": "Lampenkeller", "tip": "Jeder braucht das Gegenteil vom anderen.",
+	"kann": ["darf nur durch dunkle Felder laufen.", "darf nur durch helle Felder laufen. Hebel ziehen könnt ihr beide."]},
+	{"name": "Puppenhaus", "tip": "Ihr teilt euch eine Größe.",
+	"kann": ["ist groß, wenn Flick klein ist. Große steigen über Spalten, schieben Kisten und drücken Platten.", "ist groß, wenn Zwirn klein ist. Kleine passen durch Tunnel. Tauschen könnt ihr beide."]},
+	{"name": "Uhrengarten", "tip": "Gleicher Ort, zwei Zeiten.",
+	"kann": ["lebt gestern. Was er pflanzt, ist heute eine Brücke.", "lebt heute. Ihre Platten öffnen Türen in Zwirns Zeit."]},
+	{"name": "Funkturm", "tip": "Jeder sieht nur die halbe Wahrheit.",
+	"kann": ["sieht die Zeichenfolge, aber keine Fallen.", "sieht die Fallen und drückt die Zeichen. Mit „Funken“ helft ihr euch."]},
+]
+# Kleine Schaulevel für die animierten Erklärungen
+const DEMO := [
+	{"name": "", "tip": ["", ""], "map": ["############", "#..K.  .#..#", "#A..a  ac.Z#", "#B...  .#.Z#", "############"],
+	"o": {"K": ["spool", "a"], "a": ["thread"], "c": ["cord"]}},
+	{"name": "", "tip": ["", ""], "map": ["############", "#A.oooo...Z#", "#..oooo.M..#", "#B.oooo...Z#", "############"],
+	"o": {"M": ["lever", 2]}, "lamps": {"M": [[], [[3, 1, 4, 3]]]}},
+	{"name": "", "tip": ["", ""], "map": ["############", "#A..=..#..Z#", "#...=..n...#", "#B..=..#..Z#", "############"], "o": {}, "size": true},
+	{"name": "", "tip": ["", ""], "map": ["############", "#A..S....ZZ#", "############"], "map2": ["############", "#B...vv..ZZ#", "############"],
+	"o": {"S": ["soil", "v", ""]}, "era": true},
+	{"name": "", "tip": ["", ""], "map": ["############", "#A..x..x.ZZ#", "#...x.x..ZZ#", "#.....x.B..#", "############"], "o": {}, "funk": true},
 ]
 const ALLE := [
 	{"name": "Der erste Stich", "tip": ["Geh zur Garnrolle und spann den Faden über den Abgrund.", "Warte auf den Faden. Drüben schneidest du die Kordel auf."],
