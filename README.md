@@ -65,4 +65,4 @@ Sortierpuzzle in Godot 4.5 (Hochformat): Trankflaschen in Pfeilrichtung losschic
 
 ## Riesenwelle
 
-Surfspiel in Godot 4.5 (Querformat): offener Ozean mit brechenden Riesenwellen, Tube, Snaps und Airs in drei Wetterlagen. Ordner `riesenwelle/`, Quellen in `riesenwelle/quelle/`. Spielstand: `user://riesenwelle-stand.cfg`.
+Surfspiel in Godot 4.5 (Querformat): offener Ozean mit fünf brechenden Wellen (Tube, Snaps, Airs) und Kitesurfen auf freier Karte. Ordner `riesenwelle/`, Quellen in `riesenwelle/quelle/`. Spielstand: `user://riesenwelle-stand.cfg`.

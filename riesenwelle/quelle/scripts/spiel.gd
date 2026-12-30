@@ -3,6 +3,8 @@ extends Node3D
 
 const DATEI := "user://riesenwelle-stand.cfg"
 const STIMMUNG := {
+	"lagune": {"sonne": Vector3(0.45, 0.55, -0.70), "horizont": Color(0.76, 0.91, 0.95), "zenit": Color(0.09, 0.45, 0.82), "farbe": Color(1.0, 0.97, 0.88), "wolken": Color(1.0, 1.0, 1.0), "dichte": 0.33, "tief": Color(0.0, 0.20, 0.32), "flach": Color(0.04, 0.76, 0.66), "licht": Color(1.0, 0.97, 0.9), "umgebung": Color(0.65, 0.8, 0.95)},
+	"mond": {"sonne": Vector3(0.35, 0.34, -0.87), "horizont": Color(0.10, 0.17, 0.33), "zenit": Color(0.008, 0.015, 0.07), "farbe": Color(0.68, 0.80, 1.0), "wolken": Color(0.16, 0.22, 0.38), "dichte": 0.38, "tief": Color(0.0, 0.02, 0.07), "flach": Color(0.05, 0.40, 0.55), "licht": Color(0.66, 0.76, 1.0), "umgebung": Color(0.32, 0.42, 0.7)},
 	"azur": {"sonne": Vector3(0.55, 0.42, -0.72), "horizont": Color(0.70, 0.86, 0.96), "zenit": Color(0.04, 0.30, 0.72), "farbe": Color(1.0, 0.94, 0.80), "wolken": Color(1.0, 1.0, 1.0), "dichte": 0.40, "tief": Color(0.0, 0.10, 0.24), "flach": Color(0.0, 0.62, 0.62), "licht": Color(1.0, 0.95, 0.85), "umgebung": Color(0.62, 0.75, 0.95)},
 	"sturm": {"sonne": Vector3(0.3, 0.35, -0.89), "horizont": Color(0.42, 0.49, 0.55), "zenit": Color(0.10, 0.13, 0.19), "farbe": Color(0.75, 0.82, 0.92), "wolken": Color(0.55, 0.60, 0.68), "dichte": 0.86, "tief": Color(0.01, 0.07, 0.11), "flach": Color(0.10, 0.42, 0.40), "licht": Color(0.72, 0.80, 0.90), "umgebung": Color(0.55, 0.62, 0.75)},
 	"monster": {"sonne": Vector3(0.72, 0.13, -0.68), "horizont": Color(1.0, 0.56, 0.32), "zenit": Color(0.10, 0.14, 0.38), "farbe": Color(1.0, 0.66, 0.32), "wolken": Color(0.86, 0.45, 0.45), "dichte": 0.52, "tief": Color(0.02, 0.06, 0.17), "flach": Color(0.04, 0.46, 0.48), "licht": Color(1.0, 0.70, 0.48), "umgebung": Color(0.55, 0.45, 0.70)},
@@ -35,9 +37,13 @@ var spur_punkte: Array = []
 var dinge_knoten := {}
 var moewen: Array = []
 var delfine: Array = []
-var bester := [0, 0, 0]
-var medaillen := [0, 0, 0]
-var geschafft := [false, false, false]
+var bester := [0, 0, 0, 0, 0]
+var medaillen := [0, 0, 0, 0, 0]
+var geschafft := [false, false, false, false, false]
+var kw: KiteWelt          # gesetzt, solange gekitet wird
+var kite_nr := 0
+var kite_bester := [0, 0, 0]
+var kite_hoch := [0.0, 0.0, 0.0]
 var hoch := true
 var testlauf := false
 var neu_rekord := false
@@ -65,6 +71,13 @@ func _ready() -> void:
 		medaillen = c.get_value("s", "medaillen", medaillen)
 		geschafft = c.get_value("s", "geschafft", geschafft)
 		hoch = c.get_value("s", "hoch", true)
+		kite_bester = c.get_value("s", "kite_bester", kite_bester)
+		kite_hoch = c.get_value("s", "kite_hoch", kite_hoch)
+		# ältere Spielstände kennen nur drei Wellen
+		while bester.size() < Welle.DATEN.size():
+			bester.append(0)
+			medaillen.append(0)
+			geschafft.append(false)
 		ton_an = c.get_value("s", "ton", true)
 	_rausch = _rauschbild(0.018, false, 5)
 	_kraeusel = _rauschbild(0.03, true, 11)
@@ -107,7 +120,7 @@ func _rauschbild(freq: float, normal: bool, saat: int) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 func offen(i: int) -> bool:
-	return i < 2 or geschafft[1]
+	return i != 2 or geschafft[1]
 
 func _stoff(pfad: String, st: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -122,20 +135,20 @@ func _stoff(pfad: String, st: Dictionary) -> ShaderMaterial:
 	stoffe.append(m)
 	return m
 
-func lade(i: int) -> void:
-	nr = i
+func _neue_welt() -> void:
 	if welt:
 		welt.free()
 	welt = Node3D.new()
 	add_child(welt)
+	kw = null
 	stoffe.clear()
 	dinge_knoten.clear()
 	spur_punkte.clear()
-	welle = Welle.new(i)
-	f = Surfer.new(welle)
 	Bau.hoch = hoch
-	var st: Dictionary = STIMMUNG[welle.d.id]
+	get_viewport().scaling_3d_scale = 1.0 if hoch else 0.65
+	get_viewport().msaa_3d = Viewport.MSAA_2X if hoch else Viewport.MSAA_DISABLED
 
+func _umwelt(st: Dictionary) -> void:
 	sonnenlicht = DirectionalLight3D.new()
 	sonnenlicht.light_color = st.licht
 	sonnenlicht.light_energy = 1.25
@@ -169,6 +182,26 @@ func lade(i: int) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = umgebung
 	welt.add_child(we)
+
+func lade_kite(i: int) -> void:
+	kite_nr = i
+	_neue_welt()
+	var st: Dictionary = STIMMUNG[FreiMeer.DATEN[i].stimmung]
+	_umwelt(st)
+	kw = KiteWelt.new()
+	welt.add_child(kw)
+	kw.baue(self, i, st)
+	blitz = 0.0
+	wackel = 0.0
+	unter = 0.0
+
+func lade(i: int) -> void:
+	nr = i
+	_neue_welt()
+	welle = Welle.new(i)
+	f = Surfer.new(welle)
+	var st: Dictionary = STIMMUNG[welle.d.id]
+	_umwelt(st)
 
 	var meerstoff := _stoff("res://shader/meer.gdshader", st)
 	meerstoff.set_shader_parameter("kraeusel", _kraeusel)
@@ -215,8 +248,6 @@ func lade(i: int) -> void:
 	unter = 0.0
 	zeitlupe = 1.0
 	_ende_t = 0.0
-	get_viewport().scaling_3d_scale = 1.0 if hoch else 0.65
-	get_viewport().msaa_3d = Viewport.MSAA_2X if hoch else Viewport.MSAA_DISABLED
 	_bild_update(10.0)
 
 ## Stützstellen: in der Mitte dicht, nach außen immer gröber
@@ -362,7 +393,10 @@ func _gischt(st: Dictionary) -> void:
 	g_platsch.initial_velocity_max = 10.0
 	regen = null
 	if welle.d.id == "sturm":
-		regen = _partikel(500, 0.9, 0.035, Color(0.8, 0.86, 0.95, 0.6), Vector3(0, -30, 0))
+		regen = _regen()
+
+func _regen() -> CPUParticles3D:
+		var regen := _partikel(500, 0.9, 0.035, Color(0.8, 0.86, 0.95, 0.6), Vector3(0, -30, 0))
 		(regen.mesh as QuadMesh).size = Vector2(0.025, 0.55)
 		regen.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		regen.emission_box_extents = Vector3(20, 3, 20)
@@ -371,6 +405,7 @@ func _gischt(st: Dictionary) -> void:
 		regen.initial_velocity_min = 10.0
 		regen.initial_velocity_max = 14.0
 		regen.emitting = true
+		return regen
 
 ## Möwen, Delfine und ein Schiff am Horizont
 func _leben_am_meer() -> void:
@@ -431,11 +466,28 @@ func starte(i: int) -> void:
 	hud.melde("Bleib vor der brechenden Welle!", 3.0)
 	ton.spiele("tor")
 
+func starte_kite(i: int) -> void:
+	zustand = "kite"
+	lade_kite(i)
+	hud.loslassen()
+	hud.meldungen.clear()
+	hud.melde("%s · %d Knoten" % [kw.k.m.d.name.to_upper(), kw.k.m.d.knoten], 2.5)
+	hud.melde("SPRUNG halten und loslassen!", 3.5)
+	ton.spiele("tor")
+
+func _kite_abschluss() -> void:
+	neu_rekord = kw.k.punkte > kite_bester[kite_nr]
+	kite_bester[kite_nr] = maxi(kite_bester[kite_nr], kw.k.punkte)
+	kite_hoch[kite_nr] = maxf(kite_hoch[kite_nr], kw.k.st.max_hoehe)
+	zustand = "kite_ende"
+	hud.loslassen()
+	_speichere()
+
 func _speichere() -> void:
 	if testlauf:
 		return
 	var c := ConfigFile.new()
-	for k in ["bester", "medaillen", "geschafft", "hoch"]:
+	for k in ["bester", "medaillen", "geschafft", "hoch", "kite_bester", "kite_hoch"]:
 		c.set_value("s", k, get(k))
 	c.set_value("s", "ton", ton.an)
 	c.save(DATEI)
@@ -445,9 +497,25 @@ func _knopf(n: String) -> void:
 	if n.begins_with("welle:"):
 		starte(int(n.substr(6)))
 		return
+	if n.begins_with("kite:"):
+		starte_kite(int(n.substr(5)))
+		return
 	match n:
-		"wahl", "titel", "hilfe":
+		"wahl", "titel", "hilfe", "kite_wahl", "kite_hilfe":
 			zustand = n
+			# zurück aus dem Kite-Modus: wieder die Riesenwelle zeigen
+			if kw and n in ["wahl", "titel"]:
+				lade(nr)
+		"kite_pause":
+			zustand = n
+			hud.loslassen()
+		"kite_weiter":
+			zustand = "kite"
+		"kite_neu":
+			starte_kite(kite_nr)
+			return
+		"kite_ende":
+			_kite_abschluss()
 		"pause":
 			zustand = "pause"
 			hud.loslassen()
@@ -460,7 +528,10 @@ func _knopf(n: String) -> void:
 			ton.an = not ton.an
 		"grafik":
 			hoch = not hoch
-			lade(nr)
+			if kw:
+				lade_kite(kite_nr)
+			else:
+				lade(nr)
 	_speichere()
 
 func _ereignisse() -> void:
@@ -520,6 +591,13 @@ func _abschluss() -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	if kw:
+		if zustand == "kite":
+			_messe_leistung(dt)
+		if zustand != "kite_pause":
+			kw.update(dt, zustand == "kite")
+		_toene()
+		return
 	var e := Eingabe.new()
 	if zustand == "fahrt":
 		_messe_leistung(dt)
@@ -560,7 +638,10 @@ func _messe_leistung(dt: float) -> void:
 	if _fps_zeit >= 4.0:
 		if _fps_bilder / _fps_zeit < 27.0:
 			hoch = false
-			meer.mesh = _meernetz()
+			if kw:
+				kw.grob()
+			else:
+				meer.mesh = _meernetz()
 			umgebung.glow_enabled = false
 			sonnenlicht.shadow_enabled = false
 			get_viewport().scaling_3d_scale = 0.65
@@ -571,7 +652,15 @@ func _messe_leistung(dt: float) -> void:
 
 func _toene() -> void:
 	var laut := {}
-	if zustand == "fahrt" and not f.fertig:
+	if kw:
+		if zustand != "kite_pause":
+			var k := kw.k
+			laut.musik = [0.25, 1.0]
+			laut.grollen = [0.18, 1.1]
+			laut.wind = [clampf(k.v / 35.0 + (0.35 if k.luft else 0.1), 0.1, 0.9), 0.8 + k.v / 55.0]
+			if zustand == "kite" and not k.luft and k.sturz <= 0.0:
+				laut.kante = [clampf(k.v / 28.0, 0.0, 0.6), 0.9 + k.v / 60.0]
+	elif zustand == "fahrt" and not f.fertig:
 		var rx := f.x - welle.xp
 		laut.musik = [0.28, 1.0]
 		laut.grollen = [clampf(1.0 - rx / 45.0, 0.15, 0.9), 1.0]
@@ -789,6 +878,6 @@ func _kamera_update(w: float, dt: float, h: float, ort: Vector3, rx: float) -> v
 	kamera.fov = lerpf(kamera.fov, 66.0 + f.v * 0.55 + (8.0 if f.tube else 0.0), w * 0.5)
 
 func _notification(n: int) -> void:
-	if n == NOTIFICATION_APPLICATION_FOCUS_OUT and zustand == "fahrt" and not testlauf:
-		zustand = "pause"
+	if n == NOTIFICATION_APPLICATION_FOCUS_OUT and zustand in ["fahrt", "kite"] and not testlauf:
+		zustand = "pause" if zustand == "fahrt" else "kite_pause"
 		hud.loslassen()

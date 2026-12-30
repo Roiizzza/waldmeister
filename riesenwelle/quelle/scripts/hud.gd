@@ -14,6 +14,8 @@ var schrift: Font
 var meldungen: Array = []   # [text, Restzeit]
 
 const TASTEN := ["PUMP", "SPRUNG", "GRAB"]
+const KITE_TASTEN := ["SPRUNG", "LOOP", "GRAB"]
+const REIHE := [3, 0, 1, 4, 2]   # Wellen nach Schwierigkeit
 const GOLD := Color(1.0, 0.78, 0.2)
 const PINK := Color(0.96, 0.36, 0.22)
 
@@ -54,7 +56,7 @@ func _input(e: InputEvent) -> void:
 			if knoepfe[n].has_point(p):
 				knopf.emit(n)
 				return
-		if spiel.zustand != "fahrt":
+		if spiel.zustand not in ["fahrt", "kite"]:
 			return
 		for i in 3:
 			var t := tasten_ort(i)
@@ -83,15 +85,23 @@ func eingabe() -> Eingabe:
 	e.c = 0 in finger.values() or Input.is_physical_key_pressed(KEY_Q) or Input.is_physical_key_pressed(KEY_SHIFT)
 	e.a = 1 in finger.values() or Input.is_physical_key_pressed(KEY_SPACE)
 	e.b = 2 in finger.values() or Input.is_physical_key_pressed(KEY_E)
+	# beim Kiten ist die große Taste der Sprung, die mittlere der Loop
+	if spiel.zustand == "kite":
+		var pumpe := 0 in finger.values()
+		var sprung := 1 in finger.values()
+		e.a = pumpe or Input.is_physical_key_pressed(KEY_SPACE)
+		e.c = sprung or Input.is_physical_key_pressed(KEY_Q) or Input.is_physical_key_pressed(KEY_SHIFT)
 	return e
 
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if ev.pressed and not ev.echo and ev.physical_keycode == KEY_ESCAPE:
 		if spiel.zustand == "fahrt":
 			knopf.emit("pause")
+		elif spiel.zustand == "kite":
+			knopf.emit("kite_pause")
 
 func _process(dt: float) -> void:
-	if spiel and spiel.zustand != "pause":
+	if spiel and spiel.zustand not in ["pause", "kite_pause"]:
 		for m in meldungen:
 			m[1] -= dt
 		meldungen = meldungen.filter(func(m): return m[1] > 0.0)
@@ -133,7 +143,8 @@ func _draw() -> void:
 		"titel":
 			text("RIESEN", Vector2(w / 2 - 14, h * 0.17), 116)
 			text("WELLE", Vector2(w / 2 + 14, h * 0.17 + 106), 116, Color(0.35, 0.95, 0.9))
-			taste("wahl", "REIN INS WASSER", Rect2(w / 2 - 190, h * 0.67, 380, 88), true, 36)
+			taste("wahl", "WELLENREITEN", Rect2(w / 2 - 390, h * 0.67, 380, 88), true, 36)
+			taste("kite_wahl", "KITESURFEN", Rect2(w / 2 + 10, h * 0.67, 380, 88), true, 36)
 			taste("hilfe", "SO GEHT'S", Rect2(w / 2 - 190, h * 0.67 + 104, 380, 56), false, 24)
 			taste("ton", "Ton: " + ("An" if spiel.ton.an else "Aus"), Rect2(w - 180, 20, 160, 52), false, 20)
 			taste("grafik", "Grafik: " + ("Hoch" if spiel.hoch else "Schnell"), Rect2(20, 20, 210, 52), false, 20)
@@ -157,27 +168,75 @@ func _draw() -> void:
 			flaeche(Rect2(0, 0, w, h), Color(0.02, 0.06, 0.1, 0.45), 0)
 			text("WÄHLE DEINE WELLE", Vector2(w / 2, 48), 44, GOLD)
 			taste("titel", "Zurück", Rect2(20, 20, 130, 52), false, 22)
-			var bw := minf(380.0, (w - 80.0) / 3.0)
-			var x0 := w / 2 - (bw * 3 + 40.0) / 2.0
-			for i in 3:
+			var bw := minf(300.0, (w - 70.0) / 5.0)
+			var x0 := w / 2 - (bw * 5 + 40.0) / 2.0
+			for platz in 5:
+				var i: int = REIHE[platz]
 				var d: Dictionary = Welle.DATEN[i]
-				var r := Rect2(x0 + i * (bw + 20), 110, bw, h - 140)
+				var r := Rect2(x0 + platz * (bw + 10), 110, bw, h - 140)
 				flaeche(r, Color(0.03, 0.12, 0.2, 0.9), 18)
 				var cx := r.get_center().x
-				text(d.name, Vector2(cx, r.position.y + 48), 36, Color.WHITE, bw - 20)
+				text(d.name, Vector2(cx, r.position.y + 48), 32, Color.WHITE, bw - 20)
 				text("%d Meter" % int(d.h), Vector2(cx, r.position.y + 100), 28, Color(0.35, 0.95, 0.9))
 				for k in 5:
 					draw_rect(Rect2(cx - 72 + k * 30, r.position.y + 132, 24, 12), PINK if k < d.schwer else Color(1, 1, 1, 0.16))
-				_umbruch(d.text, cx, r.position.y + 190, bw - 36, 23)
-				medaille(Vector2(cx, r.position.y + 300), spiel.medaillen[i], 19)
-				text("Rekord: %d" % spiel.bester[i], Vector2(cx, r.position.y + 352), 24, GOLD, bw - 20)
+				_umbruch(d.text, cx, r.position.y + 190, bw - 26, 21)
+				medaille(Vector2(cx, r.position.y + 300), spiel.medaillen[i], 17)
+				text("Rekord: %d" % spiel.bester[i], Vector2(cx, r.position.y + 352), 23, GOLD, bw - 20)
 				text("Gold ab %d" % d.punkte[2], Vector2(cx, r.position.y + 388), 19, Color(0.75, 0.9, 1.0), bw - 20)
-				var los := Rect2(r.position.x + 14, r.end.y - 86, bw - 28, 72)
+				var los := Rect2(r.position.x + 10, r.end.y - 86, bw - 20, 72)
 				if spiel.offen(i):
-					taste("welle:%d" % i, "SURFEN", los, true, 32)
+					taste("welle:%d" % i, "SURFEN", los, true, 30)
 				else:
 					flaeche(los, Color(1, 1, 1, 0.09))
-					_umbruch("Erst die Sturmfront überstehen", cx, los.position.y + 26, bw - 40, 18)
+					_umbruch("Erst Sturmfront überstehen", cx, los.position.y + 26, bw - 30, 18)
+		"kite_wahl":
+			flaeche(Rect2(0, 0, w, h), Color(0.02, 0.06, 0.1, 0.45), 0)
+			text("KITESURFEN · FREIE KARTE", Vector2(w / 2, 48), 44, GOLD, w - 420)
+			taste("titel", "Zurück", Rect2(20, 20, 130, 52), false, 22)
+			taste("kite_hilfe", "So geht's", Rect2(w - 180, 20, 160, 52), false, 22)
+			var kb := minf(380.0, (w - 80.0) / 3.0)
+			var kx := w / 2 - (kb * 3 + 40.0) / 2.0
+			for i in 3:
+				var d: Dictionary = FreiMeer.DATEN[i]
+				var r := Rect2(kx + i * (kb + 20), 110, kb, h - 140)
+				flaeche(r, Color(0.03, 0.12, 0.2, 0.9), 18)
+				var cx := r.get_center().x
+				text(d.name, Vector2(cx, r.position.y + 52), 36, Color.WHITE, kb - 20)
+				text("%d Knoten Wind" % d.knoten, Vector2(cx, r.position.y + 112), 28, Color(0.35, 0.95, 0.9))
+				_umbruch(d.text, cx, r.position.y + 180, kb - 36, 23)
+				text("Rekord: %d" % spiel.kite_bester[i], Vector2(cx, r.position.y + 300), 26, GOLD, kb - 20)
+				text("Höchster Sprung: %.1f m" % spiel.kite_hoch[i], Vector2(cx, r.position.y + 350), 22, Color(0.75, 0.9, 1.0), kb - 20)
+				taste("kite:%d" % i, "LOS", Rect2(r.position.x + 14, r.end.y - 86, kb - 28, 72), true, 34)
+		"kite_hilfe":
+			flaeche(Rect2(w * 0.07, 24, w * 0.86, h - 48), Color(0.02, 0.08, 0.14, 0.93), 22)
+			var zeilen2 := [["KITESURFEN", 42],
+				["Stick links/rechts: Kurs ändern. Quer zum Wind bist du am schnellsten.", 25],
+				["Direkt gegen den Wind geht nichts – der Pfeil oben zeigt den Wind", 25],
+				["SPRUNG halten = laden, loslassen = abheben. Wellen sind deine Rampen.", 25],
+				["In der Luft: Stick = Drehen · LOOP = Kiteloop (mit genug Höhe) · GRAB", 25],
+				["Stick unten in der Luft = länger schweben", 25],
+				["Durch die goldenen Ringe springen. Inseln und Bojen meiden.", 25],
+				["Pause → Session beenden speichert deinen Rekord", 25],
+				["PC: WASD · Leertaste = Sprung · Q = Loop · E = Grab", 19]]
+			var y2 := 66.0
+			for z in zeilen2:
+				text(z[0], Vector2(w / 2, y2), z[1], GOLD if z[1] > 40 else Color.WHITE, w * 0.82)
+				y2 += z[1] * 1.82
+			taste("kite_wahl", "ALLES KLAR", Rect2(w / 2 - 130, h - 100, 260, 60), true)
+		"kite", "kite_pause":
+			_kite(w, h)
+		"kite_ende":
+			var k: Kite = spiel.kw.k
+			flaeche(Rect2(w / 2 - 340, 30, 680, h - 60), Color(0.02, 0.08, 0.14, 0.92), 22)
+			text("SESSION BEENDET", Vector2(w / 2, 100), 52, GOLD, 640)
+			text("%d Punkte" % k.punkte, Vector2(w / 2, 220), 70)
+			text("Höchster Sprung %.1f m  ·  längste Flugzeit %.1f s" % [k.st.max_hoehe, k.st.max_luft], Vector2(w / 2, 320), 28, Color.WHITE, 640)
+			text("Sprünge %d  ·  Loops %d  ·  Ringe %d  ·  Perlen %d" % [k.st.spruenge, k.st.loops, k.st.ringe, k.st.perlen], Vector2(w / 2, 370), 28, Color.WHITE, 640)
+			if spiel.neu_rekord:
+				text("NEUER REKORD!", Vector2(w / 2, 440), 34, GOLD)
+			taste("kite_neu", "NOCHMAL", Rect2(w / 2 - 300, h - 140, 290, 80), true, 34)
+			taste("kite_wahl", "REVIERE", Rect2(w / 2 + 10, h - 140, 290, 80), false, 34)
 		"ergebnis":
 			var f: Surfer = spiel.f
 			flaeche(Rect2(w / 2 - 340, 30, 680, h - 60), Color(0.02, 0.08, 0.14, 0.92), 22)
@@ -252,7 +311,7 @@ func _bedienung() -> void:
 		var farbe := Color(PINK, 0.95 if an else 0.75) if i == 0 else Color(0.03, 0.14, 0.25, 0.92 if an else 0.68)
 		draw_circle(t[0], t[1], farbe)
 		draw_arc(t[0], t[1], 0, TAU, 48, Color(1, 1, 1, 0.85), 3.0, true)
-		text(TASTEN[i], t[0], 30 if i == 0 else 22, Color.WHITE, t[1] * 1.7)
+		text((KITE_TASTEN if spiel.zustand.begins_with("kite") else TASTEN)[i], t[0], 30 if i == 0 else 22, Color.WHITE, t[1] * 1.7)
 
 func _pause(w: float, h: float) -> void:
 	knoepfe.clear()
@@ -261,3 +320,52 @@ func _pause(w: float, h: float) -> void:
 	taste("weiter", "WEITER", Rect2(w / 2 - 160, h * 0.36, 320, 80), true, 36)
 	taste("nochmal", "NEU STARTEN", Rect2(w / 2 - 160, h * 0.36 + 98, 320, 64))
 	taste("wahl", "WELLEN", Rect2(w / 2 - 160, h * 0.36 + 176, 320, 64))
+
+func _kite(w: float, h: float) -> void:
+	var k: Kite = spiel.kw.k
+	text("%d" % k.punkte, Vector2(112, 36), 42, GOLD, 200)
+	if k.mult > 1:
+		text("x%d" % k.mult, Vector2(112, 82), 32)
+		flaeche(Rect2(24, 108, maxf(8.0, 180.0 * k.mult_t / 7.0), 8), GOLD, 4)
+	text("%d km/h" % int(k.v * 3.6), Vector2(112, 148), 28, Color(0.85, 0.95, 1.0), 200)
+	# Windpfeil, relativ zur Blickrichtung
+	var blick: Vector3 = -spiel.kamera.global_transform.basis.z
+	var a := atan2(-blick.x, blick.z)
+	var mitte := Vector2(w / 2, 52)
+	draw_circle(mitte, 36, Color(0.02, 0.1, 0.18, 0.55))
+	var r := Vector2(0, -1).rotated(a)
+	var q := Vector2(-r.y, r.x)
+	draw_colored_polygon(PackedVector2Array([mitte + r * 30, mitte - r * 16 + q * 14, mitte - r * 6, mitte - r * 16 - q * 14]), Color(0.35, 0.95, 0.9))
+	text("WIND", mitte + Vector2(0, 52), 17)
+	# Karte
+	var km := Vector2(w - 96, 170)
+	var mass := 76.0 / Kite.GRENZE
+	draw_circle(km, 80, Color(0.02, 0.1, 0.2, 0.6))
+	for i in FreiMeer.INSELN:
+		draw_circle(km + Vector2(i.x, i.y) * mass, maxf(3.0, i.z * mass), Color(0.95, 0.82, 0.5))
+	for o in k.ringe:
+		if o.weg <= 0.0:
+			draw_arc(km + Vector2(o.x, o.z) * mass, 3.5, 0, TAU, 10, GOLD, 2.0)
+	var ich := km + Vector2(k.x, k.z) * mass
+	var vor := Vector2(cos(k.psi), sin(k.psi))
+	draw_colored_polygon(PackedVector2Array([ich + vor * 9, ich - vor * 6 + Vector2(-vor.y, vor.x) * 5, ich - vor * 6 - Vector2(-vor.y, vor.x) * 5]), PINK)
+	taste("kite_pause", "II", Rect2(w - 76, 14, 60, 50), false, 22)
+	if k.luft:
+		text("%.1f m" % maxf(0.0, k.y - k.m.hoehe(k.x, k.z)), Vector2(w * 0.3, h * 0.22), 50, Color(0.4, 1.0, 0.92))
+	elif k.am_wind and k.sturz <= 0.0:
+		text("ZU HOCH AM WIND – abfallen!", Vector2(w / 2, h * 0.27), 38, Color(1.0, 0.5, 0.3))
+	if k.laden > 0.0:
+		flaeche(Rect2(w / 2 - 100, h * 0.34, 200, 14), Color(1, 1, 1, 0.22), 7)
+		flaeche(Rect2(w / 2 - 100, h * 0.34, maxf(14.0, 200.0 * k.laden), 14), GOLD, 7)
+	var y := h * 0.4
+	for m in meldungen:
+		text(m[0], Vector2(w / 2, y), 36, Color(1.0, 0.88, 0.35, clampf(m[1] * 3.0, 0, 1)), w - 360)
+		y += 44.0
+	_bedienung()
+	if spiel.zustand == "kite_pause":
+		knoepfe.clear()
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.04, 0.08, 0.65))
+		text("PAUSE", Vector2(w / 2, h * 0.2), 66)
+		taste("kite_weiter", "WEITER", Rect2(w / 2 - 170, h * 0.33, 340, 80), true, 36)
+		taste("kite_ende", "SESSION BEENDEN", Rect2(w / 2 - 170, h * 0.33 + 98, 340, 64))
+		taste("kite_neu", "NEU STARTEN", Rect2(w / 2 - 170, h * 0.33 + 176, 340, 64))

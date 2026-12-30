@@ -5,12 +5,16 @@ extends RefCounted
 ## Dieselben Formeln stehen in shader/meer.gdshader – beide zusammen ändern!
 
 const DATEN := [
-	{"id": "azur", "name": "Azurbucht", "text": "Sonne, klare 5-Meter-Wellen. Zum Reinkommen.", "schwer": 2,
+	{"id": "azur", "stufe": 0, "name": "Azurbucht", "text": "Sonne, klare 5-Meter-Wellen. Zum Reinkommen.", "schwer": 2,
 		"h": 5.0, "tempo": 7.5, "schub": 9.0, "duenung": 0.35, "punkte": [9000, 20000, 40000]},
-	{"id": "sturm", "name": "Sturmfront", "text": "Grauer Himmel, Regen, Blitze, 7 Meter und schnelle Sektionen.", "schwer": 4,
+	{"id": "sturm", "stufe": 1, "name": "Sturmfront", "text": "Grauer Himmel, Regen, Blitze, 7 Meter und schnelle Sektionen.", "schwer": 4,
 		"h": 7.0, "tempo": 9.5, "schub": 10.0, "duenung": 0.8, "punkte": [8000, 18000, 34000]},
-	{"id": "monster", "name": "Monsterwelle", "text": "12 Meter Wasser im Abendlicht. Nur für Verrückte.", "schwer": 5,
+	{"id": "monster", "stufe": 2, "name": "Monsterwelle", "text": "12 Meter Wasser im Abendlicht. Nur für Verrückte.", "schwer": 5,
 		"h": 12.0, "tempo": 12.0, "schub": 12.0, "duenung": 0.9, "punkte": [9000, 20000, 36000]},
+	{"id": "lagune", "stufe": -2, "name": "Lagune", "text": "Kleine, weiche Wellen in türkisem Wasser.", "schwer": 1,
+		"h": 3.4, "tempo": 6.5, "schub": 8.2, "duenung": 0.25, "punkte": [7000, 15000, 28000]},
+	{"id": "mond", "stufe": 1, "name": "Mondwelle", "text": "8 Meter bei Nacht. Nur der Mond hilft.", "schwer": 4,
+		"h": 8.5, "tempo": 10.5, "schub": 11.0, "duenung": 0.6, "punkte": [8500, 19000, 35000]},
 ]
 
 var d: Dictionary

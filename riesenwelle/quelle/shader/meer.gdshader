@@ -2,10 +2,6 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 #include "res://shader/gemeinsam.gdshaderinc"
 #include "res://shader/effekte.gdshaderinc"
-// Surfer als Kugeln (xyz = Ort, w = Radius): für Schatten und Spiegelbild im Wasser
-uniform vec4 figur[5];
-uniform vec3 brett_ort;
-uniform float kontakt = 1.0;
 uniform sampler2D kraeusel : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tief : source_color = vec3(0.0, 0.09, 0.19);
 uniform vec3 flach : source_color = vec3(0.0, 0.55, 0.55);
@@ -24,19 +20,6 @@ void vertex() {
 	nor = normalize(vec3(flaeche(p.x - EPS, p.z) - flaeche(p.x + EPS, p.z), 2.0 * EPS, flaeche(p.x, p.z - EPS) - flaeche(p.x, p.z + EPS)));
 	VERTEX.y = y;
 	welt = vec3(p.x, y, p.z);
-}
-
-// Wie stark trifft ein Strahl von p in Richtung d auf den Surfer?
-float verdeckt(vec3 p, vec3 d, float weich) {
-	float v = 0.0;
-	for (int i = 0; i < 5; i++) {
-		vec3 c = figur[i].xyz - p;
-		float t = max(dot(c, d), 0.0);
-		float ab_ = length(c - d * t);
-		float rand_ = figur[i].w + t * weich;
-		v = max(v, (1.0 - smoothstep(figur[i].w * 0.5, rand_ + 0.12, ab_)) * step(0.05, t) / (1.0 + t * 0.06));
-	}
-	return v;
 }
 
 void fragment() {

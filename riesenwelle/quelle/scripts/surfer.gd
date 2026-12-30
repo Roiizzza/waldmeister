@@ -350,7 +350,7 @@ func _liegen(dt: float) -> void:
 func _dinge(dt: float) -> void:
 	naechstes -= dt * maxf(6.0, absf(cos(phi)) * v)
 	if naechstes <= 0.0:
-		naechstes = zufall.randf_range(20.0, 34.0) - w.nr * 3.0
+		naechstes = zufall.randf_range(20.0, 34.0) - w.d.stufe * 3.0
 		var sx := x + zufall.randf_range(55.0, 75.0)
 		if zufall.randf() < 0.55:
 			var art: String = ["boje", "holz", "hai"][zufall.randi() % 3]
