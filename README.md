@@ -66,3 +66,7 @@ Sortierpuzzle in Godot 4.5 (Hochformat): Trankflaschen in Pfeilrichtung losschic
 ## Riesenwelle
 
 Surfspiel in Godot 4.5 (Querformat): offener Ozean mit fünf brechenden Wellen (Tube, Snaps, Airs) und Kitesurfen auf freier Karte. Ordner `riesenwelle/`, Quellen in `riesenwelle/quelle/`. Spielstand: `user://riesenwelle-stand.cfg`.
+
+## Almbauer
+
+Bergbauernhof am Steilhang mit Heu, Vieh, Käse, Seilbahn, Wetter und Jahreszeiten (Godot). Quellen in `almbauer/quelle/`.

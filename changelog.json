@@ -1,5 +1,6 @@
 {
  "spiele": {
+  "almbauer": "Almbauer",
   "seite": "Spielwiese (allgemein)",
   "waldmeister": "Waldmeister",
   "goldwaescher": "Goldwäscher",
@@ -2999,6 +3000,14 @@
    "spiel": "riesenwelle",
    "art": "besser",
    "text": "Kitesurfen: Der Windpfeil steht fest nach oben und zeigt, wohin der Wind weht, die Karte ist passend ausgerichtet",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "22:57",
+   "spiel": "almbauer",
+   "art": "neu",
+   "text": "Neues Spiel: Bergbauernhof am Steilhang mit Heuernte, Kühetreiben, Käserei, Seilbahn, Wetter, vier Jahreszeiten und 23 Aufträgen bis zur Meisteralm.",
    "von": "Roiizzza (mit Claude)"
   }
  ]
