@@ -145,7 +145,8 @@ func _draw() -> void:
 			text("WELLE", Vector2(w / 2 + 14, h * 0.17 + 106), 116, Color(0.35, 0.95, 0.9))
 			taste("wahl", "WELLENREITEN", Rect2(w / 2 - 390, h * 0.67, 380, 88), true, 36)
 			taste("kite_wahl", "KITESURFEN", Rect2(w / 2 + 10, h * 0.67, 380, 88), true, 36)
-			taste("hilfe", "SO GEHT'S", Rect2(w / 2 - 190, h * 0.67 + 104, 380, 56), false, 24)
+			taste("level_wahl", "HERAUSFORDERUNGEN", Rect2(w / 2 - 390, h * 0.67 + 102, 500, 66), false, 30)
+			taste("hilfe", "SO GEHT'S", Rect2(w / 2 + 130, h * 0.67 + 102, 260, 66), false, 24)
 			taste("ton", "Ton: " + ("An" if spiel.ton.an else "Aus"), Rect2(w - 180, 20, 160, 52), false, 20)
 			taste("grafik", "Grafik: " + ("Hoch" if spiel.hoch else "Schnell"), Rect2(20, 20, 210, 52), false, 20)
 		"hilfe":
@@ -211,19 +212,56 @@ func _draw() -> void:
 		"kite_hilfe":
 			flaeche(Rect2(w * 0.07, 24, w * 0.86, h - 48), Color(0.02, 0.08, 0.14, 0.93), 22)
 			var zeilen2 := [["KITESURFEN", 42],
-				["Stick links/rechts: Kurs ändern. Quer zum Wind bist du am schnellsten.", 25],
-				["Direkt gegen den Wind geht nichts – der Pfeil oben zeigt den Wind", 25],
-				["SPRUNG halten = laden, loslassen = abheben. Wellen sind deine Rampen.", 25],
-				["In der Luft: Stick = Drehen · LOOP = Kiteloop (mit genug Höhe) · GRAB", 25],
-				["Stick unten in der Luft = länger schweben", 25],
-				["Durch die goldenen Ringe springen. Inseln und Bojen meiden.", 25],
-				["Pause → Session beenden speichert deinen Rekord", 25],
-				["PC: WASD · Leertaste = Sprung · Q = Loop · E = Grab", 19]]
+				["Handy wie ein Lenkrad neigen = Kite fliegen. Das Brett folgt dem Kite.", 25],
+				["Kite tief an der Seite = viel Zug. Kite senkrecht oben = wenig Zug.", 25],
+				["Sprung: SPRUNG halten, Kite schnell nach oben ziehen, loslassen", 25],
+				["Stick links/rechts: höher oder tiefer am Wind · oben/unten: Bar weg/heran", 25],
+				["In der Luft: Stick dreht · LOOP · GRAB. Weich landen: Kite oben halten", 25],
+				["Böen bringen mehr Zug und höhere Sprünge", 25],
+				["Ohne Neigen lenkt der Stick den Kite (Schalter unten)", 25],
+				["PC: A/D = Kite · W/S = Bar · Leertaste = Sprung · Q = Loop · E = Grab", 19]]
 			var y2 := 66.0
 			for z in zeilen2:
 				text(z[0], Vector2(w / 2, y2), z[1], GOLD if z[1] > 40 else Color.WHITE, w * 0.82)
 				y2 += z[1] * 1.82
-			taste("kite_wahl", "ALLES KLAR", Rect2(w / 2 - 130, h - 100, 260, 60), true)
+			taste("neigen", "Steuerung: " + ("Neigen" if spiel.neigen else "Stick"), Rect2(w / 2 - 330, h - 100, 320, 60), false, 24)
+			taste("kite_wahl", "ALLES KLAR", Rect2(w / 2 + 10, h - 100, 320, 60), true)
+		"level_wahl":
+			flaeche(Rect2(0, 0, w, h), Color(0.02, 0.06, 0.1, 0.7), 0)
+			var summe := 0
+			for s_ in spiel.sterne:
+				summe += s_
+			text("20 HERAUSFORDERUNGEN", Vector2(w / 2, 46), 42, GOLD, w - 440)
+			taste("titel", "Zurück", Rect2(20, 20, 130, 52), false, 22)
+			text("%d / 60 Sterne" % summe, Vector2(w - 110, 46), 24, Color.WHITE, 190)
+			var bw := (w - 40.0 - 4 * 10.0) / 5.0
+			var bh := (h - 110.0 - 3 * 10.0) / 4.0
+			for i in Level.LISTE.size():
+				var r := Rect2(20 + (i % 5) * (bw + 10), 92 + (i / 5) * (bh + 10), bw, bh)
+				var offen: bool = spiel.level_offen(i)
+				flaeche(r, Color(0.05, 0.2, 0.32, 0.95) if offen else Color(1, 1, 1, 0.07), 14)
+				if offen:
+					knoepfe["level:%d" % i] = r
+				var farbe := Color.WHITE if offen else Color(1, 1, 1, 0.35)
+				text("%d" % (i + 1), Vector2(r.get_center().x, r.position.y + bh * 0.25), 36, GOLD if offen else farbe)
+				text(Level.LISTE[i].name, Vector2(r.get_center().x, r.position.y + bh * 0.56), 23, farbe, bw - 14)
+				_sterne(Vector2(r.get_center().x, r.position.y + bh * 0.82), spiel.sterne[i], 11.0)
+		"level_ende":
+			var nr: int = spiel.level
+			var k2: Kite = spiel.kw.k
+			flaeche(Rect2(w / 2 - 340, 30, 680, h - 60), Color(0.02, 0.08, 0.14, 0.93), 22)
+			text("LEVEL %d GESCHAFFT!" % (nr + 1) if spiel.level_ok else "ZEIT ABGELAUFEN", Vector2(w / 2, 92), 50, GOLD if spiel.level_ok else PINK, 640)
+			_sterne(Vector2(w / 2, 190), spiel.level_sterne, 36.0)
+			var yz := 290.0
+			for z in Level.LISTE[nr].ziele:
+				var ok: bool = Level.wert(k2, z[0]) >= float(z[1])
+				text(Level.zeile(k2, z), Vector2(w / 2, yz), 30, Color(0.4, 1.0, 0.6) if ok else Color.WHITE, 640)
+				yz += 44.0
+			var weiter: bool = spiel.level_ok and nr < Level.LISTE.size() - 1
+			if weiter:
+				taste("level:%d" % (nr + 1), "WEITER", Rect2(w / 2 - 320, h - 134, 220, 76), true, 32)
+			taste("kite_neu", "NOCHMAL", Rect2(w / 2 - (90 if weiter else 300), h - 134, 200 if weiter else 290, 76), not weiter, 30)
+			taste("level_wahl", "LEVELS", Rect2(w / 2 + (120 if weiter else 10), h - 134, 200 if weiter else 290, 76), false, 30)
 		"kite", "kite_pause":
 			_kite(w, h)
 		"kite_ende":
@@ -251,6 +289,15 @@ func _draw() -> void:
 			taste("wahl", "WELLEN", Rect2(w / 2 + 10, h - 140, 290, 80), false, 34)
 		"fahrt", "pause":
 			_fahrt(w, h)
+
+func _sterne(m: Vector2, n: int, r: float) -> void:
+	for i in 3:
+		var mitte := m + Vector2((i - 1) * r * 2.4, 0)
+		var p := PackedVector2Array()
+		for j in 10:
+			var a := -PI / 2.0 + j * PI / 5.0
+			p.append(mitte + Vector2(cos(a), sin(a)) * (r if j % 2 == 0 else r * 0.45))
+		draw_colored_polygon(p, GOLD if i < n else Color(1, 1, 1, 0.18))
 
 func _umbruch(t: String, cx: float, y: float, breit: float, gr: int) -> void:
 	var zeile := ""
@@ -336,7 +383,25 @@ func _kite(w: float, h: float) -> void:
 	var r := Vector2(0, -1).rotated(a)
 	var q := Vector2(-r.y, r.x)
 	draw_colored_polygon(PackedVector2Array([mitte + r * 30, mitte - r * 16 + q * 14, mitte - r * 6, mitte - r * 16 - q * 14]), Color(0.35, 0.95, 0.9))
-	text("WIND", mitte + Vector2(0, 52), 17)
+	text("%d Knoten" % int(k.knoten()), mitte + Vector2(0, 52), 18, GOLD if k.m.boe(k.x, k.z) > 1.15 else Color.WHITE)
+	# Windfenster: wo steht der Kite, wie stark zieht er
+	var fm := Vector2(w / 2, h - 34)
+	draw_arc(fm, 92, PI, TAU, 40, Color(1, 1, 1, 0.45), 6.0, true)
+	draw_line(fm + Vector2(0, -84), fm + Vector2(0, -100), Color(1, 1, 1, 0.7), 3.0)
+	var kp := fm + Vector2(sin(k.kw), -cos(k.kw)) * 92.0
+	draw_line(fm, kp, Color(1, 1, 1, 0.35), 2.0)
+	draw_circle(kp, 15, PINK.lerp(GOLD, clampf(k.kraft - 0.6, 0.0, 1.0)))
+	flaeche(Rect2(fm.x - 60, fm.y - 8, 120, 10), Color(1, 1, 1, 0.2), 5)
+	flaeche(Rect2(fm.x - 60, fm.y - 8, maxf(10.0, 120.0 * clampf(k.kraft / 1.8, 0.0, 1.0)), 10), Color(0.35, 0.95, 0.9), 5)
+	text("ZUG", fm + Vector2(0, -26), 17)
+	if spiel.level >= 0:
+		var rest: float = spiel.level_rest()
+		text("%.0f" % rest, Vector2(w / 2 - 130, 44), 48, PINK if rest < 10.0 else Color.WHITE)
+		var ziele: Array = Level.LISTE[spiel.level].ziele
+		flaeche(Rect2(16, 176, 300, 16.0 + ziele.size() * 30.0), Color(0.02, 0.1, 0.18, 0.6), 10)
+		for i in ziele.size():
+			var ok: bool = Level.wert(k, ziele[i][0]) >= float(ziele[i][1])
+			text(Level.zeile(k, ziele[i]), Vector2(166, 199 + i * 30), 20, Color(0.4, 1.0, 0.6) if ok else Color.WHITE, 284)
 	# Karte
 	var km := Vector2(w - 96, 170)
 	var mass := 76.0 / Kite.GRENZE
@@ -346,6 +411,10 @@ func _kite(w: float, h: float) -> void:
 	for o in k.ringe:
 		if o.weg <= 0.0:
 			draw_arc(km + Vector2(o.x, o.z) * mass, 3.5, 0, TAU, 10, GOLD, 2.0)
+	if spiel.level >= 0 and Level.LISTE[spiel.level].ziele[0][0] == "perlen":
+		for o in k.perlen:
+			if o.weg <= 0.0:
+				draw_circle(km + Vector2(o.x, o.z) * mass, 2.0, PINK.lerp(GOLD, 0.6))
 	var ich := km + Vector2(k.x, k.z) * mass
 	var vor := Vector2(cos(k.psi), sin(k.psi))
 	draw_colored_polygon(PackedVector2Array([ich + vor * 9, ich - vor * 6 + Vector2(-vor.y, vor.x) * 5, ich - vor * 6 - Vector2(-vor.y, vor.x) * 5]), PINK)
@@ -366,6 +435,8 @@ func _kite(w: float, h: float) -> void:
 		knoepfe.clear()
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.04, 0.08, 0.65))
 		text("PAUSE", Vector2(w / 2, h * 0.2), 66)
-		taste("kite_weiter", "WEITER", Rect2(w / 2 - 170, h * 0.33, 340, 80), true, 36)
-		taste("kite_ende", "SESSION BEENDEN", Rect2(w / 2 - 170, h * 0.33 + 98, 340, 64))
-		taste("kite_neu", "NEU STARTEN", Rect2(w / 2 - 170, h * 0.33 + 176, 340, 64))
+		taste("kite_weiter", "WEITER", Rect2(w / 2 - 170, h * 0.28, 340, 76), true, 36)
+		taste("zentrieren", "NEIGUNG NEU ZENTRIEREN", Rect2(w / 2 - 170, h * 0.28 + 90, 340, 60), false, 24)
+		taste("neigen", "Steuerung: " + ("Neigen" if spiel.neigen else "Stick"), Rect2(w / 2 - 170, h * 0.28 + 162, 340, 60), false, 24)
+		taste("level_wahl" if spiel.level >= 0 else "kite_ende", "ZU DEN LEVELS" if spiel.level >= 0 else "SESSION BEENDEN", Rect2(w / 2 - 170, h * 0.28 + 234, 340, 60))
+		taste("kite_neu", "NEU STARTEN", Rect2(w / 2 - 170, h * 0.28 + 306, 340, 60))

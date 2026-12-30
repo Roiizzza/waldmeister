@@ -44,6 +44,13 @@ var kw: KiteWelt          # gesetzt, solange gekitet wird
 var kite_nr := 0
 var kite_bester := [0, 0, 0]
 var kite_hoch := [0.0, 0.0, 0.0]
+var level := -1            # laufende Herausforderung, -1 = freie Fahrt
+var sterne := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var level_ok := false
+var level_sterne := 0
+var neigen := true          # Kite mit Handy-Neigung steuern
+var neig_mitte := 0.0
+var _ohne_sensor := 0.0
 var hoch := true
 var testlauf := false
 var neu_rekord := false
@@ -73,12 +80,16 @@ func _ready() -> void:
 		hoch = c.get_value("s", "hoch", true)
 		kite_bester = c.get_value("s", "kite_bester", kite_bester)
 		kite_hoch = c.get_value("s", "kite_hoch", kite_hoch)
+		neigen = c.get_value("s", "neigen", true)
+		sterne = c.get_value("s", "sterne", sterne)
 		# ältere Spielstände kennen nur drei Wellen
 		while bester.size() < Welle.DATEN.size():
 			bester.append(0)
 			medaillen.append(0)
 			geschafft.append(false)
 		ton_an = c.get_value("s", "ton", true)
+	if neigen:
+		Neigung.start()
 	_rausch = _rauschbild(0.018, false, 5)
 	_kraeusel = _rauschbild(0.03, true, 11)
 	ton = Ton.new()
@@ -469,11 +480,65 @@ func starte(i: int) -> void:
 func starte_kite(i: int) -> void:
 	zustand = "kite"
 	lade_kite(i)
+	_kite_stick = 0.6
 	hud.loslassen()
 	hud.meldungen.clear()
 	hud.melde("%s · %d Knoten" % [kw.k.m.d.name.to_upper(), kw.k.m.d.knoten], 2.5)
-	hud.melde("SPRUNG halten und loslassen!", 3.5)
+	hud.melde("Handy neigen = Kite fliegen" if neigen else "Stick = Kite fliegen", 3.5)
+	zentriere()
+	_ohne_sensor = 0.0
 	ton.spiele("tor")
+
+## so wie das Handy gerade gehalten wird, steht der Kite senkrecht
+func zentriere() -> void:
+	var w := Neigung.winkel()
+	neig_mitte = 0.0 if is_nan(w) else clampf(w, -0.35, 0.35)
+
+## Kite-Lenkung: Handy-Neigung, sonst Stick
+func kite_eingabe(e: Eingabe, dt: float) -> Eingabe:
+	var w := Neigung.winkel() if neigen else NAN
+	if not is_nan(w):
+		_ohne_sensor = 0.0
+		var a := w - neig_mitte
+		# kleine Ruhezone, voller Ausschlag bei etwa 30 Grad
+		e.kite = signf(a) * clampf((absf(a) - 0.03) / 0.5, 0.0, 1.0)
+	else:
+		if neigen and OS.has_feature("web"):
+			if _ohne_sensor < 2.5 and _ohne_sensor + dt >= 2.5:
+				hud.melde("Kein Neigungssensor – Stick lenkt den Kite", 3.0)
+			_ohne_sensor += dt
+		if absf(e.stick.x) > 0.05:
+			_kite_stick = clampf(_kite_stick + e.stick.x * dt * 2.2, -1.0, 1.0)
+		e.kite = _kite_stick
+		e.stick.x = 0.0 if not kw.k.luft else e.stick.x
+	return e
+
+var _kite_stick := 0.6
+
+func level_offen(i: int) -> bool:
+	return i == 0 or sterne[i - 1] > 0
+
+func starte_level(i: int) -> void:
+	level = i
+	starte_kite(Level.LISTE[i].revier)
+	hud.meldungen.clear()
+	hud.melde("LEVEL %d · %s" % [i + 1, Level.LISTE[i].name.to_upper()], 3.0)
+	for z in Level.LISTE[i].ziele:
+		hud.melde(Level.zeile(null, z), 3.5)
+
+func level_rest() -> float:
+	return maxf(0.0, Level.LISTE[level].zeit - kw.k.zeit)
+
+func _level_pruefen() -> void:
+	level_ok = Level.geschafft(kw.k, level)
+	if not level_ok and level_rest() > 0.0:
+		return
+	level_sterne = Level.sterne(level, level_rest()) if level_ok else 0
+	sterne[level] = maxi(sterne[level], level_sterne)
+	zustand = "level_ende"
+	hud.loslassen()
+	ton.spiele("trick" if level_ok else "sturz")
+	_speichere()
 
 func _kite_abschluss() -> void:
 	neu_rekord = kw.k.punkte > kite_bester[kite_nr]
@@ -487,7 +552,7 @@ func _speichere() -> void:
 	if testlauf:
 		return
 	var c := ConfigFile.new()
-	for k in ["bester", "medaillen", "geschafft", "hoch", "kite_bester", "kite_hoch"]:
+	for k in ["bester", "medaillen", "geschafft", "hoch", "kite_bester", "kite_hoch", "neigen", "sterne"]:
 		c.set_value("s", k, get(k))
 	c.set_value("s", "ton", ton.an)
 	c.save(DATEI)
@@ -497,13 +562,19 @@ func _knopf(n: String) -> void:
 	if n.begins_with("welle:"):
 		starte(int(n.substr(6)))
 		return
+	if n.begins_with("level:"):
+		starte_level(int(n.substr(6)))
+		return
 	if n.begins_with("kite:"):
+		level = -1
 		starte_kite(int(n.substr(5)))
 		return
 	match n:
-		"wahl", "titel", "hilfe", "kite_wahl", "kite_hilfe":
+		"wahl", "titel", "hilfe", "kite_wahl", "kite_hilfe", "level_wahl":
 			zustand = n
 			# zurück aus dem Kite-Modus: wieder die Riesenwelle zeigen
+			if n != "kite_hilfe":
+				level = -1
 			if kw and n in ["wahl", "titel"]:
 				lade(nr)
 		"kite_pause":
@@ -511,8 +582,18 @@ func _knopf(n: String) -> void:
 			hud.loslassen()
 		"kite_weiter":
 			zustand = "kite"
+		"neigen":
+			neigen = not neigen
+			if neigen:
+				Neigung.start()
+		"zentrieren":
+			zentriere()
+			zustand = "kite"
 		"kite_neu":
-			starte_kite(kite_nr)
+			if level >= 0:
+				starte_level(level)
+			else:
+				starte_kite(kite_nr)
 			return
 		"kite_ende":
 			_kite_abschluss()
@@ -596,6 +677,8 @@ func _process(dt: float) -> void:
 			_messe_leistung(dt)
 		if zustand != "kite_pause":
 			kw.update(dt, zustand == "kite")
+		if zustand == "kite" and level >= 0:
+			_level_pruefen()
 		_toene()
 		return
 	var e := Eingabe.new()
@@ -657,7 +740,8 @@ func _toene() -> void:
 			var k := kw.k
 			laut.musik = [0.25, 1.0]
 			laut.grollen = [0.18, 1.1]
-			laut.wind = [clampf(k.v / 35.0 + (0.35 if k.luft else 0.1), 0.1, 0.9), 0.8 + k.v / 55.0]
+			var boe := k.m.boe(k.x, k.z)
+			laut.wind = [clampf(k.v / 45.0 + k.knoten() / 60.0 * boe - 0.1 + (0.2 if k.luft else 0.0), 0.1, 0.95), 0.55 + boe * 0.3 + k.v / 80.0]
 			if zustand == "kite" and not k.luft and k.sturz <= 0.0:
 				laut.kante = [clampf(k.v / 28.0, 0.0, 0.6), 0.9 + k.v / 60.0]
 	elif zustand == "fahrt" and not f.fertig:

@@ -18,6 +18,7 @@ var bojen_knoten: Array = []
 var brett_gischt: CPUParticles3D
 var platsch: CPUParticles3D
 var regen: CPUParticles3D
+var fahnen: CPUParticles3D
 var platsch_zeit := 0.0
 var kite_ort := Vector3.ZERO
 var kam_winkel := 0.0
@@ -75,6 +76,16 @@ func baue(spiel_, nr: int, stimmung: Dictionary) -> void:
 	platsch.direction = Vector3(0, 1, 0)
 	platsch.initial_velocity_min = 3.0
 	platsch.initial_velocity_max = 11.0
+	fahnen = spiel._partikel(130, 1.4, 0.07, Color(weiss, 0.5), Vector3.ZERO)
+	(fahnen.mesh as QuadMesh).size = Vector2(0.05, 0.05)
+	fahnen.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fahnen.emission_box_extents = Vector3(24, 1.6, 20)
+	fahnen.direction = Vector3(0, 0, 1)
+	fahnen.spread = 3.0
+	fahnen.initial_velocity_min = k.m.d.knoten * 0.45
+	fahnen.initial_velocity_max = k.m.d.knoten * 0.7
+	fahnen.scale_amount_max = 2.2
+	fahnen.emitting = true
 	if k.m.d.stimmung == "sturm":
 		regen = spiel._regen()
 	kite_ort = Vector3(k.x, 0, k.z) + Vector3(8, 11, 14)
@@ -208,14 +219,14 @@ func _platsch() -> void:
 	platsch_zeit = 0.25
 
 func update(dt: float, aktiv: bool) -> void:
-	var e: Eingabe = spiel.hud.eingabe() if aktiv else Eingabe.new()
+	var e: Eingabe = spiel.kite_eingabe(spiel.hud.eingabe(), minf(dt, 0.05)) if aktiv else Eingabe.new()
 	if dt < 1.0:
 		zeit += dt
 		var n := ceili(dt * 90.0)
 		for i in n:
 			if aktiv and not spiel.testlauf:
 				k.schritt(dt / n, e)
-			elif not spiel.testlauf and spiel.zustand != "kite_ende":
+			elif not spiel.testlauf and spiel.zustand not in ["kite_ende", "level_ende"]:
 				k.schritt(dt / n, k.auto())
 		if aktiv:
 			_ereignisse()
@@ -228,18 +239,20 @@ func update(dt: float, aktiv: bool) -> void:
 	var wind := Vector3(0, 0, 1)
 
 	# Schirm: im Windfenster vor dem Fahrer, beim Springen senkrecht über ihm
-	var hoch_ := 0.95 if k.luft or k.laden > 0.3 else 0.52
-	var quer := Vector3(vor.x, 0, vor.z * 0.3)
-	var rtg := (wind * 0.65 + quer * 0.75).normalized()
-	var ziel := ort + rtg * cos(hoch_) * 14.0 + Vector3.UP * sin(hoch_) * 14.0
+	# Bildschirm-rechts ist beim Blick mit dem Wind -x
+	var bogen := Vector3(-sin(k.kw), cos(k.kw) * 0.85 + 0.12, 0)
+	var rtg := (wind * 0.75 + bogen).normalized()
+	# Böen rütteln am Schirm
+	var ruettel := Vector3(sin(zeit * 9.0), sin(zeit * 13.0), 0) * maxf(0.0, m.boe(k.x, k.z) - 1.05) * 0.9
+	var ziel := ort + rtg * 14.0 + ruettel
 	if k.loop_t > 0.0:
 		loop_phase = (1.1 - k.loop_t) / 1.1 * TAU
 		ziel = ort + Vector3.UP * (10.0 + cos(loop_phase) * 7.0) + Vector3(vor.z, 0, -vor.x) * sin(loop_phase) * 8.0 + vor * 7.0
 	if k.sturz > 0.0:
 		ziel = ort + wind * 14.0 + Vector3.UP * 1.5
-	kite_ort = ziel if dt >= 1.0 else kite_ort.lerp(ziel, 1.0 - exp(-(9.0 if k.loop_t > 0.0 else 3.0) * dt))
+	kite_ort = ziel if dt >= 1.0 else kite_ort.lerp(ziel, 1.0 - exp(-9.0 * dt))
 	var zum_fahrer := (ort + Vector3.UP - kite_ort).normalized()
-	var flugachse := rtg.cross(Vector3.UP).normalized()
+	var flugachse := Vector3(cos(k.kw), sin(k.kw), 0)
 	var oben_s := -zum_fahrer
 	var seitlich := flugachse - oben_s * flugachse.dot(oben_s)
 	if seitlich.length() < 0.1:
@@ -307,6 +320,8 @@ func update(dt: float, aktiv: bool) -> void:
 	stoff.set_shader_parameter("figur", kugeln)
 	stoff.set_shader_parameter("brett_ort", ort)
 	stoff.set_shader_parameter("kontakt", 0.0 if k.luft else 1.0)
+	fahnen.position = ort + Vector3(0, 1.8, -8)
+	fahnen.speed_scale = k.m.boe(k.x, k.z)
 	platsch_zeit -= dt
 	if platsch_zeit <= 0.0:
 		platsch.emitting = false
@@ -323,15 +338,16 @@ func update(dt: float, aktiv: bool) -> void:
 			spiel.ton.spiele("sturz", -10.0)
 	stoff.set_shader_parameter("blitzlicht", spiel.blitz)
 
-	# Kamera hinter dem Fahrer, dreht in der Luft nicht mit
+	# Kamera blickt schräg mit dem Wind: so liegt der Kite vor dem Fahrer
 	var fahrt := k.flug if k.luft else k.psi
+	var soll_winkel := atan2(1.0, cos(fahrt) * 0.6)
 	if dt >= 1.0:
-		kam_winkel = fahrt
-	kam_winkel = lerp_angle(kam_winkel, fahrt, 1.0 - exp(-2.2 * dt))
+		kam_winkel = soll_winkel
+	kam_winkel = lerp_angle(kam_winkel, soll_winkel, 1.0 - exp(-1.6 * dt))
 	var kv := Vector3(cos(kam_winkel), 0, sin(kam_winkel))
 	var hoehe_ := maxf(0.0, k.y - m.hoehe(k.x, k.z))
-	var soll := ort - kv * (7.2 + hoehe_ * 0.3) - wind * 1.8 + Vector3.UP * 2.8
-	var blick := ort + kv * 5.0 + wind * 2.0 + Vector3.UP * ((4.6 if k.luft else 2.8) + hoehe_ * 0.05)
+	var soll := ort - kv * (8.5 + hoehe_ * 0.3) + Vector3.UP * 3.0
+	var blick := ort + kv * 6.0 + Vector3.UP * ((4.6 if k.luft else 3.4) + hoehe_ * 0.05)
 	if spiel.zustand in ["kite_wahl", "kite_hilfe"]:
 		soll = ort + Vector3(sin(zeit * 0.12) * 16.0, 6.0, -18.0)
 		blick = ort + Vector3.UP * 4.0

@@ -47,4 +47,6 @@ func gefaelle(x: float, z: float) -> Vector2:
 
 ## Böen ziehen als Felder über das Wasser
 func boe(x: float, z: float) -> float:
-	return 1.0 + 0.22 * sin(x * 0.031 + t * 0.35) * sin((z - t * 7.0) * 0.027)
+	var felder := 0.24 * sin(x * 0.031 + t * 0.35) * sin((z - t * 7.0) * 0.027)
+	var flattern := 0.09 * sin(t * 1.9 + sin(t * 0.7) * 2.0) + 0.05 * sin(t * 5.3 + z * 0.1)
+	return 1.0 + felder + flattern

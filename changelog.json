@@ -2968,6 +2968,22 @@
    "art": "fix",
    "text": "Kein automatisches Abheben mehr: gesprungen wird nur noch mit der Sprungtaste, oben an der Welle dreht das Brett von selbst zurück",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "21:56",
+   "spiel": "riesenwelle",
+   "art": "neu",
+   "text": "Kitesurfen: Der Kite wird durch Neigen des Handys geflogen, Zug und Sprunghöhe hängen von seiner Position im Windfenster, Böen und Windstärke ab",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "21:56",
+   "spiel": "riesenwelle",
+   "art": "neu",
+   "text": "20 Herausforderungen im Kite-Modus mit steigender Schwierigkeit, Zeitlimit und bis zu drei Sternen",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
 }

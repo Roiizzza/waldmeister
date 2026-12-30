@@ -9,7 +9,11 @@ var m: FreiMeer
 var x := 0.0
 var z := 0.0
 var y := 0.0
-var psi := 0.0          # Brettrichtung, 0 = +x (halber Wind)
+var psi := PI           # Brettrichtung, PI = nach rechts (halber Wind)
+var kw := 0.6           # Kite im Windfenster: 0 = senkrecht oben, +/-1.45 = tief rechts/links
+var kw_tempo := 0.0     # so schnell fliegt der Kite gerade
+var schwung := 0.0      # hochgezogener Kite: gibt Sprunghöhe
+var kraft := 0.0        # aktueller Leinenzug 0..2
 var v := 7.0
 var luft := false
 var vy := 0.0
@@ -33,7 +37,8 @@ var ringe: Array = []
 var perlen: Array = []
 var bojen: Array = []
 var ereignisse: Array = []
-var st := {"spruenge": 0, "ringe": 0, "perlen": 0, "max_hoehe": 0.0, "max_luft": 0.0, "loops": 0}
+var st := {"spruenge": 0, "ringe": 0, "perlen": 0, "max_hoehe": 0.0, "max_luft": 0.0, "loops": 0,
+	"grabs": 0, "drehungen": 0, "serie": 0, "lauf": 0}
 
 func _init(meer: FreiMeer) -> void:
 	m = meer
@@ -41,7 +46,7 @@ func _init(meer: FreiMeer) -> void:
 	z_.seed = 4211
 	# die ersten Ringe liegen direkt voraus
 	for i in 3:
-		ringe.append({"x": 45.0 + i * 55.0, "z": i * 6.0, "h": 4.0 + i, "weg": 0.0})
+		ringe.append({"x": -45.0 - i * 55.0, "z": i * 6.0, "h": 4.0 + i, "weg": 0.0})
 	while ringe.size() < 18:
 		var p := Vector2(z_.randf_range(-320, 320), z_.randf_range(-320, 320))
 		if _frei(p, 14.0):
@@ -96,28 +101,60 @@ func schritt(dt: float, e: Eingabe) -> void:
 			v = 6.0
 			psi = 0.0 if cos(psi) >= 0.0 else PI
 		return
+	_kite(dt, e)
 	if luft:
 		_fliegen(dt, e)
 	else:
 		_gleiten(dt, e)
-	# Rand der Karte: zurücklenken
-	if Vector2(x, z).length() > GRENZE and not luft:
-		var zur_mitte := atan2(-z, -x)
-		psi = rotate_toward(psi, zur_mitte, 2.0 * dt)
-		melde("rand", "Hier endet die Karte – es geht zurück")
+	# Rand der Karte
+	var ab_mitte := Vector2(x, z)
+	if ab_mitte.length() > GRENZE:
+		ab_mitte = ab_mitte.normalized() * GRENZE
+		x = ab_mitte.x
+		z = ab_mitte.y
+		melde("rand", "Hier endet die Karte – Kite auf die andere Seite!")
 	_sammeln()
 
+## Wind in Knoten, so wie er gerade am Fahrer ankommt
+func knoten() -> float:
+	return m.d.knoten * m.boe(x, z)
+
+func _kite(dt: float, e: Eingabe) -> void:
+	var ziel := clampf(e.kite, -1.0, 1.0) * 1.45
+	if loop_t > 0.0:
+		ziel = kw
+	var vorher := kw
+	# der Kite braucht Zeit; bei mehr Wind fliegt er schneller
+	var tempo := 1.4 + knoten() * 0.045
+	kw = move_toward(kw, ziel, minf(tempo, absf(ziel - kw) * 6.0 + 0.1) * dt)
+	kw_tempo = (kw - vorher) / maxf(dt, 0.001)
+	# von der Seite schnell nach oben gezogen = Schwung zum Springen
+	var hoch_zieht := (absf(vorher) - absf(kw)) / maxf(dt, 0.001)
+	schwung = maxf(schwung - dt * 2.2, minf(2.6, hoch_zieht) if absf(kw) < 0.9 else 0.0)
+	# Zug: tief im Windfenster und in Bewegung kräftig, im Zenit schwach; Bar heranziehen = mehr
+	var bar := 1.0 - e.stick.y * 0.3
+	kraft = m.boe(x, z) * m.boe(x, z) * bar * (0.3 + 0.75 * absf(sin(kw)) + minf(absf(kw_tempo), 2.0) * 0.22)
+
 func _gleiten(dt: float, e: Eingabe) -> void:
-	psi = wrapf(psi + e.stick.x * 1.8 * dt, -PI, PI)
+	# das Brett dreht dorthin, wo der Kite zieht; der Stick kantet höher oder tiefer am Wind
+	if absf(kw) > 0.12:
+		var soll := (PI if kw > 0.0 else 0.0) + e.stick.x * 0.95
+		var d := angle_difference(psi, soll)
+		# beim Wenden immer mit dem Wind herum, nie durch ihn hindurch
+		if absf(d) > 2.0 and sin(psi) > -0.6:
+			d = angle_difference(psi, PI / 2.0)
+		psi = wrapf(psi + clampf(d, -2.6 * dt, 2.6 * dt), -PI, PI)
 	var k := kurs_kraft(psi)
 	am_wind = k < 0.15
+	# zieht der Kite zur falschen Seite, bremst er
+	var seite_passt := clampf(-cos(psi) * signf(kw) * 2.0 + 0.3, -0.5, 1.0)
 	var g := m.gefaelle(x, z)
 	var hang := g.x * cos(psi) + g.y * sin(psi)
-	var zug: float = m.d.zug * k * m.boe(x, z) * (1.0 + maxf(0.0, e.stick.y) * 0.25)
-	var widerstand := 0.6 + 0.026 * v * v + absf(e.stick.x) * 0.9 + maxf(0.0, -e.stick.y) * 6.0
+	var zug: float = m.d.zug * k * kraft * seite_passt
+	var widerstand := 0.5 + 0.026 * v * v + absf(e.stick.x) * 0.5
 	if e.a:
-		widerstand += 1.0
-	v = maxf(1.5, v + (zug - widerstand - 7.0 * hang) * dt)
+		widerstand += 0.8
+	v = maxf(1.0, v + (zug - widerstand - 7.0 * hang) * dt)
 	x += cos(psi) * v * dt
 	z += (sin(psi) * v + 0.5) * dt
 	var neu := m.hoehe(x, z)
@@ -126,8 +163,13 @@ func _gleiten(dt: float, e: Eingabe) -> void:
 	y = neu
 	if e.a:
 		laden = minf(1.0, laden + dt / 0.6)
-	elif lade_vorher and v > 4.0 and not am_wind:
-		_abheben((3.5 + v * 0.32 + laden * 3.5) * m.boe(x, z) + clampf(rate, 0.0, 6.0) * 0.7)
+	elif lade_vorher and v > 3.0:
+		var wind_ := knoten() / 24.0
+		var hub := schwung * 3.4 * wind_ + (1.0 - minf(1.0, absf(kw))) * 1.5
+		_abheben(2.6 + v * 0.18 + laden * 2.0 + hub + clampf(rate, 0.0, 6.0) * 0.7)
+		if hub > 5.0:
+			melde("loop", "PERFEKT GESENDET!")
+		schwung = 0.0
 	if not e.a:
 		laden = 0.0
 	lade_vorher = e.a
@@ -150,7 +192,8 @@ func _abheben(tempo_hoch: float) -> void:
 func _fliegen(dt: float, e: Eingabe) -> void:
 	luft_zeit += dt
 	# der Kite trägt: man fällt langsamer, mit gezogener Bar noch langsamer
-	var g := 7.0 if vy > 0.0 else (4.2 if e.stick.y < -0.3 else 5.6)
+	var oben_ := 1.0 - minf(1.0, absf(kw))
+	var g := 8.0 - oben_ * 1.4 if vy > 0.0 else 7.4 - oben_ * 2.4 * m.boe(x, z) - (1.0 if e.stick.y < -0.3 else 0.0)
 	vy = maxf(vy - g * dt, -9.0)
 	if e.c and not loop_war and luft_zeit > 0.25:
 		loop_war = true
@@ -173,8 +216,8 @@ func _fliegen(dt: float, e: Eingabe) -> void:
 			var neu := rotate_toward(psi, ziel, 4.0 * dt)
 			drehung += angle_difference(psi, neu)
 			psi = neu
-	x += cos(flug) * v * dt
-	z += (sin(flug) * v + 1.2) * dt
+	x += (cos(flug) * v - sin(kw) * 2.5) * dt
+	z += (sin(flug) * v + 0.6 + knoten() * 0.025) * dt
 	y += vy * dt
 	var wasser := m.hoehe(x, z)
 	hoehe_sprung = maxf(hoehe_sprung, y - wasser)
@@ -190,6 +233,9 @@ func _landen() -> void:
 	luft = false
 	grab = false
 	var schief := absf(sin(psi - flug))
+	if hoehe_sprung > 7.0 and absf(kw) > 1.3:
+		_crash("Kite zu tief – harte Landung!")
+		return
 	if loop_t > 0.15:
 		_crash("Loop zu spät – der Kite hat dich reingezogen!")
 		return
@@ -218,6 +264,12 @@ func _landen() -> void:
 		teile.append("Loop")
 	punkte += p * mult
 	st.spruenge += 1
+	st.lauf += 1
+	st.serie = maxi(st.serie, st.lauf)
+	if grab_zeit > 0.3:
+		st.grabs += 1
+	if halbe >= 2:
+		st.drehungen += 1
 	st.max_hoehe = maxf(st.max_hoehe, hoehe_sprung)
 	st.max_luft = maxf(st.max_luft, luft_zeit)
 	melde("trick", "%s  +%d%s" % [" · ".join(teile), p, "  x%d" % mult if mult > 1 else ""])
@@ -226,6 +278,7 @@ func _landen() -> void:
 
 func _crash(t: String) -> void:
 	sturz = 2.2
+	st.lauf = 0
 	luft = false
 	grab = false
 	mult = 1
@@ -271,18 +324,23 @@ func _sammeln() -> void:
 			v = 0.0
 			return
 
-## Autopilot für Test und Menühintergrund: halber Wind, hin und her, regelmäßig springen
+## Autopilot für Test und Menühintergrund: hin und her, regelmäßig den Kite senden und springen
 func auto() -> Eingabe:
 	var e := Eingabe.new()
-	var ziel := 0.0 if fmod(zeit, 40.0) < 20.0 else PI
-	if Vector2(x, z).length() > 220.0:
-		# zurück zur Mitte, aber nie höher am Wind als möglich
-		var rtg := Vector2(-x, -z).normalized()
-		rtg.y = maxf(rtg.y, -0.35)
-		ziel = atan2(rtg.y, rtg.x)
+	var seite := 1.0 if fmod(zeit, 40.0) < 20.0 else -1.0
+	if absf(x) > 220.0:
+		seite = signf(x)
+	e.kite = seite * 0.6
+	# weit abgetrieben: etwas höher am Wind fahren
+	if z > 150.0:
+		e.stick.x = seite * 0.6
+	var takt := fmod(zeit, 6.0)
 	if not luft:
-		e.stick.x = clampf(angle_difference(psi, ziel) * 2.0, -1.0, 1.0)
-		e.a = fmod(zeit, 5.0) < 0.8
+		e.a = takt < 0.65
+		if takt > 0.3 and takt < 1.2:
+			e.kite = 0.0
 	else:
+		e.stick.x = 0.0
+		e.kite = 0.05 if vy > -2.0 else seite * 0.45
 		e.b = luft_zeit > 0.3 and flugzeit() > 0.5
 	return e

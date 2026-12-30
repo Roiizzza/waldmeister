@@ -3,7 +3,7 @@ extends SceneTree
 
 var s
 var t := 0
-var folge := ["hilfe", "titel", "kite_wahl", "kite_hilfe", "kite_wahl", "kite:0", "kite_pause", "kite_weiter", "kite_pause", "kite_neu", "kite_pause", "grafik", "kite_pause", "kite_ende", "kite_neu", "kite_pause", "kite_ende", "kite_wahl", "titel", "wahl", "welle:3", "pause", "weiter", "pause", "wahl", "welle:4", "pause", "nochmal", "pause", "wahl", "titel", "kite_wahl", "kite:2", "kite_pause", "kite_ende", "kite_wahl", "kite:1"]
+var folge := ["hilfe", "titel", "kite_wahl", "kite_hilfe", "kite_wahl", "kite:0", "kite_pause", "kite_weiter", "kite_pause", "kite_neu", "kite_pause", "grafik", "kite_pause", "kite_ende", "kite_neu", "kite_pause", "kite_ende", "kite_wahl", "titel", "wahl", "welle:3", "pause", "weiter", "pause", "wahl", "welle:4", "pause", "nochmal", "pause", "wahl", "titel", "kite_wahl", "kite:2", "kite_pause", "kite_ende", "kite_wahl", "titel", "level_wahl", "level:0", "kite_pause", "kite_neu", "kite_pause", "level_wahl", "level:19", "kite_pause", "level_wahl", "titel", "kite_wahl", "kite:1"]
 
 func _process(_d: float) -> bool:
 	if s == null:
