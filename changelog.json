@@ -61,6 +61,7 @@
   "steilhang-crew": "Steilhang Crew",
   "krawallburg": "Krawallburg",
   "pulverrausch": "Pulverrausch",
+  "flick-und-zwirn": "Flick & Zwirn",
   "riesenwelle": "Riesenwelle",
   "geisterelixier": "Geisterelixier"
  },
@@ -3009,6 +3010,14 @@
    "art": "neu",
    "text": "Neues Spiel: Bergbauernhof am Steilhang mit Heuernte, Kühetreiben, Käserei, Seilbahn, Wetter, vier Jahreszeiten und 23 Aufträgen bis zur Meisteralm.",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "23:22",
+   "spiel": "flick-und-zwirn",
+   "art": "neu",
+   "text": "Neues Koop-Spiel: fünf Welten mit 15 Rätselleveln, online zu zweit per Raumcode oder allein mit KI-Partner",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
-}
+}

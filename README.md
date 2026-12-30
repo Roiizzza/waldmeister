@@ -70,3 +70,7 @@ Surfspiel in Godot 4.5 (Querformat): offener Ozean mit fünf brechenden Wellen (
 ## Almbauer
 
 Bergbauernhof am Steilhang mit Heu, Vieh, Käse, Seilbahn, Wetter und Jahreszeiten (Godot). Quellen in `almbauer/quelle/`.
+
+## Flick & Zwirn
+
+Koop-Rätselspiel in Godot 4.5.1 (Querformat, ohne Threads): fünf Welten mit 15 Leveln für zwei Figuren, online über Raumcode oder mit KI-Partner. Ordner `flick-und-zwirn/`, Quellen in `flick-und-zwirn/quelle/`. Online läuft als Direktverbindung über PeerJS (`netz.js`). Spielstand: `flick-und-zwirn:save`. Lösbarkeit aller Level prüfen: `godot --headless -s test/loesen.gd` im Quellordner.
