@@ -60,6 +60,7 @@
   "steilhang-crew": "Steilhang Crew",
   "krawallburg": "Krawallburg",
   "pulverrausch": "Pulverrausch",
+  "riesenwelle": "Riesenwelle",
   "geisterelixier": "Geisterelixier"
  },
  "eintraege": [
@@ -2927,6 +2928,14 @@
    "art": "neu",
    "text": "Meisterprüfungen: Ab Rezept 10 ist jedes fünfte Rezept besonders knifflig und bringt doppeltes Gold.",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "16:58",
+   "spiel": "riesenwelle",
+   "art": "neu",
+   "text": "Neues Surfspiel: brechende Riesenwellen auf offenem Ozean mit Tube, Snaps, Airs und drei Wetterlagen",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
-}
+}

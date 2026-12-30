@@ -62,3 +62,7 @@ Snowboard-Rennen in Godot (Querformat): vier Pisten gegen drei Gegner mit Funpar
 ## Geisterelixier
 
 Sortierpuzzle in Godot 4.5 (Hochformat): Trankflaschen in Pfeilrichtung losschicken und mit Elementgeistern füllen. Ordner `geisterelixier/`, Quellen in `geisterelixier/quelle/`. Spielstand: `geisterelixier:save`.
+
+## Riesenwelle
+
+Surfspiel in Godot 4.5 (Querformat): offener Ozean mit brechenden Riesenwellen, Tube, Snaps und Airs in drei Wetterlagen. Ordner `riesenwelle/`, Quellen in `riesenwelle/quelle/`. Spielstand: `user://riesenwelle-stand.cfg`.
