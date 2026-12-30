@@ -2984,6 +2984,22 @@
    "art": "neu",
    "text": "20 Herausforderungen im Kite-Modus mit steigender Schwierigkeit, Zeitlimit und bis zu drei Sternen",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "22:08",
+   "spiel": "seite",
+   "art": "neu",
+   "text": "Startseite mit Sortierung: standardmäßig zuletzt geänderte Spiele zuerst, umschaltbar auf älteste, Name oder Kategorie",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "22:08",
+   "spiel": "riesenwelle",
+   "art": "besser",
+   "text": "Kitesurfen: Der Windpfeil steht fest nach oben und zeigt, wohin der Wind weht, die Karte ist passend ausgerichtet",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
 }

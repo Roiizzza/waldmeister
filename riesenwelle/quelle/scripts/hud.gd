@@ -375,15 +375,11 @@ func _kite(w: float, h: float) -> void:
 		text("x%d" % k.mult, Vector2(112, 82), 32)
 		flaeche(Rect2(24, 108, maxf(8.0, 180.0 * k.mult_t / 7.0), 8), GOLD, 4)
 	text("%d km/h" % int(k.v * 3.6), Vector2(112, 148), 28, Color(0.85, 0.95, 1.0), 200)
-	# Windpfeil, relativ zur Blickrichtung
-	var blick: Vector3 = -spiel.kamera.global_transform.basis.z
-	var a := atan2(-blick.x, blick.z)
+	# Windpfeil steht fest: nach oben = dorthin weht der Wind (die Karte ist genauso ausgerichtet)
 	var mitte := Vector2(w / 2, 52)
 	draw_circle(mitte, 36, Color(0.02, 0.1, 0.18, 0.55))
-	var r := Vector2(0, -1).rotated(a)
-	var q := Vector2(-r.y, r.x)
-	draw_colored_polygon(PackedVector2Array([mitte + r * 30, mitte - r * 16 + q * 14, mitte - r * 6, mitte - r * 16 - q * 14]), Color(0.35, 0.95, 0.9))
-	text("%d Knoten" % int(k.knoten()), mitte + Vector2(0, 52), 18, GOLD if k.m.boe(k.x, k.z) > 1.15 else Color.WHITE)
+	draw_colored_polygon(PackedVector2Array([mitte + Vector2(0, -30), mitte + Vector2(14, 16), mitte + Vector2(0, 6), mitte + Vector2(-14, 16)]), Color(0.35, 0.95, 0.9))
+	text("WIND %d kn" % int(k.knoten()), mitte + Vector2(0, 52), 18, GOLD if k.m.boe(k.x, k.z) > 1.15 else Color.WHITE)
 	# Windfenster: wo steht der Kite, wie stark zieht er
 	var fm := Vector2(w / 2, h - 34)
 	draw_arc(fm, 92, PI, TAU, 40, Color(1, 1, 1, 0.45), 6.0, true)
@@ -407,16 +403,16 @@ func _kite(w: float, h: float) -> void:
 	var mass := 76.0 / Kite.GRENZE
 	draw_circle(km, 80, Color(0.02, 0.1, 0.2, 0.6))
 	for i in FreiMeer.INSELN:
-		draw_circle(km + Vector2(i.x, i.y) * mass, maxf(3.0, i.z * mass), Color(0.95, 0.82, 0.5))
+		draw_circle(km - Vector2(i.x, i.y) * mass, maxf(3.0, i.z * mass), Color(0.95, 0.82, 0.5))
 	for o in k.ringe:
 		if o.weg <= 0.0:
-			draw_arc(km + Vector2(o.x, o.z) * mass, 3.5, 0, TAU, 10, GOLD, 2.0)
+			draw_arc(km - Vector2(o.x, o.z) * mass, 3.5, 0, TAU, 10, GOLD, 2.0)
 	if spiel.level >= 0 and Level.LISTE[spiel.level].ziele[0][0] == "perlen":
 		for o in k.perlen:
 			if o.weg <= 0.0:
-				draw_circle(km + Vector2(o.x, o.z) * mass, 2.0, PINK.lerp(GOLD, 0.6))
-	var ich := km + Vector2(k.x, k.z) * mass
-	var vor := Vector2(cos(k.psi), sin(k.psi))
+				draw_circle(km - Vector2(o.x, o.z) * mass, 2.0, PINK.lerp(GOLD, 0.6))
+	var ich := km - Vector2(k.x, k.z) * mass
+	var vor := -Vector2(cos(k.psi), sin(k.psi))
 	draw_colored_polygon(PackedVector2Array([ich + vor * 9, ich - vor * 6 + Vector2(-vor.y, vor.x) * 5, ich - vor * 6 - Vector2(-vor.y, vor.x) * 5]), PINK)
 	taste("kite_pause", "II", Rect2(w - 76, 14, 60, 50), false, 22)
 	if k.luft:
