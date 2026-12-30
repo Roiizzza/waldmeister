@@ -2960,6 +2960,14 @@
    "art": "neu",
    "text": "Zwei neue Surfwellen: die kleine Lagune und die Mondwelle bei Nacht",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-30",
+   "zeit": "21:40",
+   "spiel": "riesenwelle",
+   "art": "fix",
+   "text": "Kein automatisches Abheben mehr: gesprungen wird nur noch mit der Sprungtaste, oben an der Welle dreht das Brett von selbst zurück",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
 }

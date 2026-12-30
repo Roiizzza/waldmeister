@@ -114,10 +114,9 @@ func _reiten(dt: float, e: Eingabe) -> void:
 	y = w.flaeche(x, ab)
 	var br := w.breite(x)
 	var rx := x - w.xp
-	# Absprung an der Lippe
-	var hoch_ := richt.y < -0.35
+	# abgesprungen wird nur mit der Taste, nie von selbst
 	var springt := _a_war and not e.a
-	if (hoch_ and ab < br * 0.2 and v > 11.0) or (springt and ab < br * 0.75 and v > 8.0):
+	if springt and ab < br * 0.75 and v > 8.0:
 		_abheben(springt)
 		return
 	if springt:
@@ -125,11 +124,11 @@ func _reiten(dt: float, e: Eingabe) -> void:
 		luft = true
 		_start_luft(3.6)
 		return
-	if ab < -w.hoehe * 0.35:
-		# hinten rübergerutscht: Welle verpasst
-		unverwundbar = 0.0
-		_crash("Hinten über die Welle!")
-		return
+	# oben an der Kante dreht das Brett von selbst zurück in die Welle
+	if richt.y < -0.1 and ab < br * (0.04 if e.a else 0.16):
+		var zurueck := 0.5 if richt.x >= 0.0 else PI - 0.5
+		phi = wrapf(rotate_toward(phi, zurueck, 7.0 * dt), -PI, PI)
+	ab = maxf(ab, -w.hoehe * 0.1)
 	_manoever(br, richt)
 	_tube(dt)
 	# Punkte fürs Fahren: je näher an der brechenden Stelle, desto mehr
@@ -154,7 +153,7 @@ func _manoever(br: float, richt: Vector2) -> void:
 		oben_war = true
 	if oben_war and richt.y > 0.4:
 		oben_war = false
-		if ab < br * 0.8 and v > 9.0:
+		if ab < br * 0.8 and v > 9.0 and absf(kante) > 0.4:
 			st.snaps += 1
 			_punkte(220 + int(v * 6.0), "Snap")
 			melde("gischt")
@@ -403,6 +402,8 @@ func auto(nah := 8.0, tricks := false) -> Eingabe:
 	if nah < 4.0:
 		hoch_ziel = w.hoehe_bei(x) * 0.66
 	if tricks:
+		# oben kurz die Sprungtaste drücken
+		e.a = fmod(zeit, 3.0) < 1.3 and ab < br * 0.6
 		hoch_ziel = br * (0.2 if fmod(zeit, 3.0) < 1.3 else 1.15)
 	var aufwind := 3.4 * clampf(absf(w.neigung(x, ab).y), 0.0, 1.1) + 0.5
 	var soll := asin(clampf(aufwind / maxf(v, 4.0), -0.9, 0.9)) + clampf((hoch_ziel - ab) * (0.35 if tricks else 0.14), -1.1 if tricks else -0.6, 1.1 if tricks else 0.6)

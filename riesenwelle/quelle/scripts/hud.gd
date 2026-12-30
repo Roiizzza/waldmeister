@@ -155,7 +155,7 @@ func _draw() -> void:
 				["PUMP im Takt beim Runterfahren = Schwung · Stick unten: bremsen · oben: ducken", 25],
 				["Nah an der brechenden Welle gibt es die meisten Punkte", 25],
 				["TUBE: abbremsen und unter die Lippe fahren. Nicht zu weit nach unten!", 25],
-				["Oben raus = Air (oder SPRUNG). Stick = Drehen · GRAB", 25],
+				["Air: oben an der Kante SPRUNG drücken und loslassen. Stick = Drehen · GRAB", 25],
 				["Stick in der Luft loslassen: er richtet sich selbst zur Landung aus", 25],
 				["Unten hoch, oben umdrehen = Snap. Zurück zur Welle und wieder weg = Cutback", 25],
 				["PC: WASD · Leertaste · E = Grab · Q = Pump · Esc = Pause", 19]]

@@ -23,7 +23,6 @@ var grab_zeit := 0.0
 var drehung := 0.0
 var luft_zeit := 0.0
 var hoehe_sprung := 0.0
-var steigen := 0.0      # Steigrate der Wasseroberfläche
 var sturz := 0.0
 var zeit := 0.0
 var punkte := 0
@@ -123,11 +122,7 @@ func _gleiten(dt: float, e: Eingabe) -> void:
 	z += (sin(psi) * v + 0.5) * dt
 	var neu := m.hoehe(x, z)
 	var rate := (neu - y) / dt
-	# von der Wellenkante abheben
-	if v > 9.0 and steigen > 3.0 and steigen - rate > G * dt * 1.5:
-		_abheben(steigen * 1.05)
-		return
-	steigen = rate
+	# gesprungen wird nur mit der Taste; Wellen hebeln nicht von selbst aus
 	y = neu
 	if e.a:
 		laden = minf(1.0, laden + dt / 0.6)
@@ -149,7 +144,6 @@ func _abheben(tempo_hoch: float) -> void:
 	loop_war = false
 	laden = 0.0
 	lade_vorher = false
-	steigen = 0.0
 	y += 0.15
 	melde("sprung")
 
@@ -195,7 +189,6 @@ func flugzeit() -> float:
 func _landen() -> void:
 	luft = false
 	grab = false
-	steigen = 0.0
 	var schief := absf(sin(psi - flug))
 	if loop_t > 0.15:
 		_crash("Loop zu spät – der Kite hat dich reingezogen!")
@@ -239,7 +232,6 @@ func _crash(t: String) -> void:
 	mult_t = 0.0
 	laden = 0.0
 	lade_vorher = false
-	steigen = 0.0
 	melde("sturz", t)
 
 func _sammeln() -> void:
