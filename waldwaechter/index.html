@@ -54,7 +54,7 @@ button.main{background:#c2341f;font-size:26px;padding:18px 30px}
     <h1>Waldwächter</h1>
     <p>Die Schattenhorde kriecht durch deinen Wald. Dein Handy ist die Armbrust.</p>
     <button class="main" id="go">JETZT SPIELEN</button>
-    <p><b>Tippen</b> = schießen (halten = Dauerfeuer). <b>Dreh dich um</b>, wenn rote Pfeile erscheinen. <b>Geh zur Seite</b>, wenn Steine fliegen. <b>Lauf zu den Schätzen</b>.</p>
+    <p><b>Tippen</b> = schießen (halten = Dauerfeuer). <b>Dreh dich um</b>, wenn rote Pfeile erscheinen. <b>Geh zur Seite</b>, wenn Steine oder Zauber fliegen oder ein Keiler scharrt. <b>Lauf zu den Schätzen</b>.</p>
     <small>Erlaube die Kamera. Bewege das Handy am Anfang kurz langsam hin und her. Achte auf Wurzeln, Äste, Wege und Menschen, und bleib stehen, wenn es zu dunkel wird.</small>
     <small id="best"></small>
   </div>
@@ -68,6 +68,8 @@ button.main{background:#c2341f;font-size:26px;padding:18px 30px}
 </div>
 <script type="module">
 import * as THREE from './vendor/three.module.min.js';
+import * as FIG from './figuren.js?v=2';
+FIG.init(THREE);
 
 const $ = id => document.getElementById(id);
 const store = { get(){ try{ return +localStorage.getItem('waldwaechter:best')||0 }catch(e){ return 0 } }, set(v){ try{ localStorage.setItem('waldwaechter:best', v) }catch(e){} } };
@@ -95,46 +97,27 @@ function eyes(p, x,y,z, c=0xffd21f, r=.035){ for(const s of [-1,1]) part(p,'ball
 const shadowMat = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.4, depthWrite:false});
 function shadow(r){ const m=new THREE.Mesh(G.disc, shadowMat); m.rotation.x=-Math.PI/2; m.scale.setScalar(r); scene.add(m); return m }
 
-// Alle Figuren schauen nach +Z, Füße bei y=0
+// Werte je Art: Leben, Tempo (m/s), Schaden, Angriffsweite, Pause, Trefferradius, Trefferhöhe, Kopf
 const KINDS = {
-  wolf:{ name:'Schattenwolf', hp:2, speed:1.0, dmg:12, range:1.0, cool:1.6, r:.42, cy:.5, pts:100, head:[0,.78,.55], build(g){
-    const c=0x3b3350; part(g,'ball',c, .26,.26,.46, 0,.52,0); part(g,'ball',c, .3,.3,.24, 0,.56,.22);
-    part(g,'ball',c, .2,.19,.2, 0,.76,.52); part(g,'box',c, .15,.12,.24, 0,.7,.72); part(g,'box',0x111111, .08,.06,.04, 0,.73,.85);
-    for(const s of [-1,1]) part(g,'cone',c, .07,.2,.05, s*.12,.97,.48);
-    eyes(g,.085,.8,.7,0xff3b20,.038);
-    const tail=part(g,'cone',c, .1,.5,.1, 0,.66,-.55); tail.rotation.x=-2.0;
-    const legs=[]; for(const [x,z] of [[-.17,.3],[.17,.3],[-.17,-.3],[.17,-.3]]){ const h=new THREE.Group(); h.position.set(x,.45,z); g.add(h); part(h,'box',c,.11,.46,.12, 0,-.22,0); legs.push(h) }
-    return {legs} }},
-  goblin:{ name:'Goblin', hp:2, speed:.6, dmg:10, range:4.0, cool:3.2, r:.4, cy:.75, pts:150, head:[0,1.2,0], throws:true, build(g){
-    const skin=0x78b83a, cloth=0x7a4a22; part(g,'cyl',cloth, .2,.5,.17, 0,.66,0); part(g,'ball',skin, .25,.23,.23, 0,1.12,0);
-    for(const s of [-1,1]){ const e=part(g,'cone',skin, .07,.34,.04, s*.34,1.18,0); e.rotation.z=-s*1.35 }
-    part(g,'cone',skin, .05,.16,.05, 0,1.08,.26).rotation.x=Math.PI/2; eyes(g,.09,1.17,.21,0xffe81f,.045);
-    part(g,'cone',0x8b1a1a, .2,.28,.2, 0,1.42,-.03);
-    const legs=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.1,.44,0); g.add(h); part(h,'box',skin,.11,.44,.12, 0,-.21,0); legs.push(h) }
-    const arms=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.25,.86,0); g.add(h); part(h,'box',skin,.09,.42,.09, 0,-.18,0); arms.push(h) }
-    part(arms[1],'ball',0x8a8a8a, .1,.09,.1, 0,-.4,.02);
-    return {legs,arms} }},
-  bat:{ name:'Flatterschatten', hp:1, speed:.95, dmg:8, range:.7, cool:2.0, r:.32, cy:0, pts:120, head:[0,.05,.12], fly:true, build(g){
-    const c=0x4a2266; part(g,'ball',c, .15,.15,.17, 0,0,0); for(const s of [-1,1]) part(g,'cone',c, .05,.14,.04, s*.08,.18,0);
-    eyes(g,.055,.03,.15,0x40ffe0,.033);
-    const wings=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.1,0,0); g.add(h); part(h,'box',c,.34,.02,.2, s*.17,0,0); part(h,'cone',c,.1,.26,.015, s*.42,-.02,0).rotation.z=-s*1.57; wings.push(h) }
-    return {wings} }},
-  troll:{ name:'Waldtroll', hp:36, speed:.3, dmg:28, range:3.2, cool:3.4, r:.9, cy:1.4, pts:2000, head:[0,1.45,.62], crit:.3, throws:true, boss:true, build(g){
-    const skin=0x5d6b55, moss=0x3f7d2c, stone=0x77736a; part(g,'ball',skin, .7,.75,.55, 0,1.35,0); part(g,'ball',moss, .55,.3,.42, 0,1.98,-.1);
-    part(g,'ball',skin, .34,.32,.32, 0,2.2,.18); part(g,'box',skin, .4,.14,.2, 0,2.06,.4); for(const s of [-1,1]){ part(g,'cone',0xeee6c8,.05,.18,.05, s*.14,2.14,.5); part(g,'cone',0x4a3018,.09,.45,.09, s*.28,2.55,.1).rotation.z=-s*.5 }
-    eyes(g,.12,2.26,.47,0xff8a00,.055);
-    const core=part(g,'ball',0x35f0ff, .19,.24,.12, 0,1.45,.53, 1.8);
-    const legs=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.34,.82,0); g.add(h); part(h,'cyl',skin,.22,.82,.22, 0,-.41,0); legs.push(h) }
-    const arms=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.78,1.75,0); g.add(h); part(h,'cyl',skin,.17,1.1,.17, 0,-.5,0); part(h,'ball',stone,.26,.24,.26, 0,-1.1,0); arms.push(h) }
-    return {legs,arms,core} }},
+  wolf:    { hp:2,  speed:1.05, dmg:11, range:1.05, cool:1.8, r:.4,  cy:.6,  pts:100, head:[0,.82,.62] },
+  boar:    { hp:4,  speed:.7,   dmg:18, range:.9,   cool:2.5, r:.45, cy:.55, pts:200, head:[0,.52,.65], charge:true },
+  goblin:  { hp:2,  speed:.65,  dmg:10, range:4.0,  cool:3.4, r:.34, cy:.7,  pts:150, head:[0,1.04,.08], shot:'stone' },
+  skeleton:{ hp:4,  speed:.55,  dmg:14, range:1.15, cool:2.0, r:.34, cy:1.1, pts:180, head:[0,1.72,0] },
+  spider:  { hp:2,  speed:1.25, dmg:8,  range:.95,  cool:1.6, r:.38, cy:.34, pts:130, head:[0,.34,.3] },
+  bat:     { hp:1,  speed:.95,  dmg:7,  range:.7,   cool:2.0, r:.3,  cy:0,   pts:120, head:[0,.05,.14], fly:true },
+  witch:   { hp:4,  speed:.6,   dmg:13, range:5.0,  cool:3.8, r:.38, cy:.8,  pts:300, head:[0,1.18,.05], shot:'orb', float:true },
+  troll:   { hp:55, speed:.3,   dmg:28, range:3.4,  cool:3.6, r:.8,  cy:1.45,pts:2500,head:[0,2.02,.42], crit:.34, shot:'rock', boss:true },
 };
-
+const mix = (...g) => g.flatMap(([k,n])=>Array(n).fill(k));
+const shuffle = l => { for(let i=l.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [l[i],l[j]]=[l[j],l[i]] } return l };
 const WAVES = [
-  {t:'Die Wölfe kommen', list:['wolf','wolf','wolf'], gap:3.2, spread:.7},
-  {t:'Goblins! Weich den Steinen aus', list:['goblin','wolf','goblin','wolf','goblin'], gap:3, spread:1.6},
-  {t:'Sie kommen von überall', list:['bat','bat','wolf','bat','bat','wolf','bat'], gap:2.1, spread:Math.PI},
-  {t:'Die ganze Horde', list:['wolf','goblin','bat','wolf','bat','goblin','wolf','bat','goblin','wolf','bat'], gap:2.0, spread:Math.PI},
-  {t:'DER WALDTROLL', list:['troll','goblin','bat','goblin','bat'], gap:6, spread:.8},
+  {t:'Die Wölfe kommen', list:()=>mix(['wolf',5]), gap:2.4, spread:.7, max:4},
+  {t:'Goblins und Riesenspinnen', list:()=>shuffle(mix(['goblin',4],['spider',5])), gap:2.2, spread:1.5, max:5},
+  {t:'Die Toten stehen auf', list:()=>shuffle(mix(['skeleton',5],['bat',5])), gap:2, spread:2.4, max:6},
+  {t:'Wildschweine! Spring zur Seite', list:()=>['boar',...shuffle(mix(['wolf',4],['boar',2]))], gap:2.6, spread:1.8, max:6},
+  {t:'Die Waldhexen', list:()=>['witch',...shuffle(mix(['witch',2],['bat',5],['goblin',3],['spider',3]))], gap:1.9, spread:Math.PI, max:7},
+  {t:'Die ganze Horde', list:()=>shuffle(mix(['wolf',4],['goblin',3],['skeleton',4],['spider',4],['bat',4],['boar',2],['witch',2])), gap:1.4, spread:Math.PI, max:9},
+  {t:'DER WALDTROLL', list:()=>['troll',...shuffle(mix(['skeleton',3],['spider',3],['bat',3],['wolf',2]))], gap:4.5, spread:.8, max:5},
 ];
 
 // ---------- Ton ----------
@@ -151,13 +134,13 @@ const snd = {
   hurt(){ tone(140,.4,'sawtooth',.3,40) }, horn(){ [220,294,330].forEach((f,i)=>tone(f,.5,'sawtooth',.1,f,0,i*.18)) },
   loot(){ [523,659,784,1046].forEach((f,i)=>tone(f,.18,'triangle',.16,f,0,i*.07)) }, blitz(){ tone(90,.9,'sawtooth',.35,30); tone(1500,.5,'square',.1,60) },
   reload(){ tone(180,.08,'square',.1,260); tone(300,.08,'square',.1,420,0,.14) },
-  growl(k,pan){ if(k==='bat') tone(1400,.15,'triangle',.07,2200,pan); else if(k==='goblin') tone(420,.25,'square',.06,620,pan); else if(k==='troll') tone(70,1.1,'sawtooth',.3,45,pan); else tone(110,.6,'sawtooth',.14,75,pan) },
+  growl(k,pan){ if(k==='spider') tone(2400,.12,'square',.04,900,pan); else if(k==='skeleton') [0,.07,.13].forEach(d=>tone(900,.04,'square',.07,500,pan,d)); else if(k==='witch') tone(700,.6,'sawtooth',.06,1300,pan); else if(k==='boar') tone(160,.3,'sawtooth',.18,60,pan); else if(k==='bat') tone(1400,.15,'triangle',.07,2200,pan); else if(k==='goblin') tone(420,.25,'square',.06,620,pan); else if(k==='troll') tone(70,1.1,'sawtooth',.3,45,pan); else tone(110,.6,'sawtooth',.14,75,pan) },
 };
 const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p) }catch(e){} };
 
 // ---------- Zustand ----------
-const S = { mode:'', on:false, hp:100, score:0, kills:0, wave:0, loop:0, queue:[], spawnT:0, pause:0, ammo:12, reload:0, fireT:0, firing:false, charge:0, fire:0, time:0, hurtT:0, msgT:0 };
-const enemies=[], bolts=[], stones=[], loot=[], puffs=[];
+const S = { mode:'', on:false, hp:100, score:0, kills:0, wave:0, loop:0, queue:[], spawnT:0, pause:0, ammo:16, reload:0, fireT:0, firing:false, charge:0, fire:0, time:0, hurtT:0, msgT:0 };
+const enemies=[], corpses=[], bolts=[], stones=[], loot=[], puffs=[];
 const eye = new THREE.Vector3(), fwd = new THREE.Vector3(0,0,-1), quat = new THREE.Quaternion();
 let floorY = -1.4, floorKnown = false, hitSource = null, session = null;
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -172,20 +155,21 @@ function puff(pos, color, n=14, speed=2){
     puffs.push({m, v:new THREE.Vector3(rnd(-1,1),rnd(-.4,1.2),rnd(-1,1)).multiplyScalar(speed*rnd(.4,1)), life:rnd(.35,.8)}) }
 }
 function spawn(kind, spread){
-  const k=KINDS[kind], g=new THREE.Group(), rig=k.build(g);
+  const k=KINDS[kind], {g,rig}=FIG.build(kind);
   const p=around(k.boss?7:rnd(4.5,7.5), rnd(-spread,spread));
   if(k.fly) p.y=eye.y+rnd(-.2,.7);
   g.position.copy(p); g.scale.setScalar(.01); scene.add(g);
   const hp=Math.ceil(k.hp*(1+.5*S.loop));
-  enemies.push({kind,k,g,rig,hp,max:hp,born:0,cd:k.boss?2.5:rnd(.8,1.8),ph:rnd(0,9),sh:shadow(k.r*.9),growl:0,flinch:0});
-  puff(tmp.copy(p).setY(p.y+.3), 0x6a3fa0, 16, 1.4);
+  enemies.push({kind,k,g,rig,hp,max:hp,born:0,cd:k.boss?2.5:rnd(.8,1.8),ph:rnd(0,9),sh:shadow(k.r*.95),growl:rnd(0,1.5),flinch:0,atk:0,walk:rnd(0,9),m:0,dash:0,wind:0,dir:new THREE.Vector3()});
+  puff(tmp.copy(p).setY(p.y+.2), 0x6a3fa0, 18, 1.4);
 }
 function removeEnemy(e){ scene.remove(e.g, e.sh); enemies.splice(enemies.indexOf(e),1) }
 function damage(e, n){
   e.hp-=n; e.flinch=.18;
   if(e.hp<=0){
-    const c=tmp.copy(e.g.position); c.y+=e.k.cy; puff(c, 0x9b5cff, e.k.boss?80:22, e.k.boss?4:2.2);
-    S.score+=Math.round(e.k.pts*(1+.5*S.loop)); S.kills++; S.charge=Math.min(1,S.charge+1/8); snd.kill(); buzz(30); removeEnemy(e);
+    const c=tmp.copy(e.g.position); c.y+=e.k.cy; puff(c, 0x9b5cff, e.k.boss?60:12, e.k.boss?4:1.6);
+    S.score+=Math.round(e.k.pts*(1+.5*S.loop)); S.kills++; S.charge=Math.min(1,S.charge+1/10); snd.kill(); buzz(30);
+    enemies.splice(enemies.indexOf(e),1); corpses.push({e, t:0, m:e.g, side:Math.random()<.5?-1:1});
   } else snd.hit();
 }
 function hurt(n){
@@ -240,25 +224,29 @@ function take(l){
   msg(LOOT[l.type].text); snd.loot(); buzz([40,40,40]); puff(l.g.position, LOOT[l.type].c, 18, 1.6); scene.remove(l.g,l.sh); loot.splice(loot.indexOf(l),1); S.score+=50;
 }
 
-function throwStone(e){
-  const boss=e.k.boss, m=new THREE.Mesh(G.ball, mat(boss?0x8d877b:0xb0a89a, .35)); const r=boss?.28:.12; m.scale.setScalar(r);
-  m.position.copy(e.g.position); m.position.y+=boss?2.4:1.3; scene.add(m);
+function throwShot(e){
+  const t=e.k.shot, orbShot=t==='orb', rad=t==='rock'?.3:orbShot?.14:.11;
+  const m=new THREE.Mesh(t==='stone'||t==='rock'?rockGeo:G.ball, orbShot?mat(0x7dff30,2.5):mat(0x8d877b,.25)); m.scale.setScalar(rad);
+  m.position.copy(e.g.position); m.position.y+=t==='rock'?2.7:orbShot?1.3:1.1; scene.add(m);
   // Ziel = dort, wo der Kopf jetzt ist: wer einen Schritt geht, wird verfehlt
-  const v=eye.clone().sub(m.position).normalize().multiplyScalar(boss?2.6:2.9);
-  stones.push({m, v, r, dmg:e.k.dmg, life:6});
+  const v=eye.clone().sub(m.position).normalize().multiplyScalar(t==='rock'?2.7:orbShot?2.3:3);
+  stones.push({m, v, r:rad, dmg:e.k.dmg, life:7, orb:orbShot});
 }
+const rockGeo=new THREE.IcosahedronGeometry(1,1);
+{ const p=rockGeo.attributes.position; for(let i=0;i<p.count;i++){ const x=p.getX(i),y=p.getY(i),z=p.getZ(i), f=1+Math.sin(x*7+y*13+z*5)*.22; p.setXYZ(i,x*f,y*f,z*f) } rockGeo.computeVertexNormals() }
 
 function startWave(){
-  const w=WAVES[S.wave]; S.queue=[...w.list]; S.spawnT=1.6; msg('Welle '+(S.wave+1)+(S.loop?' · Runde '+(S.loop+1):'')+': '+w.t, 2.6); snd.horn();
+  const w=WAVES[S.wave]; S.queue=w.list(); S.spawnT=1.6; msg('Welle '+(S.wave+1)+(S.loop?' · Runde '+(S.loop+1):'')+': '+w.t, 2.6); snd.horn();
 }
 function clearAll(){
   for(const e of [...enemies]) removeEnemy(e);
+  for(const c of corpses) scene.remove(c.e.g, c.e.sh); corpses.length=0;
   for(const a of [bolts,stones,puffs]){ for(const o of a) scene.remove(o.m); a.length=0 }
   for(const l of loot) scene.remove(l.g,l.sh); loot.length=0;
   document.querySelectorAll('.arrow').forEach(a=>a.remove());
 }
 function reset(){
-  clearAll(); Object.assign(S,{on:true,hp:100,score:0,kills:0,wave:0,loop:0,pause:0,ammo:12,reload:0,fireT:0,firing:false,charge:0,fire:0,time:0,hurtT:0});
+  clearAll(); Object.assign(S,{on:true,hp:100,score:0,kills:0,wave:0,loop:0,pause:0,ammo:16,reload:0,fireT:0,firing:false,charge:0,fire:0,time:0,hurtT:0});
   S.queue=[]; S.pause=2.5; S.started=false; msg('Schau dich um. Gleich geht es los …', 2.5);
 }
 function show(id){ for(const s of ['start','end']) $(s).classList.toggle('on', s===id); $('play').classList.toggle('on', id==='play') }
@@ -274,44 +262,52 @@ function finish(won){
 function update(dt){
   S.time+=dt;
   if(S.fireT>0) S.fireT-=dt;
-  if(S.reload>0){ S.reload-=dt; if(S.reload<=0) S.ammo=12 }
+  if(S.reload>0){ S.reload-=dt; if(S.reload<=0) S.ammo=16 }
   if(S.fire>0) S.fire-=dt;
   if(S.firing) shoot();
   // Wellen
   if(S.pause>0){ S.pause-=dt; if(S.pause<=0){ S.started=true; startWave() } }
-  else if(S.queue.length){ S.spawnT-=dt; if(S.spawnT<=0 && enemies.length<6){ spawn(S.queue.shift(), WAVES[S.wave].spread); S.spawnT=WAVES[S.wave].gap } }
+  else if(S.queue.length){ S.spawnT-=dt; if(S.spawnT<=0 && enemies.length<WAVES[S.wave].max){ spawn(S.queue.shift(), WAVES[S.wave].spread); S.spawnT=WAVES[S.wave].gap } }
   else if(S.started && !enemies.length){
     if(S.wave===WAVES.length-1){ S.score+=Math.round(S.hp*10); finish(true); return }
-    S.wave++; S.started=false; S.pause=8; S.hp=Math.min(100,S.hp+15);
+    S.wave++; S.started=false; S.pause=8; S.hp=Math.min(100,S.hp+25);
     dropLoot(S.hp<60?'herz':['feuer','blitz','herz'][S.wave%3]);
     msg('Geschafft! Lauf zum Schatz (oder schieß ihn ab)', 4); snd.loot();
   }
   // Gegner
   for(const e of [...enemies]){
     const k=e.k, g=e.g, p=g.position;
-    e.born=Math.min(1,e.born+dt*1.6); e.flinch=Math.max(0,e.flinch-dt);
-    g.scale.setScalar(e.born*(e.flinch>0?1.12:1));
+    e.born=Math.min(1,e.born+dt*1.4); e.flinch=Math.max(0,e.flinch-dt); e.atk=Math.max(0,e.atk-dt*2.6);
+    g.scale.setScalar(e.born*(e.flinch>0?1.07:1));
     let dx=eye.x-p.x, dz=eye.z-p.z, d=Math.hypot(dx,dz)||.001;
-    if(d>14){ p.copy(around(7, rnd(-1,1))); if(k.fly) p.y=eye.y; continue }
-    g.rotation.y=Math.atan2(dx,dz);
-    let moving=false;
-    if(e.born>=1 && d>k.range*.9){
-      const side=(e.kind==='wolf'&&d>2.2)?Math.sin(S.time*1.7+e.ph)*.7 : k.fly?Math.sin(S.time*2.3+e.ph)*.9 : 0;
-      const sp=k.speed*(1+.2*S.loop)*dt*(e.flinch>0?.2:1);
-      p.x+=(dx/d - dz/d*side)*sp; p.z+=(dz/d + dx/d*side)*sp; moving=true;
-    }
-    if(k.fly){ p.y+=(eye.y-.1+Math.sin(S.time*3+e.ph)*.25-p.y)*Math.min(1,dt*.8) } else p.y+=(floorY-p.y)*Math.min(1,dt*3);
-    const r=e.rig, sw=moving?Math.sin(S.time*k.speed*9+e.ph)*.6:0;
-    r.legs&&r.legs.forEach((l,i)=>l.rotation.x=(i===1||i===2)?-sw:sw);
-    r.wings&&r.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*Math.sin(S.time*16+e.ph)*.8);
-    if(r.core) r.core.scale.x=.19*(1+Math.sin(S.time*5)*.15);
-    if(r.arms) r.arms.forEach((a,i)=>a.rotation.x = e.cd<.7 && i===1 ? -2.6+e.cd : sw*(i?-.5:.5));
-    e.sh.position.set(p.x, floorY+.01, p.z);
-    if(e.born>=1 && d<=k.range){
+    if(d>14){ p.copy(around(7, rnd(-1,1))); if(k.fly) p.y=eye.y; e.dash=e.wind=0; continue }
+    let moving=0, face=Math.atan2(dx,dz);
+    const sp=k.speed*(1+.2*S.loop)*dt*(e.flinch>0?.25:1);
+    if(e.wind>0){ // Keiler scharrt, dann rennt er geradeaus los
+      e.wind-=dt; if(e.wind<=0){ e.wind=0; e.dash=2.2; e.hitDone=false; e.dir.set(dx/d,0,dz/d); snd.growl('boar',0) }
+    } else if(e.dash>0){
+      e.dash-=dt; p.x+=e.dir.x*3.1*dt; p.z+=e.dir.z*3.1*dt; moving=1; face=Math.atan2(e.dir.x,e.dir.z);
+      if(!e.hitDone && d<.75){ e.hitDone=true; e.atk=1; hurt(k.dmg); if(!S.on) return }
+      if(e.dash<=0) e.cd=k.cool;
+    } else if(e.born>=1){
       e.cd-=dt;
-      if(e.cd<=0){ e.cd=k.cool; if(k.throws) throwStone(e); else { hurt(k.dmg); if(!S.on) return; p.x-=dx/d*1.3; p.z-=dz/d*1.3 } }
+      if(k.charge && d<5 && d>1.6 && e.cd<=0){ e.wind=1.1; snd.growl('boar',0) }
+      else if(d>k.range*.9){
+        const side=(e.kind==='wolf'&&d>2.2)?Math.sin(S.time*1.7+e.ph)*.7 : e.kind==='spider'?Math.sin(S.time*3.1+e.ph)*.9 : k.fly?Math.sin(S.time*2.3+e.ph)*.9 : 0;
+        p.x+=(dx/d - dz/d*side)*sp; p.z+=(dz/d + dx/d*side)*sp; moving=1;
+      } else {
+        if(k.float){ p.x+=-dz/d*sp*.8*Math.sin(S.time*.5+e.ph); p.z+=dx/d*sp*.8*Math.sin(S.time*.5+e.ph) }
+        if(e.cd<=0 && d<=k.range){ e.cd=k.cool; e.atk=1;
+          if(k.shot) throwShot(e); else { hurt(k.dmg); if(!S.on) return; if(k.charge){ p.x-=dx/d*1.6; p.z-=dz/d*1.6 } else { p.x-=dx/d*.9; p.z-=dz/d*.9 } } }
+      }
     }
-    e.growl-=dt; if(e.growl<=0){ e.growl=rnd(2.5,5); tmp.copy(p).sub(eye).applyQuaternion(quat.clone().invert()); snd.growl(e.kind, Math.max(-1,Math.min(1,tmp.x/(Math.abs(tmp.z)+1)))) }
+    g.rotation.y=face;
+    if(k.fly){ p.y+=(eye.y-.1+Math.sin(S.time*3+e.ph)*.25-p.y)*Math.min(1,dt*.8) } else p.y+=(floorY-p.y)*Math.min(1,dt*3);
+    e.m+=(moving-e.m)*Math.min(1,dt*7); e.walk+=moving*sp*(e.dash>0?2.4:1);
+    const winding=k.shot && d<=k.range && e.cd<.8 ? 1-Math.max(0,e.cd)/.8 : e.wind>0?1:0;
+    FIG.animate(e.kind, e.rig, {t:S.time+e.ph, p:e.walk, m:e.m, atk:Math.sin(e.atk*Math.PI), wind:winding});
+    e.sh.position.set(p.x, floorY+.01, p.z);
+    e.growl-=dt; if(e.growl<=0){ e.growl=rnd(3,7); tmp.copy(p).sub(eye).applyQuaternion(quat.clone().invert()); snd.growl(e.kind, Math.max(-1,Math.min(1,tmp.x/(Math.abs(tmp.z)+1)))) }
   }
   // Bolzen
   for(let i=bolts.length-1;i>=0;i--){
@@ -324,7 +320,7 @@ function update(dt){
         const c=hitCenter(e,tmp2);
         if(crit || b.m.position.distanceTo(c)<e.k.r){ puff(b.m.position, crit?0xfff080:0xc090ff, crit?10:5, 1.2); if(crit&&e.k.boss) msg('Volltreffer!',.6); damage(e, b.dmg*(crit?(e.k.boss?3:2):1)); gone=true; break }
       }
-      if(!gone) for(const s of stones) if(b.m.position.distanceTo(s.m.position)<s.r+.18){ puff(s.m.position,0xb0a89a,10,1.5); scene.remove(s.m); stones.splice(stones.indexOf(s),1); S.score+=20; snd.hit(); gone=true; break }
+      if(!gone) for(const s of stones) if(b.m.position.distanceTo(s.m.position)<s.r+.18){ puff(s.m.position,s.orb?0x7dff30:0xb0a89a,10,1.5); scene.remove(s.m); stones.splice(stones.indexOf(s),1); S.score+=20; snd.hit(); gone=true; break }
       if(!gone) for(const l of loot) if(b.m.position.distanceTo(l.g.position)<.35){ take(l); gone=true; break }
     }
     if(gone){ scene.remove(b.m); bolts.splice(i,1) }
@@ -343,6 +339,16 @@ function update(dt){
   }
 }
 function effects(dt){
+  // Gefallene kippen um und versinken im Boden
+  for(let i=corpses.length-1;i>=0;i--){
+    const c=corpses[i], {e}=c, g=e.g; c.t+=dt;
+    const fall=Math.min(1,c.t/.55), sink=Math.max(0,c.t-1.1);
+    g.rotation.z=c.side*fall*fall*(e.kind==='spider'?3.0:1.45);
+    const rest=floorY+(e.kind==='spider'?.5:e.kind==='troll'?.45:.14);
+    if(e.k.fly||e.k.float) g.position.y=Math.max(rest, g.position.y-dt*3.5); else g.position.y+=(floorY+(e.kind==='spider'?.55*fall:.1*fall)-sink*.5-g.position.y)*Math.min(1,dt*9);
+    e.sh.scale.setScalar(e.k.r*.95*Math.max(0,1-sink));
+    if(c.t>1.9){ puff(g.position, 0x9b5cff, 8, .8); scene.remove(g, e.sh); corpses.splice(i,1) }
+  }
   for(let i=puffs.length-1;i>=0;i--){ const p=puffs[i]; p.life-=dt; p.v.y-=2.5*dt; p.m.position.addScaledVector(p.v,dt); p.m.scale.multiplyScalar(1-dt*1.5); if(p.life<=0){ scene.remove(p.m); puffs.splice(i,1) } }
 }
 
@@ -351,7 +357,7 @@ function drawHud(dt){
   $('hp').style.width=S.hp+'%'; $('hptext').textContent='Leben '+Math.ceil(S.hp);
   const boss=enemies.find(e=>e.k.boss);
   $('info').innerHTML='Welle '+(S.wave+1)+'/'+WAVES.length+'<br>'+S.score+' Punkte'+(boss?'<br>Troll '+Math.ceil(100*boss.hp/boss.max)+' %':'');
-  $('ammo').textContent=S.reload>0?'Nachladen …':(S.fire>0?'🔥 ':'➶ ')+S.ammo+' / 12';
+  $('ammo').textContent=S.reload>0?'Nachladen …':(S.fire>0?'🔥 ':'➶ ')+S.ammo+' / 16';
   const b=$('blitz'); b.textContent=S.charge>=1?'BLITZ!':'Blitz '+Math.floor(S.charge*100)+'%'; b.style.background=S.charge>=1?'#1a8fd0':'#0008';
   $('hurt').style.opacity=Math.max(0,S.hurtT); S.hurtT-=dt;
   S.msgT-=dt; if(S.msgT<=0) $('msg').textContent='';
@@ -394,6 +400,10 @@ function frame(time, xrFrame){
   renderer.render(scene,camera);
 }
 renderer.setAnimationLoop(frame);
+
+{ const go=$('go'), kinds=Object.keys(KINDS); let i=0; go.disabled=true;
+  const next=()=>{ if(i<kinds.length){ go.textContent='Figuren erwachen … '+Math.round(i/kinds.length*100)+' %'; FIG.build(kinds[i++]); setTimeout(next,30) } else { go.disabled=false; go.textContent='JETZT SPIELEN'; window.wwReady=true } };
+  setTimeout(next,60) }
 
 // ---------- Start: AR, sonst Kamera + Neigung, sonst Vorschau ----------
 function preview(){
@@ -457,7 +467,7 @@ $('go').onclick=start; $('again').onclick=()=>{ reset(); show('play') }; $('home
 $('blitz').onclick=blitz;
 $('more').onclick=()=>{ const s=S.score,kl=S.kills,l=S.loop; reset(); Object.assign(S,{score:s,kills:kl,loop:l+1}); show('play') };
 $('best').textContent=store.get()?'Dein Rekord: '+store.get()+' Punkte':'';
-window.ww={S,enemies,stones,loot,eye,WAVES,shoot,blitz,camera,spawn};
+window.ww={S,KINDS,enemies,stones,loot,eye,WAVES,shoot,blitz,camera,spawn};
 </script>
 </body>
 </html>
