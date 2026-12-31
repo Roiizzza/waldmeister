@@ -1,5 +1,6 @@
 {
  "spiele": {
+  "waldwaechter": "Waldwächter",
   "almbauer": "Almbauer",
   "seite": "Spielwiese (allgemein)",
   "waldmeister": "Waldmeister",
@@ -3076,6 +3077,14 @@
    "art": "neu",
    "text": "Neues Koop-Denkspiel: Einer stößt Magnetblöcke ab, der andere zieht sie an, 20 Rätsel mit Löchern, Toren und zwei Farben",
    "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-31",
+   "zeit": "16:04",
+   "spiel": "waldwaechter",
+   "art": "neu",
+   "text": "Neues Spiel: Augmented-Reality-Verteidigung im echten Wald mit Wölfen, Goblins, Flatterschatten und Waldtroll, Schätzen zum Hinlaufen und Lichtblitz.",
+   "von": "Roiizzza (mit Claude)"
   }
  ]
-}
+}

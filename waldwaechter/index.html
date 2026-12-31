@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d1a10">
+<title>Waldwächter</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#0d1a10;color:#fff;font:600 16px system-ui,sans-serif;touch-action:none}
+body.ar,body.ar html{background:transparent}
+video,canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+video{display:none}
+#hud{position:fixed;inset:0;touch-action:none}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:20px;text-align:center;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#1f4a2acc,#08120bf2 70%)}
+.screen.on{display:flex}
+h1{font-size:clamp(34px,11vw,64px);color:#ffe9a8;text-shadow:0 0 24px #6f4,0 4px 0 #000}
+h2{font-size:30px;color:#ffd75e}
+p{max-width:520px;line-height:1.45;font-weight:500}
+small{opacity:.75;font-weight:500;max-width:480px;line-height:1.4}
+button{font:800 20px system-ui;color:#fff;background:#24402b;border:2px solid #fff6;border-radius:16px;padding:14px 22px;min-width:240px}
+button.main{background:#c2341f;font-size:26px;padding:18px 30px}
+#play{display:none;position:absolute;inset:0}
+#play.on{display:block}
+#top{position:absolute;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;gap:10px;align-items:flex-start;text-shadow:0 1px 3px #000}
+.bar{width:36vw;max-width:220px;height:16px;border-radius:9px;background:#0008;border:2px solid #fff8;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#e33,#f96)}
+#info{text-align:right}
+#cross{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border:3px solid #fffc;border-radius:50%;box-shadow:0 0 6px #000}
+#cross::after{content:"";position:absolute;left:21px;top:21px;width:6px;height:6px;border-radius:3px;background:#fff}
+#cross.aim{border-color:#ff5a36;transform:scale(1.15)}
+#msg{position:absolute;left:10px;right:10px;top:22%;text-align:center;font-size:30px;font-weight:900;color:#ffe9a8;text-shadow:0 2px 8px #000,0 0 3px #000;pointer-events:none}
+#ammo{position:absolute;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));font-size:22px;text-shadow:0 1px 4px #000;white-space:nowrap}
+#blitz{position:absolute;right:14px;bottom:max(56px,env(safe-area-inset-bottom));width:92px;height:92px;min-width:0;border-radius:50%;padding:0;font-size:17px}
+#quit{position:absolute;left:14px;bottom:max(56px,env(safe-area-inset-bottom));min-width:0;font-size:15px;padding:10px 14px;background:#0008}
+#hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 40px #d00;opacity:0}
+.arrow{position:absolute;width:0;height:0;margin:-14px;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:28px solid #ff5a36;filter:drop-shadow(0 0 4px #000);pointer-events:none}
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<div id="hud">
+  <div id="play">
+    <div id="hurt"></div>
+    <div id="arrows"></div>
+    <div id="top"><div><div class="bar"><i id="hp"></i></div><div id="hptext"></div></div><div id="info"></div></div>
+    <div id="cross"></div>
+    <div id="msg"></div>
+    <div id="ammo"></div>
+    <button id="blitz">BLITZ</button>
+    <button id="quit">Beenden</button>
+  </div>
+  <div class="screen on" id="start">
+    <h1>Waldwächter</h1>
+    <p>Die Schattenhorde kriecht durch deinen Wald. Dein Handy ist die Armbrust.</p>
+    <button class="main" id="go">JETZT SPIELEN</button>
+    <p><b>Tippen</b> = schießen (halten = Dauerfeuer). <b>Dreh dich um</b>, wenn rote Pfeile erscheinen. <b>Geh zur Seite</b>, wenn Steine fliegen. <b>Lauf zu den Schätzen</b>.</p>
+    <small>Erlaube die Kamera. Bewege das Handy am Anfang kurz langsam hin und her. Achte auf Wurzeln, Äste, Wege und Menschen, und bleib stehen, wenn es zu dunkel wird.</small>
+    <small id="best"></small>
+  </div>
+  <div class="screen" id="end">
+    <h2 id="endtitle"></h2>
+    <p id="endtext"></p>
+    <button class="main" id="again">NOCHMAL</button>
+    <button id="more">Weiterkämpfen</button>
+    <button id="home">Zum Start</button>
+  </div>
+</div>
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+
+const $ = id => document.getElementById(id);
+const store = { get(){ try{ return +localStorage.getItem('waldwaechter:best')||0 }catch(e){ return 0 } }, set(v){ try{ localStorage.setItem('waldwaechter:best', v) }catch(e){} } };
+const TAU = Math.PI*2, rnd = (a,b)=>a+Math.random()*(b-a);
+
+// ---------- Bühne ----------
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled = true;
+document.body.insertBefore(renderer.domElement, $('hud'));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .05, 100);
+camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x4a5a38, 2.2));
+const sun = new THREE.DirectionalLight(0xfff0d0, 1.6); sun.position.set(3,8,2); scene.add(sun);
+addEventListener('resize', ()=>{ if(renderer.xr.isPresenting) return; camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight) });
+
+// ---------- Modelle ----------
+const mats = {};
+function mat(c, glow=0){ const k=c+':'+glow; return mats[k] || (mats[k]=new THREE.MeshStandardMaterial({color:c, flatShading:true, roughness:.8, emissive:c, emissiveIntensity:glow||.12})) }
+const G = { box:new THREE.BoxGeometry(1,1,1), ball:new THREE.IcosahedronGeometry(1,1), cone:new THREE.ConeGeometry(1,1,6), cyl:new THREE.CylinderGeometry(1,1,1,7), disc:new THREE.CircleGeometry(1,20), ring:new THREE.TorusGeometry(1,.08,6,24) };
+function part(p, g, c, sx,sy,sz, x,y,z, glow){ const m=new THREE.Mesh(G[g], mat(c,glow)); m.scale.set(sx,sy,sz); m.position.set(x,y,z); p.add(m); return m }
+function eyes(p, x,y,z, c=0xffd21f, r=.035){ for(const s of [-1,1]) part(p,'ball',c, r,r,r, s*x,y,z, 2.5) }
+const shadowMat = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.4, depthWrite:false});
+function shadow(r){ const m=new THREE.Mesh(G.disc, shadowMat); m.rotation.x=-Math.PI/2; m.scale.setScalar(r); scene.add(m); return m }
+
+// Alle Figuren schauen nach +Z, Füße bei y=0
+const KINDS = {
+  wolf:{ name:'Schattenwolf', hp:2, speed:1.0, dmg:12, range:1.0, cool:1.6, r:.42, cy:.5, pts:100, head:[0,.78,.55], build(g){
+    const c=0x3b3350; part(g,'ball',c, .26,.26,.46, 0,.52,0); part(g,'ball',c, .3,.3,.24, 0,.56,.22);
+    part(g,'ball',c, .2,.19,.2, 0,.76,.52); part(g,'box',c, .15,.12,.24, 0,.7,.72); part(g,'box',0x111111, .08,.06,.04, 0,.73,.85);
+    for(const s of [-1,1]) part(g,'cone',c, .07,.2,.05, s*.12,.97,.48);
+    eyes(g,.085,.8,.7,0xff3b20,.038);
+    const tail=part(g,'cone',c, .1,.5,.1, 0,.66,-.55); tail.rotation.x=-2.0;
+    const legs=[]; for(const [x,z] of [[-.17,.3],[.17,.3],[-.17,-.3],[.17,-.3]]){ const h=new THREE.Group(); h.position.set(x,.45,z); g.add(h); part(h,'box',c,.11,.46,.12, 0,-.22,0); legs.push(h) }
+    return {legs} }},
+  goblin:{ name:'Goblin', hp:2, speed:.6, dmg:10, range:4.0, cool:3.2, r:.4, cy:.75, pts:150, head:[0,1.2,0], throws:true, build(g){
+    const skin=0x78b83a, cloth=0x7a4a22; part(g,'cyl',cloth, .2,.5,.17, 0,.66,0); part(g,'ball',skin, .25,.23,.23, 0,1.12,0);
+    for(const s of [-1,1]){ const e=part(g,'cone',skin, .07,.34,.04, s*.34,1.18,0); e.rotation.z=-s*1.35 }
+    part(g,'cone',skin, .05,.16,.05, 0,1.08,.26).rotation.x=Math.PI/2; eyes(g,.09,1.17,.21,0xffe81f,.045);
+    part(g,'cone',0x8b1a1a, .2,.28,.2, 0,1.42,-.03);
+    const legs=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.1,.44,0); g.add(h); part(h,'box',skin,.11,.44,.12, 0,-.21,0); legs.push(h) }
+    const arms=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.25,.86,0); g.add(h); part(h,'box',skin,.09,.42,.09, 0,-.18,0); arms.push(h) }
+    part(arms[1],'ball',0x8a8a8a, .1,.09,.1, 0,-.4,.02);
+    return {legs,arms} }},
+  bat:{ name:'Flatterschatten', hp:1, speed:.95, dmg:8, range:.7, cool:2.0, r:.32, cy:0, pts:120, head:[0,.05,.12], fly:true, build(g){
+    const c=0x4a2266; part(g,'ball',c, .15,.15,.17, 0,0,0); for(const s of [-1,1]) part(g,'cone',c, .05,.14,.04, s*.08,.18,0);
+    eyes(g,.055,.03,.15,0x40ffe0,.033);
+    const wings=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.1,0,0); g.add(h); part(h,'box',c,.34,.02,.2, s*.17,0,0); part(h,'cone',c,.1,.26,.015, s*.42,-.02,0).rotation.z=-s*1.57; wings.push(h) }
+    return {wings} }},
+  troll:{ name:'Waldtroll', hp:36, speed:.3, dmg:28, range:3.2, cool:3.4, r:.9, cy:1.4, pts:2000, head:[0,1.45,.62], crit:.3, throws:true, boss:true, build(g){
+    const skin=0x5d6b55, moss=0x3f7d2c, stone=0x77736a; part(g,'ball',skin, .7,.75,.55, 0,1.35,0); part(g,'ball',moss, .55,.3,.42, 0,1.98,-.1);
+    part(g,'ball',skin, .34,.32,.32, 0,2.2,.18); part(g,'box',skin, .4,.14,.2, 0,2.06,.4); for(const s of [-1,1]){ part(g,'cone',0xeee6c8,.05,.18,.05, s*.14,2.14,.5); part(g,'cone',0x4a3018,.09,.45,.09, s*.28,2.55,.1).rotation.z=-s*.5 }
+    eyes(g,.12,2.26,.47,0xff8a00,.055);
+    const core=part(g,'ball',0x35f0ff, .19,.24,.12, 0,1.45,.53, 1.8);
+    const legs=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.34,.82,0); g.add(h); part(h,'cyl',skin,.22,.82,.22, 0,-.41,0); legs.push(h) }
+    const arms=[]; for(const s of [-1,1]){ const h=new THREE.Group(); h.position.set(s*.78,1.75,0); g.add(h); part(h,'cyl',skin,.17,1.1,.17, 0,-.5,0); part(h,'ball',stone,.26,.24,.26, 0,-1.1,0); arms.push(h) }
+    return {legs,arms,core} }},
+};
+
+const WAVES = [
+  {t:'Die Wölfe kommen', list:['wolf','wolf','wolf'], gap:3.2, spread:.7},
+  {t:'Goblins! Weich den Steinen aus', list:['goblin','wolf','goblin','wolf','goblin'], gap:3, spread:1.6},
+  {t:'Sie kommen von überall', list:['bat','bat','wolf','bat','bat','wolf','bat'], gap:2.1, spread:Math.PI},
+  {t:'Die ganze Horde', list:['wolf','goblin','bat','wolf','bat','goblin','wolf','bat','goblin','wolf','bat'], gap:2.0, spread:Math.PI},
+  {t:'DER WALDTROLL', list:['troll','goblin','bat','goblin','bat'], gap:6, spread:.8},
+];
+
+// ---------- Ton ----------
+let ac;
+function tone(f, d, type='square', vol=.12, to=f*.5, pan=0, delay=0){
+  if(!ac) return; const t=ac.currentTime+delay, o=ac.createOscillator(), g=ac.createGain();
+  o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+d);
+  let out=g; if(ac.createStereoPanner){ const p=ac.createStereoPanner(); p.pan.value=pan; g.connect(p); out=p }
+  o.connect(g); out.connect(ac.destination); o.start(t); o.stop(t+d);
+}
+const snd = {
+  shoot(){ tone(720,.12,'triangle',.18,120) }, hit(){ tone(260,.09,'square',.12,90) }, kill(){ tone(300,.3,'sawtooth',.14,40) },
+  hurt(){ tone(140,.4,'sawtooth',.3,40) }, horn(){ [220,294,330].forEach((f,i)=>tone(f,.5,'sawtooth',.1,f,0,i*.18)) },
+  loot(){ [523,659,784,1046].forEach((f,i)=>tone(f,.18,'triangle',.16,f,0,i*.07)) }, blitz(){ tone(90,.9,'sawtooth',.35,30); tone(1500,.5,'square',.1,60) },
+  reload(){ tone(180,.08,'square',.1,260); tone(300,.08,'square',.1,420,0,.14) },
+  growl(k,pan){ if(k==='bat') tone(1400,.15,'triangle',.07,2200,pan); else if(k==='goblin') tone(420,.25,'square',.06,620,pan); else if(k==='troll') tone(70,1.1,'sawtooth',.3,45,pan); else tone(110,.6,'sawtooth',.14,75,pan) },
+};
+const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p) }catch(e){} };
+
+// ---------- Zustand ----------
+const S = { mode:'', on:false, hp:100, score:0, kills:0, wave:0, loop:0, queue:[], spawnT:0, pause:0, ammo:12, reload:0, fireT:0, firing:false, charge:0, fire:0, time:0, hurtT:0, msgT:0 };
+const enemies=[], bolts=[], stones=[], loot=[], puffs=[];
+const eye = new THREE.Vector3(), fwd = new THREE.Vector3(0,0,-1), quat = new THREE.Quaternion();
+let floorY = -1.4, floorKnown = false, hitSource = null, session = null;
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+
+function msg(t, d=2.2){ $('msg').textContent=t; S.msgT=d }
+function heading(){ return Math.atan2(fwd.x, fwd.z) }
+// Punkt in "dist" Metern, Winkel relativ zur Blickrichtung
+function around(dist, ang){ const a=heading()+ang; return new THREE.Vector3(eye.x+Math.sin(a)*dist, floorY, eye.z+Math.cos(a)*dist) }
+
+function puff(pos, color, n=14, speed=2){
+  for(let i=0;i<n;i++){ const m=new THREE.Mesh(G.ball, mat(color,1.2)); m.scale.setScalar(rnd(.02,.07)); m.position.copy(pos); scene.add(m);
+    puffs.push({m, v:new THREE.Vector3(rnd(-1,1),rnd(-.4,1.2),rnd(-1,1)).multiplyScalar(speed*rnd(.4,1)), life:rnd(.35,.8)}) }
+}
+function spawn(kind, spread){
+  const k=KINDS[kind], g=new THREE.Group(), rig=k.build(g);
+  const p=around(k.boss?7:rnd(4.5,7.5), rnd(-spread,spread));
+  if(k.fly) p.y=eye.y+rnd(-.2,.7);
+  g.position.copy(p); g.scale.setScalar(.01); scene.add(g);
+  const hp=Math.ceil(k.hp*(1+.5*S.loop));
+  enemies.push({kind,k,g,rig,hp,max:hp,born:0,cd:k.boss?2.5:rnd(.8,1.8),ph:rnd(0,9),sh:shadow(k.r*.9),growl:0,flinch:0});
+  puff(tmp.copy(p).setY(p.y+.3), 0x6a3fa0, 16, 1.4);
+}
+function removeEnemy(e){ scene.remove(e.g, e.sh); enemies.splice(enemies.indexOf(e),1) }
+function damage(e, n){
+  e.hp-=n; e.flinch=.18;
+  if(e.hp<=0){
+    const c=tmp.copy(e.g.position); c.y+=e.k.cy; puff(c, 0x9b5cff, e.k.boss?80:22, e.k.boss?4:2.2);
+    S.score+=Math.round(e.k.pts*(1+.5*S.loop)); S.kills++; S.charge=Math.min(1,S.charge+1/8); snd.kill(); buzz(30); removeEnemy(e);
+  } else snd.hit();
+}
+function hurt(n){
+  if(!S.on) return; S.hp=Math.max(0,S.hp-n); S.hurtT=.6; snd.hurt(); buzz([120,60,120]);
+  if(S.hp<=0) finish(false);
+}
+
+function shoot(){
+  if(!S.on || S.reload>0 || S.fireT>0) return;
+  S.fireT=.26; S.ammo--; snd.shoot(); buzz(12);
+  // Zielhilfe: Gegner nahe an der Bildmitte leicht anvisieren
+  const dir=fwd.clone(), t=target(.11); if(t) dir.copy(t.point).sub(eye).normalize();
+  const hot=S.fire>0;
+  const m=new THREE.Group(); part(m,'cyl',hot?0xff7a1a:0xfff2b0, .014,.34,.014, 0,0,0, 2); part(m,'cone',hot?0xff3000:0xffd040, .045,.12,.045, 0,.22,0, 2.5);
+  const start=eye.clone().addScaledVector(fwd,.35).add(tmp.set(0,-.14,0).applyQuaternion(quat));
+  const aim=eye.clone().addScaledVector(dir, t?t.dist:9);
+  const v=aim.sub(start).normalize();
+  m.position.copy(start); m.quaternion.setFromUnitVectors(tmp.set(0,1,0), v); scene.add(m);
+  bolts.push({m, v:v.multiplyScalar(17), life:1.2, dmg:hot?3:1, hot});
+  if(S.ammo<=0){ S.reload=1.3; snd.reload() }
+}
+function hitCenter(e, out){ out.copy(e.g.position); out.y+=e.k.cy; return out }
+function headPoint(e, out){ const h=e.k.head; out.set(h[0],h[1],h[2]).applyQuaternion(e.g.quaternion).add(e.g.position); return out }
+// Was liegt am nächsten zur Blickrichtung? tol = Winkel-Toleranz
+function target(tol){
+  let best=null, bd=1e9;
+  const check=(point, r, ref)=>{ tmp2.copy(point).sub(eye); const d=tmp2.length(); if(d<.1) return; const a=tmp2.angleTo(fwd)-Math.atan(r/d); if(a<tol && a<bd){ bd=a; best={point:point.clone(), dist:d, ref} } };
+  const p=new THREE.Vector3();
+  for(const e of enemies){ check(hitCenter(e,p), e.k.r*.6, e); if(e.k.boss) check(headPoint(e,p), e.k.crit*.6, e) }
+  for(const s of stones) check(s.m.position, s.r, s);
+  for(const l of loot) check(l.g.position, .2, l);
+  return best;
+}
+
+function blitz(){
+  if(!S.on || S.charge<1) return; S.charge=0; snd.blitz(); buzz(200); msg('LICHTBLITZ!',1);
+  $('hud').animate([{background:'#ffffffee'},{background:'#ffffff00'}],500);
+  for(const e of [...enemies]) damage(e, e.k.boss?8:5);
+  for(const s of stones) scene.remove(s.m); stones.length=0;
+}
+
+const LOOT = { herz:{c:0xff3355, text:'Heiltrank: +40 Leben'}, feuer:{c:0xff8a1a, text:'Feuerbolzen für 15 Sekunden'}, blitz:{c:0x40d0ff, text:'Lichtblitz geladen'} };
+function dropLoot(type){
+  const g=new THREE.Group(), c=LOOT[type].c;
+  part(g,'ball',c, .13,.16,.13, 0,0,0, 1.4); part(g,'ring',0xffe27a, .24,.24,.24, 0,0,0, 1.5);
+  part(g,'cyl',c, .012,1.6,.012, 0,.95,0, 2);
+  g.position.copy(around(rnd(2,3), rnd(-.9,.9))); g.position.y=floorY+.7; scene.add(g);
+  loot.push({g, type, sh:shadow(.25), get m(){ return g }, r:.2});
+}
+function take(l){
+  if(l.type==='herz') S.hp=Math.min(100,S.hp+40); else if(l.type==='feuer') S.fire=15; else S.charge=1;
+  msg(LOOT[l.type].text); snd.loot(); buzz([40,40,40]); puff(l.g.position, LOOT[l.type].c, 18, 1.6); scene.remove(l.g,l.sh); loot.splice(loot.indexOf(l),1); S.score+=50;
+}
+
+function throwStone(e){
+  const boss=e.k.boss, m=new THREE.Mesh(G.ball, mat(boss?0x8d877b:0xb0a89a, .35)); const r=boss?.28:.12; m.scale.setScalar(r);
+  m.position.copy(e.g.position); m.position.y+=boss?2.4:1.3; scene.add(m);
+  // Ziel = dort, wo der Kopf jetzt ist: wer einen Schritt geht, wird verfehlt
+  const v=eye.clone().sub(m.position).normalize().multiplyScalar(boss?2.6:2.9);
+  stones.push({m, v, r, dmg:e.k.dmg, life:6});
+}
+
+function startWave(){
+  const w=WAVES[S.wave]; S.queue=[...w.list]; S.spawnT=1.6; msg('Welle '+(S.wave+1)+(S.loop?' · Runde '+(S.loop+1):'')+': '+w.t, 2.6); snd.horn();
+}
+function clearAll(){
+  for(const e of [...enemies]) removeEnemy(e);
+  for(const a of [bolts,stones,puffs]){ for(const o of a) scene.remove(o.m); a.length=0 }
+  for(const l of loot) scene.remove(l.g,l.sh); loot.length=0;
+  document.querySelectorAll('.arrow').forEach(a=>a.remove());
+}
+function reset(){
+  clearAll(); Object.assign(S,{on:true,hp:100,score:0,kills:0,wave:0,loop:0,pause:0,ammo:12,reload:0,fireT:0,firing:false,charge:0,fire:0,time:0,hurtT:0});
+  S.queue=[]; S.pause=2.5; S.started=false; msg('Schau dich um. Gleich geht es los …', 2.5);
+}
+function show(id){ for(const s of ['start','end']) $(s).classList.toggle('on', s===id); $('play').classList.toggle('on', id==='play') }
+function finish(won){
+  S.on=false; const best=store.get(), record=S.score>best; if(record) store.set(S.score);
+  clearAll();
+  $('endtitle').textContent=won?'Der Wald ist gerettet!':'Die Horde hat dich erwischt';
+  $('endtext').textContent=S.score+' Punkte · '+S.kills+' Gegner · Welle '+(S.wave+1)+(record?' · Neuer Rekord!':' · Rekord '+best);
+  $('more').style.display=won?'':'none'; show('end');
+}
+
+// ---------- jedes Bild ----------
+function update(dt){
+  S.time+=dt;
+  if(S.fireT>0) S.fireT-=dt;
+  if(S.reload>0){ S.reload-=dt; if(S.reload<=0) S.ammo=12 }
+  if(S.fire>0) S.fire-=dt;
+  if(S.firing) shoot();
+  // Wellen
+  if(S.pause>0){ S.pause-=dt; if(S.pause<=0){ S.started=true; startWave() } }
+  else if(S.queue.length){ S.spawnT-=dt; if(S.spawnT<=0 && enemies.length<6){ spawn(S.queue.shift(), WAVES[S.wave].spread); S.spawnT=WAVES[S.wave].gap } }
+  else if(S.started && !enemies.length){
+    if(S.wave===WAVES.length-1){ S.score+=Math.round(S.hp*10); finish(true); return }
+    S.wave++; S.started=false; S.pause=8; S.hp=Math.min(100,S.hp+15);
+    dropLoot(S.hp<60?'herz':['feuer','blitz','herz'][S.wave%3]);
+    msg('Geschafft! Lauf zum Schatz (oder schieß ihn ab)', 4); snd.loot();
+  }
+  // Gegner
+  for(const e of [...enemies]){
+    const k=e.k, g=e.g, p=g.position;
+    e.born=Math.min(1,e.born+dt*1.6); e.flinch=Math.max(0,e.flinch-dt);
+    g.scale.setScalar(e.born*(e.flinch>0?1.12:1));
+    let dx=eye.x-p.x, dz=eye.z-p.z, d=Math.hypot(dx,dz)||.001;
+    if(d>14){ p.copy(around(7, rnd(-1,1))); if(k.fly) p.y=eye.y; continue }
+    g.rotation.y=Math.atan2(dx,dz);
+    let moving=false;
+    if(e.born>=1 && d>k.range*.9){
+      const side=(e.kind==='wolf'&&d>2.2)?Math.sin(S.time*1.7+e.ph)*.7 : k.fly?Math.sin(S.time*2.3+e.ph)*.9 : 0;
+      const sp=k.speed*(1+.2*S.loop)*dt*(e.flinch>0?.2:1);
+      p.x+=(dx/d - dz/d*side)*sp; p.z+=(dz/d + dx/d*side)*sp; moving=true;
+    }
+    if(k.fly){ p.y+=(eye.y-.1+Math.sin(S.time*3+e.ph)*.25-p.y)*Math.min(1,dt*.8) } else p.y+=(floorY-p.y)*Math.min(1,dt*3);
+    const r=e.rig, sw=moving?Math.sin(S.time*k.speed*9+e.ph)*.6:0;
+    r.legs&&r.legs.forEach((l,i)=>l.rotation.x=(i===1||i===2)?-sw:sw);
+    r.wings&&r.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*Math.sin(S.time*16+e.ph)*.8);
+    if(r.core) r.core.scale.x=.19*(1+Math.sin(S.time*5)*.15);
+    if(r.arms) r.arms.forEach((a,i)=>a.rotation.x = e.cd<.7 && i===1 ? -2.6+e.cd : sw*(i?-.5:.5));
+    e.sh.position.set(p.x, floorY+.01, p.z);
+    if(e.born>=1 && d<=k.range){
+      e.cd-=dt;
+      if(e.cd<=0){ e.cd=k.cool; if(k.throws) throwStone(e); else { hurt(k.dmg); if(!S.on) return; p.x-=dx/d*1.3; p.z-=dz/d*1.3 } }
+    }
+    e.growl-=dt; if(e.growl<=0){ e.growl=rnd(2.5,5); tmp.copy(p).sub(eye).applyQuaternion(quat.clone().invert()); snd.growl(e.kind, Math.max(-1,Math.min(1,tmp.x/(Math.abs(tmp.z)+1)))) }
+  }
+  // Bolzen
+  for(let i=bolts.length-1;i>=0;i--){
+    const b=bolts[i]; b.life-=dt; let gone=b.life<=0;
+    for(let n=0;n<4 && !gone;n++){
+      b.m.position.addScaledVector(b.v, dt/4);
+      for(const e of enemies){
+        if(e.born<.5) continue;
+        const crit=b.m.position.distanceTo(headPoint(e,tmp))<(e.k.crit||.22);
+        const c=hitCenter(e,tmp2);
+        if(crit || b.m.position.distanceTo(c)<e.k.r){ puff(b.m.position, crit?0xfff080:0xc090ff, crit?10:5, 1.2); if(crit&&e.k.boss) msg('Volltreffer!',.6); damage(e, b.dmg*(crit?(e.k.boss?3:2):1)); gone=true; break }
+      }
+      if(!gone) for(const s of stones) if(b.m.position.distanceTo(s.m.position)<s.r+.18){ puff(s.m.position,0xb0a89a,10,1.5); scene.remove(s.m); stones.splice(stones.indexOf(s),1); S.score+=20; snd.hit(); gone=true; break }
+      if(!gone) for(const l of loot) if(b.m.position.distanceTo(l.g.position)<.35){ take(l); gone=true; break }
+    }
+    if(gone){ scene.remove(b.m); bolts.splice(i,1) }
+  }
+  // Steine
+  for(let i=stones.length-1;i>=0;i--){
+    const s=stones[i]; s.life-=dt; s.m.position.addScaledVector(s.v,dt); s.m.rotation.x+=dt*5;
+    const hit=s.m.position.distanceTo(eye)<s.r+.22;
+    if(hit || s.life<=0){ scene.remove(s.m); stones.splice(i,1); if(hit){ hurt(s.dmg); if(!S.on) return } }
+  }
+  // Schätze
+  for(const l of [...loot]){
+    l.g.rotation.y+=dt*2; l.g.position.y+=(floorY+.7+Math.sin(S.time*2)*.08-l.g.position.y)*Math.min(1,dt*4);
+    l.sh.position.set(l.g.position.x, floorY+.01, l.g.position.z);
+    if(Math.hypot(eye.x-l.g.position.x, eye.z-l.g.position.z)<.8) take(l);
+  }
+}
+function effects(dt){
+  for(let i=puffs.length-1;i>=0;i--){ const p=puffs[i]; p.life-=dt; p.v.y-=2.5*dt; p.m.position.addScaledVector(p.v,dt); p.m.scale.multiplyScalar(1-dt*1.5); if(p.life<=0){ scene.remove(p.m); puffs.splice(i,1) } }
+}
+
+const arrowPool=[];
+function drawHud(dt){
+  $('hp').style.width=S.hp+'%'; $('hptext').textContent='Leben '+Math.ceil(S.hp);
+  const boss=enemies.find(e=>e.k.boss);
+  $('info').innerHTML='Welle '+(S.wave+1)+'/'+WAVES.length+'<br>'+S.score+' Punkte'+(boss?'<br>Troll '+Math.ceil(100*boss.hp/boss.max)+' %':'');
+  $('ammo').textContent=S.reload>0?'Nachladen …':(S.fire>0?'🔥 ':'➶ ')+S.ammo+' / 12';
+  const b=$('blitz'); b.textContent=S.charge>=1?'BLITZ!':'Blitz '+Math.floor(S.charge*100)+'%'; b.style.background=S.charge>=1?'#1a8fd0':'#0008';
+  $('hurt').style.opacity=Math.max(0,S.hurtT); S.hurtT-=dt;
+  S.msgT-=dt; if(S.msgT<=0) $('msg').textContent='';
+  const t=target(.11); $('cross').classList.toggle('aim', !!t);
+  // Pfeile zu Gegnern, Steinen und Schätzen außerhalb der Sicht
+  const marks=[...enemies.map(e=>({p:hitCenter(e,new THREE.Vector3()),c:'#ff5a36'})), ...loot.map(l=>({p:l.g.position,c:'#ffe27a'}))];
+  const inv=quat.clone().invert(); let n=0;
+  const tanV=Math.tan(THREE.MathUtils.degToRad(fovY/2)), tanH=tanV*innerWidth/innerHeight;
+  for(const m of marks){
+    tmp.copy(m.p).sub(eye).applyQuaternion(inv);
+    const front=tmp.z<0, sx=tmp.x/(Math.abs(tmp.z)*tanH||1), sy=tmp.y/(Math.abs(tmp.z)*tanV||1);
+    if(front && Math.abs(sx)<.95 && Math.abs(sy)<.95) continue;
+    let ax=tmp.x, ay=tmp.y; if(Math.abs(ax)<.01&&Math.abs(ay)<.01) ax=1;
+    const a=Math.atan2(ay,ax);
+    let el=arrowPool[n]; if(!el){ el=arrowPool[n]=document.createElement('div') } if(!el.isConnected){ el.className='arrow'; $('arrows').appendChild(el) }
+    el.style.left=(innerWidth/2+Math.cos(a)*innerWidth*.42)+'px'; el.style.top=(innerHeight/2-Math.sin(a)*innerHeight*.33)+'px';
+    el.style.transform='rotate('+(-a)+'rad)'; el.style.borderLeftColor=m.c; el.style.display=''; n++;
+  }
+  for(let i=n;i<arrowPool.length;i++) arrowPool[i].style.display='none';
+}
+let fovY=65;
+
+let last=0;
+function frame(time, xrFrame){
+  const dt=Math.min(.05, (time-last)/1000 || .016); last=time;
+  if(S.mode==='ar' && xrFrame){
+    const ref=renderer.xr.getReferenceSpace(), pose=ref&&xrFrame.getViewerPose(ref);
+    if(!pose){ renderer.render(scene,camera); return }
+    const p=pose.transform.position, o=pose.transform.orientation;
+    eye.set(p.x,p.y,p.z); quat.set(o.x,o.y,o.z,o.w);
+    const pm=pose.views[0].projectionMatrix; fovY=2*Math.atan(1/pm[5])*180/Math.PI;
+    if(!floorKnown) floorY=eye.y-1.4;
+    if(hitSource){ const hits=xrFrame.getHitTestResults(hitSource); if(hits.length){ const hp=hits[0].getPose(ref); if(hp){ const y=hp.transform.position.y; if(y<eye.y-.7 && y>eye.y-2.2){ floorY=floorKnown?floorY+(y-floorY)*Math.min(1,dt*1.5):y; floorKnown=true } } } }
+    // Boden bleibt glaubwürdig, auch wenn man den Hang hinauf oder hinab läuft
+    floorY=Math.max(eye.y-1.9, Math.min(eye.y-.9, floorY));
+  } else { eye.set(0,0,0); quat.copy(camera.quaternion); floorY=-1.4; fovY=camera.fov }
+  fwd.set(0,0,-1).applyQuaternion(quat);
+  if(S.on){ update(dt); if(S.on) drawHud(dt) }
+  effects(dt);
+  renderer.render(scene,camera);
+}
+renderer.setAnimationLoop(frame);
+
+// ---------- Start: AR, sonst Kamera + Neigung, sonst Vorschau ----------
+function preview(){
+  const c=document.createElement('canvas'); c.width=1024; c.height=512; const x=c.getContext('2d');
+  const gr=x.createLinearGradient(0,0,0,512); gr.addColorStop(0,'#8fb0c8'); gr.addColorStop(.5,'#5b7a5a'); gr.addColorStop(1,'#2c2416'); x.fillStyle=gr; x.fillRect(0,0,1024,512);
+  for(let i=0;i<90;i++){ const px=Math.random()*1024, w=rnd(5,22); x.fillStyle=`hsl(25,30%,${rnd(10,24)}%)`; x.fillRect(px,0,w,rnd(280,420)) }
+  const t=new THREE.CanvasTexture(c); t.mapping=THREE.EquirectangularReflectionMapping; t.colorSpace=THREE.SRGBColorSpace; scene.background=t;
+}
+let camStream=null, orient=null;
+async function start(){
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); ac.resume() }catch(e){}
+  if(S.mode){ reset(); show('play'); return }
+  $('go').textContent='Starte …';
+  if(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)){
+    try{
+      session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local','dom-overlay'], optionalFeatures:['hit-test'], domOverlay:{root:$('hud')}});
+      renderer.xr.setReferenceSpaceType('local'); floorKnown=false; hitSource=null;
+      await renderer.xr.setSession(session); S.mode='ar'; document.body.classList.add('ar');
+      session.requestReferenceSpace('viewer').then(v=>session.requestHitTestSource&&session.requestHitTestSource({space:v, offsetRay:new XRRay({x:0,y:0,z:0},{x:0,y:-.5,z:-1})})).then(h=>hitSource=h||null).catch(()=>{});
+      session.addEventListener('end', ()=>{ session=null; hitSource=null; S.mode=''; S.on=false; S.firing=false; document.body.classList.remove('ar'); clearAll(); home() });
+    }catch(e){ session=null; console.warn('AR nicht möglich', e) }
+  }
+  if(!S.mode) await startCamera();
+  $('go').textContent='JETZT SPIELEN'; reset(); show('play');
+  if(S.mode!=='ar') msg(S.mode==='cam'?'Ohne Raumerkennung: du bleibst stehen und drehst dich':'Keine Kamera: wische zum Umsehen', 3);
+}
+async function startCamera(){
+  camera.position.set(0,0,0); camera.rotation.set(0,0,0);
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}, audio:false});
+    const v=$('video'); v.srcObject=camStream; v.style.display='block'; await v.play(); S.mode='cam';
+    try{ if(window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission() }catch(e){}
+    addEventListener('deviceorientation', onOrient);
+  }catch(e){ S.mode='preview'; preview() }
+}
+const zee=new THREE.Vector3(0,0,1), eu=new THREE.Euler(), q1=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2), q0=new THREE.Quaternion();
+function onOrient(e){
+  if(e.alpha===null||S.mode!=='cam') return; orient=true; const rad=Math.PI/180;
+  eu.set(e.beta*rad, e.alpha*rad, -e.gamma*rad, 'YXZ'); camera.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(zee, -((screen.orientation&&screen.orientation.angle)||0)*rad));
+}
+function home(){
+  S.on=false; if(session){ session.end(); return }
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; $('video').style.display='none' }
+  scene.background=null; S.mode=''; clearAll(); $('go').textContent='JETZT SPIELEN';
+  $('best').textContent=store.get()?'Dein Rekord: '+store.get()+' Punkte':''; show('start');
+}
+
+// ---------- Eingabe ----------
+let drag=null;
+$('play').addEventListener('pointerdown', e=>{
+  if(e.target.closest('button')) return; e.preventDefault(); S.firing=true; drag={x:e.clientX,y:e.clientY}; shoot();
+});
+addEventListener('pointermove', e=>{
+  if(!drag || !(S.mode==='preview' || (S.mode==='cam'&&!orient))) return;
+  camera.rotation.y+=(e.clientX-drag.x)*.006; camera.rotation.x=Math.max(-1,Math.min(1,camera.rotation.x+(e.clientY-drag.y)*.006)); drag={x:e.clientX,y:e.clientY};
+});
+for(const n of ['pointerup','pointercancel']) addEventListener(n, ()=>{ S.firing=false; drag=null });
+addEventListener('contextmenu', e=>e.preventDefault());
+document.addEventListener('visibilitychange', ()=>{ S.firing=false });
+$('go').onclick=start; $('again').onclick=()=>{ reset(); show('play') }; $('home').onclick=home; $('quit').onclick=home;
+$('blitz').onclick=blitz;
+$('more').onclick=()=>{ const s=S.score,kl=S.kills,l=S.loop; reset(); Object.assign(S,{score:s,kills:kl,loop:l+1}); show('play') };
+$('best').textContent=store.get()?'Dein Rekord: '+store.get()+' Punkte':'';
+window.ww={S,enemies,stones,loot,eye,WAVES,shoot,blitz,camera,spawn};
+</script>
+</body>
+</html>
