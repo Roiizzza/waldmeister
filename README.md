@@ -74,3 +74,7 @@ Bergbauernhof am Steilhang mit Heu, Vieh, Käse, Seilbahn, Wetter und Jahreszeit
 ## Flick & Zwirn
 
 Koop-Rätselspiel in Godot 4.5.1 (fürs Hochformat gebaut, Querformat geht auch, ohne Threads): fünf Welten mit 15 Leveln für zwei Figuren, online über Raumcode oder mit KI-Partner. Ordner `flick-und-zwirn/`, Quellen in `flick-und-zwirn/quelle/`. Online läuft als Direktverbindung über PeerJS (`netz.js`). Spielstand: `flick-und-zwirn:save`. Lösbarkeit aller Level prüfen: `godot --headless -s test/loesen.gd` im Quellordner.
+
+## Schub & Zug / Plus & Minus
+
+Zwei Koop-Denkspiele in Godot 4.5.1 mit je 20 Rätseln, online über Raumcode oder allein. Beide nutzen dieselben Quellen in `schub-und-zug/quelle/`; `plus-und-minus/` enthält nur den Export, eigene Rätsel (`level.js`) und Angaben (`spielname.js`). Regeln und Löser stehen in `kern.js`, die Sitzung in `spiel.js`. Rätselsuche, Auswahl und Prüfung liegen in `schub-und-zug/quelle/werkzeug/`. Spielstände: `schub-und-zug:save`, `plus-und-minus:save`.

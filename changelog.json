@@ -61,6 +61,8 @@
   "steilhang-crew": "Steilhang Crew",
   "krawallburg": "Krawallburg",
   "pulverrausch": "Pulverrausch",
+  "schub-und-zug": "Schub & Zug",
+  "plus-und-minus": "Plus & Minus",
   "flick-und-zwirn": "Flick & Zwirn",
   "riesenwelle": "Riesenwelle",
   "geisterelixier": "Geisterelixier"
@@ -3057,6 +3059,22 @@
    "spiel": "flick-und-zwirn",
    "art": "neu",
    "text": "Vor dem Hebelziehen und Fadenspannen zeigen blinkende Felder, was sich ändert",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-31",
+   "zeit": "02:14",
+   "spiel": "schub-und-zug",
+   "art": "neu",
+   "text": "Neues Koop-Denkspiel: Einer kann Kisten nur schieben, der andere nur ziehen, 20 Rätsel mit Toren, Wasser und Schienen",
+   "von": "Roiizzza (mit Claude)"
+  },
+  {
+   "datum": "2026-12-31",
+   "zeit": "02:14",
+   "spiel": "plus-und-minus",
+   "art": "neu",
+   "text": "Neues Koop-Denkspiel: Einer stößt Magnetblöcke ab, der andere zieht sie an, 20 Rätsel mit Löchern, Toren und zwei Farben",
    "von": "Roiizzza (mit Claude)"
   }
  ]
